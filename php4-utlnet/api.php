@@ -7,6 +7,7 @@
 error_reporting(0);
 @ini_set('display_errors', '0');
 @ini_set('precision', '16');
+@ini_set('memory_limit', '128M');
 
 require_once dirname(__FILE__) . '/sha256_compat.php';
 require_once dirname(__FILE__) . '/json_compat.php';
@@ -74,7 +75,7 @@ function api_read_guarded_data($file_path, $default_data) {
     if ($nl === false) {
         return $default_data;
     }
-    $payload = substr($raw, $nl + 1);
+    $payload = ltrim(substr($raw, $nl + 1), "\r");
     $data = @unserialize($payload);
     if (!is_array($data)) {
         return $default_data;
@@ -428,10 +429,34 @@ $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHO
 $db = api_load_db();
 
 if ($action === 'auth_status') {
-    api_send_json(array('needsSetup' => (count($db['users']) === 0)), 200, 'OK');
+    $db_exists = file_exists(DB_FILE);
+    $db_readable = $db_exists && is_readable(DB_FILE);
+    $db_size = $db_exists ? @filesize(DB_FILE) : 0;
+    $user_count = count($db['users']);
+    $dir_writable = is_dir(DATA_DIR) && is_writable(DATA_DIR);
+    $db_error = '';
+    if (!$db_exists) {
+        $db_error = 'ไม่พบไฟล์ data/db.php บนเซิร์ฟเวอร์ (กรุณาอัปโหลดโฟลเดอร์ data/ ที่มีไฟล์ db.php มาด้วย)';
+    } else if (!$db_readable) {
+        $db_error = 'ไม่สามารถอ่านไฟล์ data/db.php ได้ (กรุณาตรวจสอบสิทธิ์ไฟล์ chmod 664 data/db.php)';
+    } else if ($db_size > 100 && $user_count === 0) {
+        $db_error = 'พบไฟล์ data/db.php แต่ไม่สามารถอ่านข้อมูลภายในได้ (อาจเกิดจากอัปโหลดโหมด Text หรือ memory_limit ไม่พอ)';
+    }
+    api_send_json(array(
+        'needsSetup' => (!$db_exists && $user_count === 0),
+        'dbExists' => $db_exists,
+        'dbReadable' => $db_readable,
+        'dbSize' => $db_size,
+        'userCount' => $user_count,
+        'dataDirWritable' => $dir_writable,
+        'dbError' => $db_error
+    ), 200, 'OK');
 }
 
 if ($action === 'setup' && $method === 'POST') {
+    if (file_exists(DB_FILE) && @filesize(DB_FILE) > 100) {
+        api_send_error(403, 'Forbidden', 'พบไฟล์ data/db.php อยู่แล้ว ระบบไม่อนุญาตให้สร้างทับข้อมูลเดิม');
+    }
     if (count($db['users']) > 0) {
         api_send_error(403, 'Forbidden', 'Initial setup is already completed.');
     }

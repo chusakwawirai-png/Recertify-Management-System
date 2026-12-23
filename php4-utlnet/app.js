@@ -311,7 +311,15 @@
     if (!setupForm || !loginForm) return;
     try {
       const status = await apiRequest("/api/auth/status");
-      if (status.needsSetup) {
+      if (status.dbError) {
+        setupForm.style.display = "none";
+        loginForm.style.display = "block";
+        const errEl = optEl("loginError");
+        if (errEl) {
+          errEl.textContent = status.dbError;
+          errEl.style.display = "block";
+        }
+      } else if (status.needsSetup) {
         setupForm.style.display = "block";
         loginForm.style.display = "none";
       } else {

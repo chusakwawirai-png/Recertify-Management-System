@@ -4,6 +4,7 @@ dist/
 coverage/
 .DS_Store
 *.log
-data/
+# Ignore root Node.js local DB; keep php4-utlnet/data/ included (keep repository Private)
+/data/
 .env*
 !.env.example
