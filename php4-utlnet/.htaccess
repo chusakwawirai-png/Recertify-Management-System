@@ -6,7 +6,7 @@ Options -Indexes
     Deny from all
 </FilesMatch>
 
-<FilesMatch "\.(json|md|bak|tmp)$">
+<FilesMatch "\.(json|md|bak|tmp|sh)$">
     Order allow,deny
     Deny from all
 </FilesMatch>
