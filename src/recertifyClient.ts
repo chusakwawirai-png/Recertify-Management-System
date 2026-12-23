@@ -1,0 +1,2562 @@
+type UserRole = 'admin' | 'editor' | 'viewer';
+
+interface EmployeeRecord {
+  en?: string;
+  EN?: string;
+  name: string;
+  picture?: string;
+  group: string;
+  position: string;
+  supervisor?: string;
+  line?: string;
+  Line?: string;
+  site: string;
+  recertify: string;
+  doh?: string;
+  dohEmploy?: string;
+  expire: string;
+  deleted?: boolean;
+  updatedAt?: number;
+}
+
+interface ListsData {
+  groups: string[];
+  positions: string[];
+  lines: string[];
+  sites: string[];
+  recertifyTypes: string[];
+  supervisors: string[];
+}
+
+interface LogChange {
+  from: string;
+  to: string;
+}
+
+interface LogRecord {
+  type: string;
+  by: string;
+  payload?: {
+    employee?: string;
+    EN?: string;
+    username?: string;
+    [key: string]: unknown;
+  };
+  changes?: Record<string, LogChange>;
+  at: number;
+}
+
+interface UserRecord {
+  username?: string;
+  role: UserRole;
+  fullName?: string;
+  profilePicture?: string;
+  createdAt?: number;
+}
+
+interface ApiDataResponse {
+  employees: Record<string, EmployeeRecord>;
+  lists: ListsData;
+  logs: Record<string, LogRecord>;
+  users: Record<string, UserRecord>;
+}
+
+const DEFAULT_AVATAR_SM =
+  'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iMjAiIGN5PSIyMCIgcj0iMjAiIGZpbGw9IiNFNUU3RUIiLz4KPHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4PSI4IiB5PSI4Ij4KPHBhdGggZD0iTTEyIDEyQzE0LjIwOTEgMTIgMTYgMTAuMjA5MSAxNiA4QzE2IDUuNzkwODYgMTQuMjA5MSA0IDEyIDRDOS43OTA4NiA0IDggNS43OTA4NiA4IDhDOCAxMC4yMDkxIDkuNzkwODYgMTIgMTIgMTJaIiBmaWxsPSIjOUI5QkEwIi8+CjxwYXRoIGQ9Ik0xMiAxNEM5LjMzIDEzLjk5IDcuMDEgMTUuNzQgNiAxOC4yNFYyMEgxOFYxOC4yNEMxNi45OSAxNS43NCAxNC42NyAxMy45OSAxMiAxNFoiIGZpbGw9IiM5QjlCQTAiLz4KPC9zdmc+Cjwvc3ZnPgo=';
+
+const DEFAULT_AVATAR_LG =
+  'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgdmlld0JveD0iMCAwIDIwMCAyMDAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIiBmaWxsPSIjRjNGNEY2Ii8+Cjxzdmcgd2lkdGg9IjgwIiBoZWlnaHQ9IjgwIiB2aWV3Qm94PSIwIDAgMjQgMjQiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeD0iNjAiIHk9IjYwIj4KPHBhdGggZD0iTTEyIDEyQzE0LjIwOTEgMTIgMTYgMTAuMjA5MSAxNiA4QzE2IDUuNzkwODYgMTQuMjA5MSA0IDEyIDRDOS43OTA4NiA0IDggNS43OTA4NiA4IDhDOCAxMC4yMDkxIDkuNzkwODYgMTIgMTIgMTJaIiBmaWxsPSIjOUI5QkEwIi8+CjxwYXRoIGQ9Ik0xMiAxNEM5LjMzIDEzLjk5IDcuMDEgMTUuNzQgNiAxOC4yNFYyMEgxOFYxOC4yNEMxNi45OSAxNS43NCAxNC42NyAxMy45OSAxMiAxNFoiIGZpbGw9IiM5QjlCQTAiLz4KPC9zdmc+Cjwvc3ZnPgo=';
+
+const DEFAULT_LISTS: ListsData = {
+  groups: ['Production', 'Quality', 'Maintenance', 'Engineering', 'Safety'],
+  positions: ['TECH', 'TCO'],
+  lines: ['Line 1', 'Line 2', 'Line 3', 'Line 4', 'Line 5'],
+  sites: ['Main Plant', 'Warehouse', 'Office'],
+  recertifyTypes: ['YEAR', 'AUTO', 'SECURE'],
+  supervisors: [],
+};
+
+// In-memory session state (never stored in localStorage/sessionStorage)
+let authToken: string | null = null;
+let eventStreamAbort: AbortController | null = null;
+let reconnectTimer: number | null = null;
+
+// Global application state
+let currentUser: string | null = null;
+let currentUserRole: UserRole | null = null;
+let employees: Record<string, EmployeeRecord> = {};
+let lists: ListsData = { ...DEFAULT_LISTS };
+let logs: Record<string, LogRecord> = {};
+let users: Record<string, UserRecord> = {};
+let editingEmployee: string | null = null;
+let editingUser: string | null = null;
+let existingEmployeeData: { id: string; data: EmployeeRecord } | null = null;
+let siteAlertData: Record<string, EmployeeRecord[]> = {};
+
+// Pagination state
+let employeesPage = 1;
+let expirePage = 1;
+let logsPage = 1;
+const itemsPerPage = 20;
+const expireItemsPerPage = 45;
+
+// Security helpers
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizeImageUrl(url: unknown, fallback = DEFAULT_AVATAR_SM): string {
+  if (typeof url !== 'string') return fallback;
+  const trimmed = url.trim();
+  if (!trimmed) return fallback;
+  if (trimmed.startsWith('data:image/svg+xml;base64,')) return trimmed;
+  if (/^data:image\/(png|jpeg|jpg|gif|webp);base64,/i.test(trimmed)) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function el<T extends HTMLElement>(id: string): T {
+  return document.getElementById(id) as T;
+}
+
+function optEl<T extends HTMLElement>(id: string): T | null {
+  return document.getElementById(id) as T | null;
+}
+
+async function apiRequest<T = unknown>(url: string, options: RequestInit = {}): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (options.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (authToken) {
+    headers.set('Authorization', `Bearer ${authToken}`);
+  }
+  const response = await fetch(url, { ...options, headers });
+  const text = await response.text();
+  let data: Record<string, unknown> = {};
+  if (text) {
+    try {
+      data = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      data = {};
+    }
+  }
+  if (!response.ok) {
+    if (response.status === 401 && authToken) {
+      handleForceLogout();
+    }
+    const message = typeof data.error === 'string' ? data.error : `Request failed (${response.status})`;
+    throw new Error(message);
+  }
+  return data as T;
+}
+
+function calculateDaysLeft(expireDate: string): number {
+  const today = new Date();
+  const expire = new Date(expireDate);
+  return Math.ceil((expire.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+}
+
+function getStatus(daysLeft: number): 'Expired' | 'Expiring Soon' | 'Active' {
+  if (daysLeft < 0) return 'Expired';
+  if (daysLeft <= 30) return 'Expiring Soon';
+  return 'Active';
+}
+
+function formatDate(dateString?: string): string {
+  if (!dateString) return '-';
+  return new Date(dateString).toLocaleDateString();
+}
+
+function formatTimestamp(timestamp?: number): string {
+  if (!timestamp) return '-';
+  return new Date(timestamp).toLocaleString();
+}
+
+function hasPermission(action: string): boolean {
+  if (!currentUserRole) return false;
+  switch (currentUserRole) {
+    case 'admin':
+      return true;
+    case 'editor':
+      return action !== 'delete_logs' && action !== 'manage_users';
+    case 'viewer':
+      return action === 'view';
+    default:
+      return false;
+  }
+}
+
+function checkPermissionAndShow(action: string, element: HTMLElement | null = null, showMessage = true): boolean {
+  if (!hasPermission(action)) {
+    if (element) element.style.display = 'none';
+    if (showMessage) {
+      showNotification('คุณไม่มีสิทธิ์ในการดำเนินการนี้', 'error');
+    }
+    return false;
+  }
+  return true;
+}
+
+function updateUIBasedOnRole(): void {
+  if (!currentUserRole) return;
+  const elementsToCheck: Array<{ id?: string; selector?: string; permission: string }> = [
+    { id: 'addEmployeeBtn', permission: 'add_employee' },
+    { id: 'updateDataBtn', permission: 'update_data' },
+    { selector: '[data-page="users"]', permission: 'manage_users' },
+    { id: 'addUserBtn', permission: 'manage_users' },
+    { id: 'deleteLogsBtn', permission: 'delete_logs' },
+  ];
+
+  elementsToCheck.forEach(({ id, selector, permission }) => {
+    const element = id ? document.getElementById(id) : selector ? document.querySelector<HTMLElement>(selector) : null;
+    if (element) {
+      element.style.display = hasPermission(permission) ? '' : 'none';
+    }
+  });
+
+  updateTableActionButtons();
+}
+
+function updateTableActionButtons(): void {
+  window.setTimeout(() => {
+    document.querySelectorAll<HTMLElement>('#employeesTable .action-buttons').forEach((buttonGroup) => {
+      if (!hasPermission('edit_employee')) {
+        buttonGroup.style.display = 'none';
+      }
+    });
+    document.querySelectorAll<HTMLElement>('#usersTable .action-buttons').forEach((buttonGroup) => {
+      if (!hasPermission('manage_users')) {
+        buttonGroup.style.display = 'none';
+      }
+    });
+  }, 50);
+}
+
+function showError(message: string, elementId = 'loginError'): void {
+  const errorEl = el<HTMLElement>(elementId);
+  errorEl.textContent = message;
+  errorEl.style.display = 'block';
+  window.setTimeout(() => {
+    errorEl.style.display = 'none';
+  }, 5000);
+}
+
+function showNotification(message: string, type: 'success' | 'error' | 'info' | 'warning' = 'success'): void {
+  document.querySelectorAll('.notification').forEach((n) => n.remove());
+  const notification = document.createElement('div');
+  notification.className = `notification ${type}`;
+  notification.textContent = message;
+  document.body.appendChild(notification);
+
+  window.setTimeout(() => notification.classList.add('show'), 50);
+  window.setTimeout(() => {
+    notification.classList.remove('show');
+    window.setTimeout(() => notification.remove(), 300);
+  }, 3000);
+}
+
+function showModernConfirm(
+  message: string,
+  confirmText = 'ตกลง',
+  cancelText = 'ยกเลิก',
+  type: 'primary' | 'success' | 'danger' | 'warning' = 'primary',
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    const modal = el<HTMLElement>('confirmModal');
+    const icon = el<HTMLElement>('confirmIcon');
+    const messageEl = el<HTMLElement>('confirmMessage');
+    const confirmBtn = el<HTMLButtonElement>('confirmOk');
+    const cancelBtn = el<HTMLButtonElement>('confirmCancel');
+
+    messageEl.textContent = message;
+    confirmBtn.textContent = confirmText;
+    cancelBtn.textContent = cancelText;
+
+    const visualType = type === 'warning' ? 'danger' : type;
+    icon.className = `confirm-icon ${visualType}`;
+    confirmBtn.className = `confirm-btn confirm-btn-${visualType}`;
+    icon.textContent = visualType === 'danger' ? '⚠️' : visualType === 'success' ? '✅' : '❓';
+
+    modal.classList.add('active');
+
+    const cleanup = () => {
+      confirmBtn.removeEventListener('click', handleConfirm);
+      cancelBtn.removeEventListener('click', handleCancel);
+      modal.removeEventListener('click', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+
+    const handleConfirm = () => {
+      modal.classList.remove('active');
+      cleanup();
+      resolve(true);
+    };
+
+    const handleCancel = () => {
+      modal.classList.remove('active');
+      cleanup();
+      resolve(false);
+    };
+
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (e.target === modal) handleCancel();
+    };
+
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleCancel();
+    };
+
+    confirmBtn.addEventListener('click', handleConfirm);
+    cancelBtn.addEventListener('click', handleCancel);
+    modal.addEventListener('click', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+  });
+}
+
+// Data syncing with local Express server
+function applyAllData(data: ApiDataResponse): void {
+  employees = data.employees || {};
+  lists = data.lists || { ...DEFAULT_LISTS };
+  logs = data.logs || {};
+  users = data.users || {};
+
+  populateDropdowns();
+  updateDashboard();
+  updateEmployeesTable();
+  updateExpireTable();
+  updateLogsTable();
+  updateLogFilters();
+  updateUsersTable();
+}
+
+async function fetchAllData(): Promise<void> {
+  if (!authToken) return;
+  const data = await apiRequest<ApiDataResponse>('/api/data');
+  applyAllData(data);
+}
+
+async function fetchSections(sections: string[]): Promise<void> {
+  if (!authToken) return;
+  if (sections.includes('all')) {
+    await fetchAllData();
+    return;
+  }
+  const tasks: Promise<void>[] = [];
+  if (sections.includes('employees')) {
+    tasks.push(
+      apiRequest<Record<string, EmployeeRecord>>('/api/employees').then((data) => {
+        employees = data || {};
+        populateDropdowns();
+        updateDashboard();
+        updateEmployeesTable();
+        updateExpireTable();
+      }),
+    );
+  }
+  if (sections.includes('lists')) {
+    tasks.push(
+      apiRequest<ListsData>('/api/lists').then((data) => {
+        lists = data || { ...DEFAULT_LISTS };
+        populateDropdowns();
+      }),
+    );
+  }
+  if (sections.includes('logs')) {
+    tasks.push(
+      apiRequest<Record<string, LogRecord>>('/api/logs').then((data) => {
+        logs = data || {};
+        updateLogsTable();
+        updateLogFilters();
+      }),
+    );
+  }
+  if (sections.includes('users')) {
+    tasks.push(
+      apiRequest<Record<string, UserRecord>>('/api/users').then((data) => {
+        users = data || {};
+        updateUsersTable();
+      }),
+    );
+  }
+  await Promise.all(tasks);
+}
+
+function stopEventStream(): void {
+  if (reconnectTimer !== null) {
+    window.clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+  if (eventStreamAbort) {
+    eventStreamAbort.abort();
+    eventStreamAbort = null;
+  }
+}
+
+async function startEventStream(): Promise<void> {
+  stopEventStream();
+  if (!authToken) return;
+
+  const controller = new AbortController();
+  eventStreamAbort = controller;
+
+  try {
+    const response = await fetch('/api/events', {
+      headers: { Authorization: `Bearer ${authToken}` },
+      signal: controller.signal,
+    });
+    if (!response.ok || !response.body) {
+      throw new Error(`SSE failed: ${response.status}`);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const chunks = buffer.split('\n\n');
+      buffer = chunks.pop() || '';
+
+      for (const chunk of chunks) {
+        const lines = chunk.split('\n');
+        let eventName = '';
+        let dataLine = '';
+        for (const line of lines) {
+          if (line.startsWith('event:')) eventName = line.slice(6).trim();
+          if (line.startsWith('data:')) dataLine += line.slice(5).trim();
+        }
+        if (eventName === 'change' && dataLine) {
+          try {
+            const parsed = JSON.parse(dataLine) as { sections?: string[] };
+            if (Array.isArray(parsed.sections)) {
+              void fetchSections(parsed.sections).catch(() => undefined);
+            }
+          } catch {
+            // ignore malformed event
+          }
+        }
+      }
+    }
+  } catch {
+    if (controller.signal.aborted || !authToken) return;
+  }
+
+  if (authToken && !controller.signal.aborted) {
+    reconnectTimer = window.setTimeout(() => {
+      void startEventStream();
+    }, 3000);
+  }
+}
+
+// Auth UI helpers
+async function checkAuthStatus(): Promise<void> {
+  const setupForm = optEl<HTMLFormElement>('setupForm');
+  const loginForm = optEl<HTMLFormElement>('loginForm');
+  if (!setupForm || !loginForm) return;
+
+  try {
+    const status = await apiRequest<{ needsSetup: boolean }>('/api/auth/status');
+    if (status.needsSetup) {
+      setupForm.style.display = 'block';
+      loginForm.style.display = 'none';
+    } else {
+      setupForm.style.display = 'none';
+      loginForm.style.display = 'block';
+    }
+  } catch {
+    setupForm.style.display = 'none';
+    loginForm.style.display = 'block';
+  }
+}
+
+function enterApp(username: string, userData: UserRecord, token: string): void {
+  authToken = token;
+  currentUser = username;
+  currentUserRole = userData.role;
+
+  const roleDisplayNames: Record<UserRole, string> = {
+    admin: 'ผู้ดูแลระบบ',
+    editor: 'ผู้แก้ไขข้อมูล',
+    viewer: 'ผู้ดูข้อมูล',
+  };
+  const roleDisplay = roleDisplayNames[userData.role] || userData.role;
+  el<HTMLElement>('currentUser').textContent = `Welcome, ${username} (${roleDisplay})`;
+
+  const userProfileImg = el<HTMLImageElement>('currentUserProfile');
+  userProfileImg.src = sanitizeImageUrl(userData.profilePicture, DEFAULT_AVATAR_SM);
+
+  el<HTMLElement>('loginContainer').style.display = 'none';
+  el<HTMLElement>('appContainer').style.display = 'block';
+
+  updateUIBasedOnRole();
+  void fetchAllData().then(() => startEventStream());
+}
+
+function handleForceLogout(): void {
+  stopEventStream();
+  authToken = null;
+  currentUser = null;
+  currentUserRole = null;
+  el<HTMLElement>('loginContainer').style.display = 'flex';
+  el<HTMLElement>('appContainer').style.display = 'none';
+  el<HTMLFormElement>('loginForm').reset();
+  void checkAuthStatus();
+}
+
+async function logout(): Promise<void> {
+  try {
+    if (authToken) {
+      await apiRequest('/api/auth/logout', { method: 'POST' });
+    }
+  } catch {
+    // ignore logout errors
+  }
+  handleForceLogout();
+}
+
+// Dashboard functions
+function updateDashboard(): void {
+  const filteredEmployees = getFilteredEmployeesForDashboard();
+  const total = filteredEmployees.length;
+  let active = 0;
+  let expiring = 0;
+  let expired = 0;
+
+  filteredEmployees.forEach((emp) => {
+    const status = getStatus(calculateDaysLeft(emp.expire));
+    if (status === 'Active') active += 1;
+    else if (status === 'Expiring Soon') expiring += 1;
+    else expired += 1;
+  });
+
+  el<HTMLElement>('totalEmployees').textContent = String(total);
+  el<HTMLElement>('activeEmployees').textContent = String(active);
+  el<HTMLElement>('expiringSoon').textContent = String(expiring);
+  el<HTMLElement>('expiredEmployees').textContent = String(expired);
+
+  updateMonthlyExpireChart(filteredEmployees);
+  updateStatusPieChart(active, expiring, expired);
+  updateSiteAlerts(filteredEmployees);
+}
+
+function getFilteredEmployeesForDashboard(): EmployeeRecord[] {
+  const supervisorFilter = optEl<HTMLSelectElement>('dashSupervisorFilter')?.value || '';
+  const expireYearFilter = optEl<HTMLSelectElement>('dashExpireYearFilter')?.value || '';
+  const expireMonthFilter = optEl<HTMLSelectElement>('dashExpireMonthFilter')?.value || '';
+  const lineFilter = optEl<HTMLSelectElement>('dashLineFilter')?.value || '';
+  const siteFilter = optEl<HTMLSelectElement>('dashSiteFilter')?.value || '';
+  const recertifyFilter = optEl<HTMLSelectElement>('dashRecertifyFilter')?.value || '';
+  const positionFilter = optEl<HTMLSelectElement>('dashPositionFilter')?.value || '';
+
+  return Object.values(employees).filter((emp) => {
+    if (emp.deleted) return false;
+    const expireDate = new Date(emp.expire);
+    return (
+      (!supervisorFilter || emp.supervisor === supervisorFilter) &&
+      (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) &&
+      (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) &&
+      (!lineFilter || (emp.line || emp.Line) === lineFilter) &&
+      (!siteFilter || emp.site === siteFilter) &&
+      (!recertifyFilter || emp.recertify === recertifyFilter) &&
+      (!positionFilter || emp.position === positionFilter)
+    );
+  });
+}
+
+function updateMonthlyExpireChart(filteredEmployees: EmployeeRecord[]): void {
+  const chartContainer = el<HTMLElement>('monthlyExpireChart');
+  const currentDate = new Date();
+  const monthlyData: Array<{ year: number; month: number; count: number; label: string }> = [];
+
+  for (let i = 0; i < 12; i++) {
+    const targetDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + i, 1);
+    const year = targetDate.getFullYear();
+    const month = targetDate.getMonth() + 1;
+    const expiringCount = filteredEmployees.filter((emp) => {
+      const expireDate = new Date(emp.expire);
+      return expireDate.getFullYear() === year && expireDate.getMonth() + 1 === month;
+    }).length;
+    monthlyData.push({
+      year,
+      month,
+      count: expiringCount,
+      label: targetDate.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
+    });
+  }
+
+  const maxCount = Math.max(...monthlyData.map((d) => d.count), 1);
+  chartContainer.innerHTML = monthlyData
+    .map((data) => {
+      const height = Math.max((data.count / maxCount) * 150, 8);
+      let barClass = 'monthly-bar';
+      if (data.count > maxCount * 0.7) barClass += ' high';
+      else if (data.count > maxCount * 0.4) barClass += ' medium';
+      else if (data.count > 0) barClass += ' low';
+      return `
+        <div class="${barClass}" style="height: ${height}px; flex: 1; min-width: 0;" title="${escapeHtml(data.label)}: ${data.count} expiring">
+          ${data.count > 0 ? data.count : ''}
+          <div class="monthly-label">${escapeHtml(data.label)}</div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function updateStatusPieChart(active: number, expiring: number, expired: number): void {
+  const chartContainer = el<HTMLElement>('statusPieChart');
+  const total = active + expiring + expired;
+  if (total === 0) {
+    chartContainer.innerHTML = '<div style="text-align: center; color: #6b7280;">No data available</div>';
+    return;
+  }
+
+  const activePercent = (active / total) * 100;
+  const expiringPercent = (expiring / total) * 100;
+  const expiredPercent = (expired / total) * 100;
+
+  const radius = 85;
+  const centerX = 100;
+  const centerY = 100;
+
+  const polarToCartesian = (cx: number, cy: number, r: number, angleInDegrees: number) => {
+    const angleInRadians = ((angleInDegrees - 90) * Math.PI) / 180.0;
+    return {
+      x: cx + r * Math.cos(angleInRadians),
+      y: cy + r * Math.sin(angleInRadians),
+    };
+  };
+
+  const createArc = (startAngle: number, endAngle: number) => {
+    const adjustedEnd = endAngle - startAngle >= 360 ? startAngle + 359.999 : endAngle;
+    const start = polarToCartesian(centerX, centerY, radius, adjustedEnd);
+    const end = polarToCartesian(centerX, centerY, radius, startAngle);
+    const largeArcFlag = adjustedEnd - startAngle <= 180 ? '0' : '1';
+    return `M ${centerX} ${centerY} L ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArcFlag} 0 ${end.x} ${end.y} Z`;
+  };
+
+  let svgPaths = '';
+  let currentAngle = 0;
+  if (active > 0) {
+    const angle = (activePercent / 100) * 360;
+    svgPaths += `<path d="${createArc(currentAngle, currentAngle + angle)}" fill="url(#activeGradient)" stroke="white" stroke-width="2"/>`;
+    currentAngle += angle;
+  }
+  if (expiring > 0) {
+    const angle = (expiringPercent / 100) * 360;
+    svgPaths += `<path d="${createArc(currentAngle, currentAngle + angle)}" fill="url(#expiringGradient)" stroke="white" stroke-width="2"/>`;
+    currentAngle += angle;
+  }
+  if (expired > 0) {
+    const angle = (expiredPercent / 100) * 360;
+    svgPaths += `<path d="${createArc(currentAngle, currentAngle + angle)}" fill="url(#expiredGradient)" stroke="white" stroke-width="2"/>`;
+  }
+
+  chartContainer.innerHTML = `
+    <div class="pie-chart">
+      <svg width="300" height="300" style="position: absolute; top: 0; left: 0; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.08));">
+        <defs>
+          <linearGradient id="activeGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" style="stop-color:#34d399;stop-opacity:1" />
+            <stop offset="100%" style="stop-color:#10b981;stop-opacity:1" />
+          </linearGradient>
+          <linearGradient id="expiringGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" style="stop-color:#fbbf24;stop-opacity:1" />
+            <stop offset="100%" style="stop-color:#f59e0b;stop-opacity:1" />
+          </linearGradient>
+          <linearGradient id="expiredGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" style="stop-color:#f87171;stop-opacity:1" />
+            <stop offset="100%" style="stop-color:#ef4444;stop-opacity:1" />
+          </linearGradient>
+        </defs>
+        ${svgPaths}
+      </svg>
+      <div class="pie-legend">
+        <div class="legend-item">
+          <div class="legend-color" style="background: linear-gradient(135deg, #34d399 0%, #10b981 100%);"></div>
+          <div class="legend-text">Active</div>
+          <div class="legend-value">${active} (${activePercent.toFixed(1)}%)</div>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color" style="background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);"></div>
+          <div class="legend-text">Expiring</div>
+          <div class="legend-value">${expiring} (${expiringPercent.toFixed(1)}%)</div>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color" style="background: linear-gradient(135deg, #f87171 0%, #ef4444 100%);"></div>
+          <div class="legend-text">Expired</div>
+          <div class="legend-value">${expired} (${expiredPercent.toFixed(1)}%)</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function updateSiteAlerts(filteredEmployees: EmployeeRecord[]): void {
+  const alertsContainer = el<HTMLElement>('siteAlertsContainer');
+  const siteGroups: Record<string, EmployeeRecord[]> = {};
+  filteredEmployees.forEach((emp) => {
+    const site = emp.site || 'Unknown Site';
+    if (!siteGroups[site]) siteGroups[site] = [];
+    siteGroups[site].push(emp);
+  });
+
+  const siteAlerts = Object.entries(siteGroups)
+    .map(([site, list]) => {
+      const alertEmployees = list
+        .filter((emp) => calculateDaysLeft(emp.expire) <= 60)
+        .sort((a, b) => calculateDaysLeft(a.expire) - calculateDaysLeft(b.expire));
+      if (alertEmployees.length === 0) return null;
+
+      const expired = alertEmployees.filter((emp) => calculateDaysLeft(emp.expire) < 0).length;
+      const critical = alertEmployees.filter((emp) => {
+        const days = calculateDaysLeft(emp.expire);
+        return days >= 0 && days <= 10;
+      }).length;
+      const warning = alertEmployees.filter((emp) => {
+        const days = calculateDaysLeft(emp.expire);
+        return days > 10 && days <= 60;
+      }).length;
+
+      let cardClass = 'site-alert-card';
+      let countClass = 'site-alert-count';
+      let icon = '🏢';
+      if (expired > 0) {
+        icon = '🚨';
+      } else if (critical > 0) {
+        cardClass += ' warning';
+        countClass += ' warning';
+        icon = '⚠️';
+      } else {
+        cardClass += ' success';
+        countClass += ' success';
+        icon = '📋';
+      }
+
+      return { site, employees: alertEmployees, expired, critical, warning, total: alertEmployees.length, cardClass, countClass, icon };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null)
+    .sort((a, b) => {
+      if (a.expired !== b.expired) return b.expired - a.expired;
+      if (a.critical !== b.critical) return b.critical - a.critical;
+      return b.warning - a.warning;
+    });
+
+  siteAlertData = {};
+  siteAlerts.forEach((alert) => {
+    siteAlertData[alert.site] = alert.employees;
+  });
+
+  if (siteAlerts.length === 0) {
+    alertsContainer.innerHTML = `
+      <div style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: #6b7280;">
+        <div style="font-size: 3rem; margin-bottom: 1rem;">✅</div>
+        <div style="font-size: 1.1rem; font-weight: 500;">No upcoming expirations</div>
+        <div style="font-size: 0.9rem;">All certifications are valid for more than 60 days</div>
+      </div>
+    `;
+    return;
+  }
+
+  alertsContainer.innerHTML = siteAlerts
+    .map(
+      (alert) => `
+      <div class="${alert.cardClass}" data-site-alert="${escapeHtml(alert.site)}" style="cursor: pointer;">
+        <div class="site-alert-header">
+          <div class="site-alert-title">${alert.icon} ${escapeHtml(alert.site)}</div>
+          <div class="${alert.countClass}">${alert.total}</div>
+        </div>
+        <div class="site-alert-list">
+          ${alert.employees
+            .slice(0, 5)
+            .map((emp) => {
+              const daysLeft = calculateDaysLeft(emp.expire);
+              let daysClass = 'site-alert-days warning';
+              let daysText = `${daysLeft} days`;
+              if (daysLeft < 0) {
+                daysClass = 'site-alert-days expired';
+                daysText = `${Math.abs(daysLeft)} days ago`;
+              } else if (daysLeft <= 10) {
+                daysClass = 'site-alert-days critical';
+              }
+              return `
+                <div class="site-alert-item">
+                  <div class="site-alert-name">${escapeHtml(emp.name)}</div>
+                  <div class="${daysClass}">${escapeHtml(daysText)}</div>
+                </div>
+              `;
+            })
+            .join('')}
+          ${
+            alert.employees.length > 5
+              ? `<div class="site-alert-item" style="font-style: italic; color: #6b7280;">... and ${alert.employees.length - 5} more (Click to view all)</div>`
+              : ''
+          }
+        </div>
+      </div>
+    `,
+    )
+    .join('');
+
+  alertsContainer.querySelectorAll<HTMLElement>('[data-site-alert]').forEach((card) => {
+    card.addEventListener('click', () => {
+      const site = card.dataset.siteAlert;
+      if (site) openSiteAlertModal(site);
+    });
+  });
+}
+
+function clearDashboardFilters(): void {
+  el<HTMLSelectElement>('dashSupervisorFilter').value = '';
+  el<HTMLSelectElement>('dashExpireYearFilter').value = '';
+  el<HTMLSelectElement>('dashExpireMonthFilter').value = '';
+  el<HTMLSelectElement>('dashLineFilter').value = '';
+  el<HTMLSelectElement>('dashSiteFilter').value = '';
+  el<HTMLSelectElement>('dashRecertifyFilter').value = '';
+  el<HTMLSelectElement>('dashPositionFilter').value = '';
+  updateDashboard();
+  showNotification('ล้างตัวกรองแดชบอร์ดเรียบร้อยแล้ว', 'info');
+}
+
+function getRecertifyClass(recertify?: string): string {
+  const type = (recertify || '').toUpperCase();
+  if (type === 'AUTO') return 'recertify-auto';
+  if (type === 'YEAR') return 'recertify-year';
+  if (type === 'SECURE') return 'recertify-secure';
+  if (type === 'OJT') return 'recertify-ojt';
+  return 'recertify-other';
+}
+
+function bindPhotoClicks(container: HTMLElement): void {
+  container.querySelectorAll<HTMLImageElement>('img[data-photo-name]').forEach((img) => {
+    img.addEventListener('error', () => {
+      if (img.src !== DEFAULT_AVATAR_SM) img.src = DEFAULT_AVATAR_SM;
+    });
+    img.addEventListener('click', () => {
+      openPhotoModal(img.dataset.photoUrl || '', img.dataset.photoName || '', img.dataset.photoDetails || '');
+    });
+  });
+}
+
+// Employees table
+function updateEmployeesTable(): void {
+  const tbody = el<HTMLElement>('employeesTable');
+  const searchTerm = el<HTMLInputElement>('searchInput').value.toLowerCase();
+  const statusFilter = el<HTMLSelectElement>('statusFilter').value;
+  const supervisorFilter = el<HTMLSelectElement>('supervisorFilter').value;
+  const expireYearFilter = el<HTMLSelectElement>('expireYearFilter').value;
+  const expireMonthFilter = el<HTMLSelectElement>('expireMonthFilter').value;
+  const lineFilter = el<HTMLSelectElement>('lineFilter').value;
+  const siteFilter = el<HTMLSelectElement>('siteFilter').value;
+  const recertifyFilter = el<HTMLSelectElement>('recertifyFilter').value;
+  const positionFilter = el<HTMLSelectElement>('positionFilter').value;
+  const showDeleted = el<HTMLInputElement>('showDeleted').checked;
+
+  const filteredEmployees = Object.entries(employees)
+    .filter(([, emp]) => {
+      if (!showDeleted && emp.deleted) return false;
+      if (showDeleted && !emp.deleted) return false;
+
+      const daysLeft = calculateDaysLeft(emp.expire);
+      const status = getStatus(daysLeft);
+      const expireDate = new Date(emp.expire);
+
+      const matchesSearch =
+        (emp.name || '').toLowerCase().includes(searchTerm) ||
+        Boolean(emp.en && emp.en.toLowerCase().includes(searchTerm)) ||
+        Boolean(emp.EN && emp.EN.toLowerCase().includes(searchTerm)) ||
+        Boolean(emp.supervisor && emp.supervisor.toLowerCase().includes(searchTerm));
+
+      return (
+        matchesSearch &&
+        (!statusFilter || status === statusFilter) &&
+        (!supervisorFilter || emp.supervisor === supervisorFilter) &&
+        (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) &&
+        (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) &&
+        (!lineFilter || (emp.line || emp.Line) === lineFilter) &&
+        (!siteFilter || emp.site === siteFilter) &&
+        (!recertifyFilter || emp.recertify === recertifyFilter) &&
+        (!positionFilter || emp.position === positionFilter)
+      );
+    })
+    .sort(([, a], [, b]) => new Date(a.expire).getTime() - new Date(b.expire).getTime());
+
+  const countEl = el<HTMLElement>('employeeCount');
+  const totalCount = filteredEmployees.length;
+  const totalEmployees = Object.values(employees).filter((emp) => (!showDeleted ? !emp.deleted : emp.deleted)).length;
+  const monthNames = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  if (
+    searchTerm ||
+    statusFilter ||
+    supervisorFilter ||
+    expireYearFilter ||
+    expireMonthFilter ||
+    lineFilter ||
+    siteFilter ||
+    recertifyFilter ||
+    positionFilter
+  ) {
+    const filterDetails: string[] = [];
+    if (searchTerm) filterDetails.push(`Search: "${escapeHtml(searchTerm)}"`);
+    if (statusFilter) filterDetails.push(`Status: ${escapeHtml(statusFilter)}`);
+    if (supervisorFilter) filterDetails.push(`Supervisor: ${escapeHtml(supervisorFilter)}`);
+    if (expireYearFilter) filterDetails.push(`Expire Year: ${escapeHtml(expireYearFilter)}`);
+    if (expireMonthFilter) filterDetails.push(`Expire Month: ${escapeHtml(monthNames[parseInt(expireMonthFilter, 10)])}`);
+    if (lineFilter) filterDetails.push(`Line: ${escapeHtml(lineFilter)}`);
+    if (siteFilter) filterDetails.push(`Site: ${escapeHtml(siteFilter)}`);
+    if (recertifyFilter) filterDetails.push(`Recertify: ${escapeHtml(recertifyFilter)}`);
+    if (positionFilter) filterDetails.push(`Position: ${escapeHtml(positionFilter)}`);
+
+    countEl.innerHTML = `
+      <div style="font-size: 1rem; margin-bottom: 0.5rem;">
+        แสดงผลการค้นหา: <strong>${totalCount}</strong> คน จากทั้งหมด <strong>${totalEmployees}</strong> คน
+      </div>
+      <div style="font-size: 0.85rem; color: #6b7280; line-height: 1.4;">
+        ${filterDetails.join(' | ')}
+      </div>
+    `;
+  } else {
+    countEl.textContent = `จำนวนพนักงานทั้งหมด: ${totalCount} คน`;
+  }
+
+  const totalPages = Math.ceil(filteredEmployees.length / itemsPerPage);
+  const startIndex = (employeesPage - 1) * itemsPerPage;
+  const paginatedEmployees = filteredEmployees.slice(startIndex, startIndex + itemsPerPage);
+
+  tbody.innerHTML = paginatedEmployees
+    .map(([id, emp]) => {
+      const daysLeft = calculateDaysLeft(emp.expire);
+      const status = getStatus(daysLeft);
+      const statusClass = status.toLowerCase().replace(' ', '-');
+      const isUrgent = daysLeft <= 10;
+      const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
+      const enVal = emp.en || emp.EN || '-';
+      const details = `${enVal} | ${emp.position} | ${emp.supervisor || '-'}`;
+
+      return `
+        <tr class="${emp.deleted ? 'deleted-row' : ''} ${isUrgent ? 'urgent-expiry' : ''}">
+          <td>
+            <img src="${escapeHtml(photoUrl)}"
+                 alt="${escapeHtml(emp.name)}"
+                 class="employee-photo"
+                 referrerpolicy="no-referrer"
+                 data-photo-url="${escapeHtml(emp.picture ? photoUrl : '')}"
+                 data-photo-name="${escapeHtml(emp.name)}"
+                 data-photo-details="${escapeHtml(details)}">
+          </td>
+          <td>${escapeHtml(enVal)}</td>
+          <td>${escapeHtml(emp.name)}</td>
+          <td>${escapeHtml(emp.group)}</td>
+          <td>${escapeHtml(emp.position)}</td>
+          <td>${escapeHtml(formatDate(emp.doh || emp.dohEmploy))}</td>
+          <td>${escapeHtml(emp.supervisor || '-')}</td>
+          <td>${escapeHtml(emp.site)}</td>
+          <td>${escapeHtml(emp.line || emp.Line || '-')}</td>
+          <td><span class="${getRecertifyClass(emp.recertify)}">${escapeHtml(emp.recertify)}</span></td>
+          <td>${escapeHtml(formatDate(emp.expire))}</td>
+          <td>${daysLeft}</td>
+          <td><span class="status-badge status-${statusClass}">${escapeHtml(status)}</span></td>
+          <td>
+            <div class="action-buttons">
+              ${
+                emp.deleted
+                  ? `<button class="btn btn-success btn-sm" data-action="restore" data-id="${escapeHtml(id)}">Restore</button>
+                     <button class="btn btn-danger btn-sm" data-action="perm-delete" data-id="${escapeHtml(id)}" style="background: #7f1d1d;">Delete</button>`
+                  : `<button class="btn btn-sm" data-action="edit" data-id="${escapeHtml(id)}">Edit</button>
+                     <button class="btn btn-danger btn-sm" data-action="delete" data-id="${escapeHtml(id)}">Delete</button>`
+              }
+            </div>
+          </td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  bindPhotoClicks(tbody);
+  tbody.querySelectorAll<HTMLButtonElement>('button[data-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.id || '';
+      const action = btn.dataset.action;
+      if (action === 'edit') editEmployee(id);
+      else if (action === 'delete') void deleteEmployee(id);
+      else if (action === 'restore') void restoreEmployee(id);
+      else if (action === 'perm-delete') void permanentDeleteEmployee(id);
+    });
+  });
+
+  renderPagination('employeesPagination', employeesPage, totalPages, (page) => {
+    employeesPage = page;
+    updateEmployeesTable();
+  });
+  updateTableActionButtons();
+}
+
+function renderPagination(containerId: string, current: number, totalPages: number, onChange: (page: number) => void): void {
+  const pagination = el<HTMLElement>(containerId);
+  if (totalPages <= 1) {
+    pagination.innerHTML = '';
+    return;
+  }
+
+  let html = `<button ${current === 1 ? 'disabled' : ''} data-page="${current - 1}">Previous</button>`;
+  for (let i = 1; i <= totalPages; i++) {
+    if (i === current || i === 1 || i === totalPages || (i >= current - 2 && i <= current + 2)) {
+      html += `<button class="${i === current ? 'active' : ''}" data-page="${i}">${i}</button>`;
+    } else if (i === current - 3 || i === current + 3) {
+      html += '<span>...</span>';
+    }
+  }
+  html += `<button ${current === totalPages ? 'disabled' : ''} data-page="${current + 1}">Next</button>`;
+  pagination.innerHTML = html;
+
+  pagination.querySelectorAll<HTMLButtonElement>('button[data-page]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const page = Number(btn.dataset.page);
+      if (Number.isInteger(page) && page >= 1 && page <= totalPages) onChange(page);
+    });
+  });
+}
+
+function populateDropdowns(): void {
+  const activeEmps = Object.values(employees).filter((emp) => !emp.deleted);
+  const uniqueSorted = (values: Array<string | undefined>): string[] =>
+    [...new Set(values.filter((v): v is string => Boolean(v)))].sort();
+
+  const supervisors = uniqueSorted(activeEmps.map((emp) => emp.supervisor));
+  const groupsFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.group));
+  const linesFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.line || emp.Line));
+  const sitesFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.site));
+  const positionsFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.position));
+  const recertifyFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.recertify));
+
+  const allGroups = groupsFromEmployees.length > 0 ? groupsFromEmployees : lists.groups || [];
+  const allPositions = positionsFromEmployees.length > 0 ? positionsFromEmployees : lists.positions || [];
+  const allLines = linesFromEmployees.length > 0 ? linesFromEmployees : lists.lines || [];
+  const allSites = sitesFromEmployees.length > 0 ? sitesFromEmployees : lists.sites || [];
+  const allRecertifyTypes = recertifyFromEmployees.length > 0 ? recertifyFromEmployees : lists.recertifyTypes || [];
+
+  const expireYears = [
+    ...new Set(activeEmps.filter((emp) => emp.expire).map((emp) => String(new Date(emp.expire).getFullYear()))),
+  ].sort((a, b) => Number(a) - Number(b));
+
+  const fillSelect = (id: string, options: string[], label: string) => {
+    const select = optEl<HTMLSelectElement>(id);
+    if (!select) return;
+    const currentValues = select.multiple
+      ? Array.from(select.selectedOptions).map((o) => o.value)
+      : [select.value];
+
+    select.innerHTML = select.multiple ? '' : `<option value="">All ${escapeHtml(label)}</option>`;
+    options.forEach((opt) => {
+      const optionEl = document.createElement('option');
+      optionEl.value = opt;
+      optionEl.textContent = opt;
+      if (currentValues.includes(opt)) optionEl.selected = true;
+      select.appendChild(optionEl);
+    });
+  };
+
+  fillSelect('supervisorFilter', supervisors, 'Supervisors');
+  fillSelect('lineFilter', linesFromEmployees, 'Lines');
+  fillSelect('siteFilter', sitesFromEmployees, 'Sites');
+  fillSelect('recertifyFilter', allRecertifyTypes, 'Types');
+  fillSelect('positionFilter', allPositions, 'Positions');
+  fillSelect('expireYearFilter', expireYears, 'Years');
+
+  fillSelect('expireSupervisorFilter', supervisors, 'Supervisors');
+  fillSelect('expireLineFilter', linesFromEmployees, 'Lines');
+  fillSelect('expireSiteFilter', sitesFromEmployees, 'Sites');
+  fillSelect('expireRecertifyFilter', allRecertifyTypes, 'Types');
+  fillSelect('expirePositionFilter', allPositions, 'Positions');
+  fillSelect('expireExpireYearFilter', expireYears, 'Years');
+
+  fillSelect('dashSupervisorFilter', supervisors, 'Supervisors');
+  fillSelect('dashLineFilter', linesFromEmployees, 'Lines');
+  fillSelect('dashSiteFilter', sitesFromEmployees, 'Sites');
+  fillSelect('dashRecertifyFilter', allRecertifyTypes, 'Types');
+  fillSelect('dashPositionFilter', allPositions, 'Positions');
+  fillSelect('dashExpireYearFilter', expireYears, 'Years');
+
+  const fillDatalist = (id: string, options: string[]) => {
+    const datalist = optEl<HTMLDataListElement>(id);
+    if (!datalist) return;
+    datalist.innerHTML = '';
+    options.forEach((opt) => {
+      const optionEl = document.createElement('option');
+      optionEl.value = opt;
+      datalist.appendChild(optionEl);
+    });
+  };
+
+  fillDatalist('groupList', allGroups);
+  fillDatalist('positionList', allPositions);
+  fillDatalist('lineList', allLines);
+  fillDatalist('siteList', allSites);
+  fillDatalist('supervisorList', supervisors);
+  fillDatalist('recertifyList', allRecertifyTypes);
+}
+
+// Employee CRUD
+async function saveEmployee(employeeData: EmployeeRecord): Promise<void> {
+  const permissionAction = editingEmployee ? 'edit_employee' : 'add_employee';
+  if (!checkPermissionAndShow(permissionAction)) return;
+
+  if (!editingEmployee) {
+    const existingEmployee = Object.entries(employees).find(
+      ([, emp]) => !emp.deleted && (emp.en === employeeData.en || emp.EN === employeeData.en),
+    );
+    if (existingEmployee) {
+      const confirmDuplicate = await showModernConfirm(
+        `พบ EN ${employeeData.en} ในระบบอยู่แล้ว (${existingEmployee[1].name})\nคุณต้องการเพิ่มซ้ำหรือไม่?`,
+        'เพิ่มซ้ำ',
+        'ยกเลิก',
+        'warning',
+      );
+      if (!confirmDuplicate) return;
+    }
+  }
+
+  const action = editingEmployee ? 'แก้ไข' : 'เพิ่ม';
+  const confirmed = await showModernConfirm(
+    `คุณแน่ใจหรือไม่ที่จะ${action}ข้อมูลพนักงาน ${employeeData.name}?`,
+    action === 'เพิ่ม' ? 'เพิ่มข้อมูล' : 'บันทึกการแก้ไข',
+    'ยกเลิก',
+  );
+  if (!confirmed) return;
+
+  try {
+    if (editingEmployee) {
+      await apiRequest(`/api/employees/${encodeURIComponent(editingEmployee)}`, {
+        method: 'PUT',
+        body: JSON.stringify(employeeData),
+      });
+    } else {
+      await apiRequest('/api/employees', {
+        method: 'POST',
+        body: JSON.stringify(employeeData),
+      });
+    }
+    await fetchSections(['employees', 'logs']);
+    showNotification(`${action}ข้อมูลพนักงาน ${employeeData.name} เรียบร้อยแล้ว`, 'success');
+    closeEmployeeModal();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'ไม่สามารถบันทึกข้อมูลพนักงานได้';
+    showNotification(msg, 'error');
+  }
+}
+
+async function deleteEmployee(id: string): Promise<void> {
+  if (!checkPermissionAndShow('delete_employee')) return;
+  const emp = employees[id];
+  if (!emp) return;
+  if (!(await showModernConfirm(`คุณแน่ใจหรือไม่ที่จะลบพนักงาน ${emp.name}?`, 'ลบข้อมูล', 'ยกเลิก', 'danger'))) return;
+
+  try {
+    await apiRequest(`/api/employees/${encodeURIComponent(id)}/delete`, { method: 'POST' });
+    await fetchSections(['employees', 'logs']);
+    showNotification(`ลบข้อมูลพนักงาน ${emp.name} เรียบร้อยแล้ว`, 'success');
+  } catch {
+    showNotification('ไม่สามารถลบข้อมูลพนักงานได้', 'error');
+  }
+}
+
+async function restoreEmployee(id: string): Promise<void> {
+  if (!checkPermissionAndShow('restore_employee')) return;
+  const emp = employees[id];
+  if (!emp) return;
+  if (!(await showModernConfirm(`คุณต้องการกู้คืนข้อมูลพนักงาน ${emp.name} หรือไม่?`, 'กู้คืนข้อมูล', 'ยกเลิก', 'success'))) return;
+
+  try {
+    await apiRequest(`/api/employees/${encodeURIComponent(id)}/restore`, { method: 'POST' });
+    await fetchSections(['employees', 'logs']);
+    showNotification(`กู้คืนข้อมูลพนักงาน ${emp.name} เรียบร้อยแล้ว`, 'success');
+  } catch {
+    showNotification('ไม่สามารถกู้คืนข้อมูลพนักงานได้', 'error');
+  }
+}
+
+async function permanentDeleteEmployee(id: string): Promise<void> {
+  if (!checkPermissionAndShow('delete_employee')) return;
+  const employee = employees[id];
+  if (!employee) return;
+  const confirmMessage = `⚠️ คำเตือน: การลบถาวร\n\nคุณต้องการลบข้อมูลพนักงาน ${employee.name} ออกจากระบบถาวรหรือไม่?\n\nข้อมูลที่ลบแล้วจะไม่สามารถกู้คืนได้อีก`;
+  if (!(await showModernConfirm(confirmMessage, 'ลบถาวร', 'ยกเลิก', 'danger'))) return;
+
+  try {
+    await apiRequest(`/api/employees/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    await fetchSections(['employees', 'logs']);
+    showNotification(`ลบข้อมูลพนักงาน ${employee.name} ออกจากระบบถาวรเรียบร้อยแล้ว`, 'success');
+  } catch {
+    showNotification('ไม่สามารถลบข้อมูลพนักงานถาวรได้', 'error');
+  }
+}
+
+function editEmployee(id: string): void {
+  if (!checkPermissionAndShow('edit_employee')) return;
+  const emp = employees[id];
+  if (!emp) return;
+  editingEmployee = id;
+
+  el<HTMLElement>('employeeModalTitle').textContent = 'Edit Employee';
+  el<HTMLInputElement>('empEN').value = emp.en || emp.EN || '';
+  el<HTMLInputElement>('empName').value = emp.name;
+
+  const pictureUrl = emp.picture || '';
+  let pictureDigits = '';
+  const match = pictureUrl.match(/\/(\d{6})\.jpg$/);
+  if (match) pictureDigits = match[1];
+  el<HTMLInputElement>('empPicture').value = pictureDigits;
+
+  el<HTMLInputElement>('empGroup').value = emp.group;
+  el<HTMLInputElement>('empPosition').value = emp.position;
+  el<HTMLInputElement>('empSupervisor').value = emp.supervisor || '';
+  el<HTMLInputElement>('empLine').value = emp.line || emp.Line || '';
+  el<HTMLInputElement>('empSite').value = emp.site;
+  el<HTMLInputElement>('empRecertify').value = emp.recertify;
+  el<HTMLInputElement>('empDohEmploy').value = emp.doh || emp.dohEmploy || '';
+  el<HTMLInputElement>('empExpire').value = emp.expire;
+
+  const preview = el<HTMLElement>('picturePreview');
+  const previewImage = el<HTMLImageElement>('previewImage');
+  const urlDisplay = el<HTMLElement>('pictureUrlDisplay');
+
+  if (pictureDigits) {
+    urlDisplay.textContent = `Full URL: ${pictureUrl}`;
+    previewImage.src = sanitizeImageUrl(pictureUrl, '');
+    preview.style.display = 'block';
+    previewImage.onerror = () => {
+      preview.style.display = 'none';
+      urlDisplay.textContent = `Full URL: ${pictureUrl} (Image not found)`;
+    };
+  } else {
+    preview.style.display = 'none';
+    urlDisplay.textContent = '';
+  }
+
+  el<HTMLElement>('recertificationUpdateSection').style.display = 'block';
+  const today = new Date().toISOString().split('T')[0];
+  el<HTMLElement>('startDateDisplay').textContent = `Start Date: Today (${today})`;
+  el<HTMLInputElement>('startFromToday').checked = true;
+  el<HTMLElement>('customStartDateGroup').style.display = 'none';
+  updateRecertificationButtons();
+  el<HTMLElement>('employeeModal').classList.add('active');
+}
+
+function openAddEmployeeModal(): void {
+  if (!checkPermissionAndShow('add_employee')) return;
+  editingEmployee = null;
+  el<HTMLElement>('employeeModalTitle').textContent = 'Add Employee';
+  el<HTMLFormElement>('employeeForm').reset();
+  el<HTMLElement>('picturePreview').style.display = 'none';
+  el<HTMLElement>('pictureUrlDisplay').textContent = '';
+  el<HTMLElement>('calculatedExpire').style.display = 'none';
+  el<HTMLSelectElement>('expireDateMode').value = 'manual';
+  el<HTMLElement>('recertificationUpdateSection').style.display = 'none';
+  toggleExpireDateMode();
+  el<HTMLElement>('employeeModal').classList.add('active');
+}
+
+function closeEmployeeModal(): void {
+  el<HTMLElement>('employeeModal').classList.remove('active');
+  el<HTMLElement>('picturePreview').style.display = 'none';
+  el<HTMLElement>('pictureUrlDisplay').textContent = '';
+  el<HTMLElement>('calculatedExpire').style.display = 'none';
+  el<HTMLSelectElement>('expireDateMode').value = 'manual';
+  el<HTMLElement>('enNotification').style.display = 'none';
+  el<HTMLElement>('recertificationUpdateSection').style.display = 'none';
+  el<HTMLElement>('recertificationPreview').style.display = 'none';
+  toggleExpireDateMode();
+  editingEmployee = null;
+  existingEmployeeData = null;
+}
+
+// Expire page
+function updateExpireTable(): void {
+  const tbody = el<HTMLElement>('expireTable');
+  const rangeFilter = el<HTMLSelectElement>('expireRangeFilter').value;
+  const searchTerm = el<HTMLInputElement>('expireSearchInput').value.toLowerCase();
+  const supervisorFilter = Array.from(el<HTMLSelectElement>('expireSupervisorFilter').selectedOptions)
+    .map((o) => o.value)
+    .filter((v) => v !== '');
+  const expireYearFilter = el<HTMLSelectElement>('expireExpireYearFilter').value;
+  const expireMonthFilter = el<HTMLSelectElement>('expireExpireMonthFilter').value;
+  const lineFilter = el<HTMLSelectElement>('expireLineFilter').value;
+  const siteFilter = el<HTMLSelectElement>('expireSiteFilter').value;
+  const recertifyFilter = Array.from(el<HTMLSelectElement>('expireRecertifyFilter').selectedOptions)
+    .map((o) => o.value)
+    .filter((v) => v !== '');
+  const positionFilter = el<HTMLSelectElement>('expirePositionFilter').value;
+
+  const filteredEmployees = Object.entries(employees)
+    .filter(([, emp]) => {
+      if (emp.deleted) return false;
+      const daysLeft = calculateDaysLeft(emp.expire);
+      const expireDate = new Date(emp.expire);
+
+      let matchesRange = true;
+      if (rangeFilter !== 'all') {
+        const rangeValue = parseInt(rangeFilter, 10);
+        matchesRange = rangeValue === -1 ? daysLeft < 0 : daysLeft >= 0 && daysLeft <= rangeValue;
+      }
+
+      const matchesSearch =
+        (emp.name || '').toLowerCase().includes(searchTerm) ||
+        Boolean(emp.en && emp.en.toLowerCase().includes(searchTerm)) ||
+        Boolean(emp.EN && emp.EN.toLowerCase().includes(searchTerm)) ||
+        Boolean(emp.supervisor && emp.supervisor.toLowerCase().includes(searchTerm));
+
+      return (
+        matchesRange &&
+        matchesSearch &&
+        (supervisorFilter.length === 0 || supervisorFilter.includes(emp.supervisor || '')) &&
+        (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) &&
+        (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) &&
+        (!lineFilter || (emp.line || emp.Line) === lineFilter) &&
+        (!siteFilter || emp.site === siteFilter) &&
+        (recertifyFilter.length === 0 || recertifyFilter.includes(emp.recertify)) &&
+        (!positionFilter || emp.position === positionFilter)
+      );
+    })
+    .sort(([, a], [, b]) => calculateDaysLeft(a.expire) - calculateDaysLeft(b.expire));
+
+  const expireCountEl = el<HTMLElement>('expireCount');
+  const totalCount = filteredEmployees.length;
+  const totalExpiring = Object.values(employees).filter((emp) => !emp.deleted).length;
+  const monthNames = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  if (
+    searchTerm ||
+    rangeFilter !== 'all' ||
+    supervisorFilter.length > 0 ||
+    expireYearFilter ||
+    expireMonthFilter ||
+    lineFilter ||
+    siteFilter ||
+    recertifyFilter.length > 0 ||
+    positionFilter
+  ) {
+    const filterDetails: string[] = [];
+    if (searchTerm) filterDetails.push(`Search: "${escapeHtml(searchTerm)}"`);
+    if (rangeFilter !== 'all') {
+      const rangeText = rangeFilter === '-1' ? 'Expired' : `Next ${escapeHtml(rangeFilter)} days`;
+      filterDetails.push(`Days Range: ${rangeText}`);
+    }
+    if (supervisorFilter.length > 0) filterDetails.push(`Supervisor: ${escapeHtml(supervisorFilter.join(', '))}`);
+    if (expireYearFilter) filterDetails.push(`Expire Year: ${escapeHtml(expireYearFilter)}`);
+    if (expireMonthFilter) filterDetails.push(`Expire Month: ${escapeHtml(monthNames[parseInt(expireMonthFilter, 10)])}`);
+    if (lineFilter) filterDetails.push(`Line: ${escapeHtml(lineFilter)}`);
+    if (siteFilter) filterDetails.push(`Site: ${escapeHtml(siteFilter)}`);
+    if (recertifyFilter.length > 0) filterDetails.push(`Recertify: ${escapeHtml(recertifyFilter.join(', '))}`);
+    if (positionFilter) filterDetails.push(`Position: ${escapeHtml(positionFilter)}`);
+
+    expireCountEl.innerHTML = `
+      <div style="font-size: 1rem; margin-bottom: 0.5rem;">
+        แสดงผลการค้นหา: <strong>${totalCount}</strong> คน จากทั้งหมด <strong>${totalExpiring}</strong> คน
+      </div>
+      <div style="font-size: 0.85rem; color: #6b7280; line-height: 1.4;">
+        ${filterDetails.join(' | ')}
+      </div>
+    `;
+  } else {
+    expireCountEl.textContent = `จำนวนพนักงานทั้งหมด: ${totalCount} คน`;
+  }
+
+  const totalPages = Math.ceil(filteredEmployees.length / expireItemsPerPage);
+  const startIndex = (expirePage - 1) * expireItemsPerPage;
+  const paginatedEmployees = filteredEmployees.slice(startIndex, startIndex + expireItemsPerPage);
+
+  tbody.innerHTML = paginatedEmployees
+    .map(([, emp]) => {
+      const daysLeft = calculateDaysLeft(emp.expire);
+      const status = getStatus(daysLeft);
+      const statusClass = status.toLowerCase().replace(' ', '-');
+      const isUrgent = daysLeft <= 10;
+      const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
+      const enVal = emp.en || emp.EN || '-';
+      const details = `${enVal} | ${emp.position} | ${emp.supervisor || '-'}`;
+
+      return `
+        <tr class="${isUrgent ? 'urgent-expiry' : ''}">
+          <td>
+            <img src="${escapeHtml(photoUrl)}"
+                 alt="${escapeHtml(emp.name)}"
+                 class="employee-photo"
+                 referrerpolicy="no-referrer"
+                 data-photo-url="${escapeHtml(emp.picture ? photoUrl : '')}"
+                 data-photo-name="${escapeHtml(emp.name)}"
+                 data-photo-details="${escapeHtml(details)}">
+          </td>
+          <td>${escapeHtml(enVal)}</td>
+          <td>${escapeHtml(emp.name)}</td>
+          <td>${escapeHtml(emp.group)}</td>
+          <td>${escapeHtml(emp.position)}</td>
+          <td>${escapeHtml(emp.supervisor || '-')}</td>
+          <td>${escapeHtml(emp.line || emp.Line || '-')}</td>
+          <td>${escapeHtml(emp.site)}</td>
+          <td><span class="${getRecertifyClass(emp.recertify)}">${escapeHtml(emp.recertify)}</span></td>
+          <td>${escapeHtml(formatDate(emp.expire))}</td>
+          <td>${daysLeft}</td>
+          <td><span class="status-badge status-${statusClass}">${escapeHtml(status)}</span></td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  bindPhotoClicks(tbody);
+  renderPagination('expirePagination', expirePage, totalPages, (page) => {
+    expirePage = page;
+    updateExpireTable();
+  });
+}
+
+// Logs page
+function updateLogsTable(): void {
+  const tbody = el<HTMLElement>('logsTable');
+  const typeFilter = el<HTMLSelectElement>('logTypeFilter').value;
+  const userFilter = el<HTMLSelectElement>('logUserFilter').value;
+  const yearFilter = el<HTMLSelectElement>('logYearFilter').value;
+  const monthFilter = el<HTMLSelectElement>('logMonthFilter').value;
+  const dayFilter = el<HTMLSelectElement>('logDayFilter').value;
+  const dateFrom = el<HTMLInputElement>('logDateFrom').value;
+  const dateTo = el<HTMLInputElement>('logDateTo').value;
+
+  const filteredLogs = Object.entries(logs)
+    .filter(([, log]) => {
+      if (!log || !log.at) return false;
+      const logDate = new Date(log.at);
+      let matchesDateRange = true;
+      if (dateFrom || dateTo) {
+        const logDateOnly = logDate.toISOString().split('T')[0];
+        if (dateFrom && dateTo) matchesDateRange = logDateOnly >= dateFrom && logDateOnly <= dateTo;
+        else if (dateFrom) matchesDateRange = logDateOnly >= dateFrom;
+        else if (dateTo) matchesDateRange = logDateOnly <= dateTo;
+      }
+      return (
+        (!typeFilter || log.type === typeFilter) &&
+        (!userFilter || log.by === userFilter) &&
+        (!yearFilter || logDate.getFullYear().toString() === yearFilter) &&
+        (!monthFilter || (logDate.getMonth() + 1).toString() === monthFilter) &&
+        (!dayFilter || logDate.getDate().toString() === dayFilter) &&
+        matchesDateRange
+      );
+    })
+    .sort(([, a], [, b]) => (b.at || 0) - (a.at || 0));
+
+  const logsCountEl = optEl<HTMLElement>('logsCount') || document.querySelector<HTMLElement>('#logs .card-content > div');
+  if (logsCountEl) {
+    const totalCount = filteredLogs.length;
+    const totalLogs = Object.values(logs).length;
+    const monthNames = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    if (typeFilter || userFilter || yearFilter || monthFilter || dayFilter || dateFrom || dateTo) {
+      const filterDetails: string[] = [];
+      if (typeFilter) filterDetails.push(`Action: ${escapeHtml(typeFilter)}`);
+      if (userFilter) filterDetails.push(`User: ${escapeHtml(userFilter)}`);
+      if (yearFilter) filterDetails.push(`Year: ${escapeHtml(yearFilter)}`);
+      if (monthFilter) filterDetails.push(`Month: ${escapeHtml(monthNames[parseInt(monthFilter, 10)])}`);
+      if (dayFilter) filterDetails.push(`Day: ${escapeHtml(dayFilter)}`);
+      if (dateFrom && dateTo) filterDetails.push(`Date: ${escapeHtml(dateFrom)} to ${escapeHtml(dateTo)}`);
+      else if (dateFrom) filterDetails.push(`From: ${escapeHtml(dateFrom)}`);
+      else if (dateTo) filterDetails.push(`To: ${escapeHtml(dateTo)}`);
+
+      logsCountEl.innerHTML = `
+        <div style="font-size: 1rem; margin-bottom: 0.5rem;">
+          แสดงผลการค้นหา: <strong>${totalCount}</strong> logs จากทั้งหมด <strong>${totalLogs}</strong> logs
+        </div>
+        <div style="font-size: 0.85rem; color: #6b7280; line-height: 1.4;">
+          ${filterDetails.join(' | ')}
+        </div>
+      `;
+    } else {
+      logsCountEl.textContent = `จำนวน Activity Logs ทั้งหมด: ${totalCount} logs`;
+    }
+  }
+
+  const totalPages = Math.ceil(filteredLogs.length / itemsPerPage);
+  const startIndex = (logsPage - 1) * itemsPerPage;
+  const paginatedLogs = filteredLogs.slice(startIndex, startIndex + itemsPerPage);
+
+  tbody.innerHTML = paginatedLogs
+    .map(([, log]) => {
+      let details = '';
+      if (log.payload) {
+        if (log.payload.employee) {
+          details = `Employee: ${log.payload.employee} (${log.payload.EN || ''})`;
+        } else if (log.payload.username) {
+          details = `User: ${log.payload.username}`;
+        } else {
+          details = JSON.stringify(log.payload);
+        }
+      }
+
+      let changesHtml = '-';
+      if (log.changes && Object.keys(log.changes).length > 0) {
+        changesHtml = Object.entries(log.changes)
+          .map(([field, change]) => {
+            const fieldName = field.charAt(0).toUpperCase() + field.slice(1);
+            return `${escapeHtml(fieldName)}: "${escapeHtml(change.from)}" → "${escapeHtml(change.to)}"`;
+          })
+          .join('<br>');
+      } else if (log.type === 'EDIT') {
+        changesHtml = 'No changes detected';
+      }
+
+      return `
+        <tr>
+          <td>${escapeHtml(formatTimestamp(log.at))}</td>
+          <td>${escapeHtml(log.type)}</td>
+          <td>${escapeHtml(log.by)}</td>
+          <td>${escapeHtml(details)}</td>
+          <td style="font-size: 0.65rem; line-height: 1.3; max-width: 200px; word-wrap: break-word;">${changesHtml}</td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  renderPagination('logsPagination', logsPage, totalPages, (page) => {
+    logsPage = page;
+    updateLogsTable();
+  });
+}
+
+function updateLogFilters(): void {
+  const userFilter = el<HTMLSelectElement>('logUserFilter');
+  const yearFilter = el<HTMLSelectElement>('logYearFilter');
+  const dayFilter = el<HTMLSelectElement>('logDayFilter');
+
+  const currentUserValue = userFilter.value;
+  const currentYearValue = yearFilter.value;
+  const currentDayValue = dayFilter.value;
+
+  const uniqueUsers = [...new Set(Object.values(logs).map((log) => log.by))].filter(Boolean);
+  userFilter.innerHTML = '<option value="">All Users</option>';
+  uniqueUsers.forEach((user) => {
+    const o = document.createElement('option');
+    o.value = user;
+    o.textContent = user;
+    userFilter.appendChild(o);
+  });
+  if (currentUserValue) userFilter.value = currentUserValue;
+
+  const uniqueYears = [
+    ...new Set(Object.values(logs).filter((l) => l.at).map((l) => new Date(l.at).getFullYear())),
+  ].sort((a, b) => b - a);
+  yearFilter.innerHTML = '<option value="">All Years</option>';
+  uniqueYears.forEach((year) => {
+    const o = document.createElement('option');
+    o.value = String(year);
+    o.textContent = String(year);
+    yearFilter.appendChild(o);
+  });
+  if (currentYearValue) yearFilter.value = currentYearValue;
+
+  dayFilter.innerHTML = '<option value="">All Days</option>';
+  for (let day = 1; day <= 31; day++) {
+    const o = document.createElement('option');
+    o.value = String(day);
+    o.textContent = String(day);
+    dayFilter.appendChild(o);
+  }
+  if (currentDayValue) dayFilter.value = currentDayValue;
+}
+
+// User management
+function updateUsersTable(): void {
+  const tbody = el<HTMLElement>('usersTable');
+  tbody.innerHTML = Object.entries(users)
+    .map(([username, userData]) => {
+      const photoUrl = sanitizeImageUrl(userData.profilePicture, DEFAULT_AVATAR_SM);
+      const displayName = userData.fullName || username;
+      const details = `Username: ${username} | Role: ${userData.role}`;
+
+      return `
+        <tr>
+          <td>
+            <img src="${escapeHtml(photoUrl)}"
+                 alt="${escapeHtml(displayName)}"
+                 class="employee-photo"
+                 referrerpolicy="no-referrer"
+                 style="cursor: pointer;"
+                 data-photo-url="${escapeHtml(photoUrl)}"
+                 data-photo-name="${escapeHtml(displayName)}"
+                 data-photo-details="${escapeHtml(details)}">
+          </td>
+          <td>${escapeHtml(username)}</td>
+          <td>${escapeHtml(userData.fullName || '-')}</td>
+          <td>${escapeHtml(userData.role)}</td>
+          <td>${escapeHtml(formatTimestamp(userData.createdAt))}</td>
+          <td>
+            <div class="action-buttons">
+              <button class="btn btn-sm" data-user-action="edit" data-username="${escapeHtml(username)}">Edit</button>
+              ${username !== 'admin' ? `<button class="btn btn-danger btn-sm" data-user-action="delete" data-username="${escapeHtml(username)}">Delete</button>` : ''}
+            </div>
+          </td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  bindPhotoClicks(tbody);
+  tbody.querySelectorAll<HTMLButtonElement>('button[data-user-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const username = btn.dataset.username || '';
+      if (btn.dataset.userAction === 'edit') editUser(username);
+      else if (btn.dataset.userAction === 'delete') void deleteUser(username);
+    });
+  });
+  updateTableActionButtons();
+}
+
+async function saveUser(userData: {
+  username: string;
+  password: string;
+  fullName: string;
+  profilePicture: string;
+  role: string;
+}): Promise<void> {
+  if (!checkPermissionAndShow('manage_users')) return;
+  const action = editingUser ? 'แก้ไข' : 'เพิ่ม';
+  if (!(await showModernConfirm(`คุณแน่ใจหรือไม่ที่จะ${action}ผู้ใช้ ${userData.username}?`, action === 'เพิ่ม' ? 'เพิ่มผู้ใช้' : 'บันทึกการแก้ไข', 'ยกเลิก'))) {
+    return;
+  }
+
+  try {
+    if (editingUser) {
+      await apiRequest(`/api/users/${encodeURIComponent(editingUser)}`, {
+        method: 'PUT',
+        body: JSON.stringify(userData),
+      });
+    } else {
+      await apiRequest('/api/users', {
+        method: 'POST',
+        body: JSON.stringify(userData),
+      });
+    }
+    await fetchSections(['users', 'logs']);
+    showNotification(`${action}ผู้ใช้ ${userData.username} เรียบร้อยแล้ว`, 'success');
+    closeUserModal();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'ไม่สามารถบันทึกข้อมูลผู้ใช้ได้';
+    showNotification(msg, 'error');
+  }
+}
+
+async function deleteUser(username: string): Promise<void> {
+  if (!checkPermissionAndShow('manage_users')) return;
+  if (!(await showModernConfirm(`คุณแน่ใจหรือไม่ที่จะลบผู้ใช้ ${username}?`, 'ลบผู้ใช้', 'ยกเลิก', 'danger'))) return;
+
+  try {
+    await apiRequest(`/api/users/${encodeURIComponent(username)}`, { method: 'DELETE' });
+    await fetchSections(['users', 'logs']);
+    showNotification(`ลบผู้ใช้ ${username} เรียบร้อยแล้ว`, 'success');
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'ไม่สามารถลบผู้ใช้ได้';
+    showNotification(msg, 'error');
+  }
+}
+
+function editUser(username: string): void {
+  if (!checkPermissionAndShow('manage_users')) return;
+  const userData = users[username];
+  if (!userData) return;
+  editingUser = username;
+
+  el<HTMLElement>('userModalTitle').textContent = 'Edit User';
+  const usernameInput = el<HTMLInputElement>('newUsername');
+  usernameInput.value = username;
+  usernameInput.disabled = true;
+
+  const passwordInput = el<HTMLInputElement>('newPassword');
+  const confirmInput = el<HTMLInputElement>('confirmPassword');
+  passwordInput.value = '';
+  confirmInput.value = '';
+  passwordInput.required = false;
+  confirmInput.required = false;
+  passwordInput.placeholder = 'Leave blank to keep current password';
+  confirmInput.placeholder = 'Confirm new password';
+
+  el<HTMLInputElement>('fullName').value = userData.fullName || '';
+  el<HTMLInputElement>('profilePicture').value = userData.profilePicture || '';
+  el<HTMLSelectElement>('newRole').value = userData.role;
+
+  const preview = el<HTMLElement>('profilePreview');
+  const previewImage = el<HTMLImageElement>('previewProfileImage');
+  if (userData.profilePicture) {
+    previewImage.src = sanitizeImageUrl(userData.profilePicture, '');
+    preview.style.display = 'block';
+    previewImage.onerror = () => {
+      preview.style.display = 'none';
+    };
+  } else {
+    preview.style.display = 'none';
+  }
+
+  el<HTMLElement>('userModal').classList.add('active');
+}
+
+function openAddUserModal(): void {
+  if (!checkPermissionAndShow('manage_users')) return;
+  editingUser = null;
+  el<HTMLElement>('userModalTitle').textContent = 'Add User';
+  el<HTMLFormElement>('userForm').reset();
+  el<HTMLInputElement>('newUsername').disabled = false;
+
+  const passwordInput = el<HTMLInputElement>('newPassword');
+  const confirmInput = el<HTMLInputElement>('confirmPassword');
+  passwordInput.required = true;
+  confirmInput.required = true;
+  passwordInput.placeholder = 'Enter password';
+  confirmInput.placeholder = 'Confirm password';
+
+  el<HTMLElement>('profilePreview').style.display = 'none';
+  el<HTMLElement>('passwordMatch').style.display = 'none';
+  el<HTMLElement>('userModal').classList.add('active');
+}
+
+function closeUserModal(): void {
+  el<HTMLElement>('userModal').classList.remove('active');
+  el<HTMLElement>('profilePreview').style.display = 'none';
+  el<HTMLElement>('passwordMatch').style.display = 'none';
+  editingUser = null;
+}
+
+// Navigation
+function switchPage(pageName: string): void {
+  document.querySelectorAll('.nav-tab').forEach((tab) => tab.classList.remove('active'));
+  document.querySelector(`[data-page="${pageName}"]`)?.classList.add('active');
+
+  document.querySelectorAll('.page').forEach((page) => page.classList.remove('active'));
+  optEl<HTMLElement>(pageName)?.classList.add('active');
+
+  if (pageName === 'employees') {
+    employeesPage = 1;
+    updateEmployeesTable();
+  } else if (pageName === 'expire') {
+    expirePage = 1;
+    updateExpireTable();
+  } else if (pageName === 'logs') {
+    logsPage = 1;
+    updateLogsTable();
+  }
+}
+
+// Filters clear
+function clearAllFilters(): void {
+  el<HTMLInputElement>('searchInput').value = '';
+  el<HTMLSelectElement>('supervisorFilter').value = '';
+  el<HTMLSelectElement>('expireYearFilter').value = '';
+  el<HTMLSelectElement>('expireMonthFilter').value = '';
+  el<HTMLSelectElement>('lineFilter').value = '';
+  el<HTMLSelectElement>('siteFilter').value = '';
+  el<HTMLSelectElement>('recertifyFilter').value = '';
+  el<HTMLSelectElement>('positionFilter').value = '';
+  el<HTMLSelectElement>('statusFilter').value = '';
+  el<HTMLInputElement>('showDeleted').checked = false;
+  employeesPage = 1;
+  updateEmployeesTable();
+}
+
+function clearExpireFilters(): void {
+  el<HTMLInputElement>('expireSearchInput').value = '';
+  el<HTMLSelectElement>('expireRangeFilter').value = 'all';
+  el<HTMLSelectElement>('expireSupervisorFilter').selectedIndex = -1;
+  el<HTMLSelectElement>('expireExpireYearFilter').value = '';
+  el<HTMLSelectElement>('expireExpireMonthFilter').value = '';
+  el<HTMLSelectElement>('expireLineFilter').value = '';
+  el<HTMLSelectElement>('expireSiteFilter').value = '';
+  el<HTMLSelectElement>('expireRecertifyFilter').selectedIndex = -1;
+  el<HTMLSelectElement>('expirePositionFilter').value = '';
+  expirePage = 1;
+  updateExpireTable();
+}
+
+function clearLogFilters(): void {
+  el<HTMLSelectElement>('logTypeFilter').value = '';
+  el<HTMLSelectElement>('logUserFilter').value = '';
+  el<HTMLSelectElement>('logYearFilter').value = '';
+  el<HTMLSelectElement>('logMonthFilter').value = '';
+  el<HTMLSelectElement>('logDayFilter').value = '';
+  el<HTMLInputElement>('logDateFrom').value = '';
+  el<HTMLInputElement>('logDateTo').value = '';
+  logsPage = 1;
+  updateLogsTable();
+}
+
+// Photo modal
+function openPhotoModal(imageUrl: string, name: string, details: string): void {
+  const modalImg = el<HTMLImageElement>('photoModalImage');
+  modalImg.onerror = () => {
+    if (modalImg.src !== DEFAULT_AVATAR_LG) {
+      modalImg.src = DEFAULT_AVATAR_LG;
+    }
+  };
+  modalImg.src = sanitizeImageUrl(imageUrl, DEFAULT_AVATAR_LG);
+  el<HTMLElement>('photoModalName').textContent = name;
+  el<HTMLElement>('photoModalDetails').textContent = details;
+  el<HTMLElement>('photoModal').classList.add('active');
+}
+
+function closePhotoModal(): void {
+  el<HTMLElement>('photoModal').classList.remove('active');
+}
+
+// Manual data refresh
+async function updateDataFromFirebase(): Promise<void> {
+  if (!checkPermissionAndShow('update_data')) return;
+  const spinner = el<HTMLElement>('updateSpinner');
+  const button = el<HTMLButtonElement>('updateDataBtn');
+  try {
+    spinner.style.display = 'inline-block';
+    button.disabled = true;
+    const data = await apiRequest<ApiDataResponse & { ok: boolean }>('/api/refresh-log', { method: 'POST' });
+    applyAllData(data);
+    showNotification('อัปเดตข้อมูลจากเซิร์ฟเวอร์ในเครื่องเรียบร้อยแล้ว', 'success');
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Unknown error';
+    showNotification(`ไม่สามารถอัปเดตข้อมูลได้: ${msg}`, 'error');
+  } finally {
+    spinner.style.display = 'none';
+    button.disabled = false;
+  }
+}
+
+// Expire date calculation
+function toggleExpireDateMode(): void {
+  const mode = el<HTMLSelectElement>('expireDateMode').value;
+  const manualGroup = el<HTMLElement>('manualExpireGroup');
+  const autoGroup = el<HTMLElement>('autoExpireGroup');
+  const empExpire = el<HTMLInputElement>('empExpire');
+  const empStartDate = el<HTMLInputElement>('empStartDate');
+
+  if (mode === 'manual') {
+    manualGroup.style.display = 'block';
+    autoGroup.style.display = 'none';
+    empExpire.required = true;
+    empStartDate.required = false;
+  } else {
+    manualGroup.style.display = 'none';
+    autoGroup.style.display = 'block';
+    empExpire.required = false;
+    empStartDate.required = true;
+    calculateExpireDate();
+  }
+}
+
+function calculateExpireDate(): void {
+  const mode = el<HTMLSelectElement>('expireDateMode').value;
+  const startDate = el<HTMLInputElement>('empStartDate').value;
+  if (!startDate || mode === 'manual') {
+    el<HTMLElement>('calculatedExpire').style.display = 'none';
+    return;
+  }
+  const expireDate = new Date(startDate);
+  if (mode === 'auto-4m') expireDate.setMonth(expireDate.getMonth() + 4);
+  else if (mode === 'auto-6m') expireDate.setMonth(expireDate.getMonth() + 6);
+  else if (mode === 'auto-2y') expireDate.setFullYear(expireDate.getFullYear() + 2);
+
+  const formattedDate = expireDate.toISOString().split('T')[0];
+  el<HTMLElement>('calculatedExpireDate').textContent = formatDate(formattedDate);
+  el<HTMLInputElement>('empExpire').value = formattedDate;
+  el<HTMLElement>('calculatedExpire').style.display = 'block';
+}
+
+// EN auto-fill
+function checkExistingEmployee(en: string): void {
+  const notification = el<HTMLElement>('enNotification');
+  const notificationContent = el<HTMLElement>('enNotificationContent');
+  const autoFillBtn = el<HTMLButtonElement>('autoFillBtn');
+
+  if (!en) {
+    notification.style.display = 'none';
+    existingEmployeeData = null;
+    return;
+  }
+
+  const normalized = en.toUpperCase();
+  const existingEmployee = Object.entries(employees).find(
+    ([, emp]) => (emp.en || '').toUpperCase() === normalized || (emp.EN || '').toUpperCase() === normalized,
+  );
+
+  if (existingEmployee) {
+    const [employeeId, empData] = existingEmployee;
+    existingEmployeeData = { id: employeeId, data: empData };
+    notification.style.display = 'block';
+    notification.style.background = '#fef3c7';
+    notification.style.color = '#92400e';
+    notification.style.border = '1px solid #fcd34d';
+    notificationContent.innerHTML = empData.deleted
+      ? `<strong>⚠️ พบ EN นี้ในระบบ (ถูกลบแล้ว)</strong><br>ชื่อ: ${escapeHtml(empData.name)}<br>ตำแหน่ง: ${escapeHtml(empData.position)}<br>แผนก: ${escapeHtml(empData.group)}`
+      : `<strong>⚠️ EN นี้มีในระบบอยู่แล้ว</strong><br>ชื่อ: ${escapeHtml(empData.name)}<br>ตำแหน่ง: ${escapeHtml(empData.position)}<br>แผนก: ${escapeHtml(empData.group)}<br><em>สามารถเพิ่มซ้ำได้ (ระบบจะถามยืนยัน)</em>`;
+    autoFillBtn.style.display = 'block';
+  } else {
+    notification.style.display = 'block';
+    notification.style.background = '#dcfce7';
+    notification.style.color = '#166534';
+    notification.style.border = '1px solid #bbf7d0';
+    notificationContent.innerHTML = '<strong>✅ EN นี้ยังไม่มีในระบบ</strong><br>สามารถเพิ่มข้อมูลใหม่ได้';
+    autoFillBtn.style.display = 'none';
+    existingEmployeeData = null;
+  }
+}
+
+function autoFillEmployeeData(): void {
+  if (!existingEmployeeData) return;
+  const empData = existingEmployeeData.data;
+
+  el<HTMLInputElement>('empName').value = empData.name || '';
+  const pictureUrl = empData.picture || '';
+  const match = pictureUrl.match(/\/(\d{6})\.jpg$/);
+  el<HTMLInputElement>('empPicture').value = match ? match[1] : '';
+  el<HTMLInputElement>('empGroup').value = empData.group || '';
+  el<HTMLInputElement>('empPosition').value = empData.position || '';
+  el<HTMLInputElement>('empSupervisor').value = empData.supervisor || '';
+  el<HTMLInputElement>('empLine').value = empData.line || empData.Line || '';
+  el<HTMLInputElement>('empSite').value = empData.site || '';
+  el<HTMLInputElement>('empRecertify').value = empData.recertify || '';
+  el<HTMLInputElement>('empDohEmploy').value = empData.doh || empData.dohEmploy || '';
+
+  el<HTMLInputElement>('empPicture').dispatchEvent(new Event('input'));
+
+  const notification = el<HTMLElement>('enNotification');
+  notification.style.background = '#dbeafe';
+  notification.style.color = '#1e40af';
+  notification.style.border = '1px solid #93c5fd';
+  el<HTMLElement>('enNotificationContent').innerHTML =
+    '<strong>📋 ข้อมูลถูกนำมาใช้แล้ว</strong><br>กรุณาตรวจสอบและปรับปรุงข้อมูลตามต้องการ<br><em>โปรดกำหนดวันหมดอายุใหม่</em>';
+  el<HTMLButtonElement>('autoFillBtn').style.display = 'none';
+
+  showNotification('นำข้อมูลเดิมมาใช้เรียบร้อยแล้ว กรุณาตรวจสอบและกำหนดวันหมดอายุใหม่', 'info');
+}
+
+// Search helpers
+function searchEmployees(): void {
+  employeesPage = 1;
+  updateEmployeesTable();
+  showNotification('ค้นหาข้อมูลพนักงานเรียบร้อยแล้ว', 'info');
+}
+
+function searchExpire(): void {
+  expirePage = 1;
+  updateExpireTable();
+  showNotification('ค้นหาข้อมูลการหมดอายุเรียบร้อยแล้ว', 'info');
+}
+
+// Delete logs modal
+function openDeleteLogsModal(): void {
+  if (!checkPermissionAndShow('delete_logs')) return;
+  const years = [...new Set(Object.values(logs).filter((l) => l.at).map((l) => new Date(l.at).getFullYear()))].sort(
+    (a, b) => b - a,
+  );
+  const yearSelect = el<HTMLSelectElement>('deleteLogsYear');
+  yearSelect.innerHTML = '<option value="">Select Year</option>';
+  years.forEach((year) => {
+    const o = document.createElement('option');
+    o.value = String(year);
+    o.textContent = String(year);
+    yearSelect.appendChild(o);
+  });
+
+  el<HTMLSelectElement>('deleteLogsMonth').value = '';
+  el<HTMLElement>('deleteLogsPreview').style.display = 'none';
+  el<HTMLButtonElement>('confirmDeleteLogsBtn').disabled = true;
+  el<HTMLElement>('deleteLogsModal').classList.add('active');
+}
+
+function closeDeleteLogsModal(): void {
+  el<HTMLElement>('deleteLogsModal').classList.remove('active');
+}
+
+function updateDeleteLogsPreview(): void {
+  const year = el<HTMLSelectElement>('deleteLogsYear').value;
+  const month = el<HTMLSelectElement>('deleteLogsMonth').value;
+  const preview = el<HTMLElement>('deleteLogsPreview');
+  const countEl = el<HTMLElement>('deleteLogsCount');
+  const confirmBtn = el<HTMLButtonElement>('confirmDeleteLogsBtn');
+
+  if (!year || !month) {
+    preview.style.display = 'none';
+    confirmBtn.disabled = true;
+    return;
+  }
+
+  const logsToDelete = Object.entries(logs).filter(([, log]) => {
+    if (!log.at) return false;
+    const d = new Date(log.at);
+    return d.getFullYear() === parseInt(year, 10) && d.getMonth() + 1 === parseInt(month, 10);
+  });
+
+  const monthNames = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  countEl.innerHTML = `
+    <strong>Found ${logsToDelete.length} logs</strong> in ${escapeHtml(monthNames[parseInt(month, 10)])} ${escapeHtml(year)}<br>
+    ${
+      logsToDelete.length > 0
+        ? '<small>These logs will be permanently deleted and cannot be recovered.</small>'
+        : '<small>No logs found for this period.</small>'
+    }
+  `;
+  preview.style.display = 'block';
+  confirmBtn.disabled = logsToDelete.length === 0;
+}
+
+async function confirmDeleteLogs(): Promise<void> {
+  const year = Number(el<HTMLSelectElement>('deleteLogsYear').value);
+  const month = Number(el<HTMLSelectElement>('deleteLogsMonth').value);
+  const spinner = el<HTMLElement>('deleteLogsSpinner');
+  const confirmBtn = el<HTMLButtonElement>('confirmDeleteLogsBtn');
+  if (!year || !month) return;
+
+  const monthNames = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const count = Object.values(logs).filter((log) => {
+    if (!log.at) return false;
+    const d = new Date(log.at);
+    return d.getFullYear() === year && d.getMonth() + 1 === month;
+  }).length;
+  if (count === 0) {
+    showNotification('ไม่พบ logs ในช่วงเวลาที่เลือก', 'warning');
+    return;
+  }
+
+  const confirmed = await showModernConfirm(
+    `คุณแน่ใจหรือไม่ที่จะลบ Activity Logs ทั้งหมด ${count} รายการ ในเดือน ${monthNames[month]} ${year}?\n\nข้อมูลที่ลบแล้วจะไม่สามารถกู้คืนได้`,
+    'ลบ Logs',
+    'ยกเลิก',
+    'danger',
+  );
+  if (!confirmed) return;
+
+  try {
+    spinner.style.display = 'inline-block';
+    confirmBtn.disabled = true;
+    const res = await apiRequest<{ ok: boolean; count: number }>('/api/logs/delete-by-month', {
+      method: 'POST',
+      body: JSON.stringify({ year, month }),
+    });
+    await fetchSections(['logs']);
+    showNotification(`ลบ Activity Logs ${res.count} รายการ ในเดือน ${monthNames[month]} ${year} เรียบร้อยแล้ว`, 'success');
+    closeDeleteLogsModal();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Unknown error';
+    showNotification(`ไม่สามารถลบ Activity Logs ได้: ${msg}`, 'error');
+  } finally {
+    spinner.style.display = 'none';
+    confirmBtn.disabled = false;
+  }
+}
+
+// Site alert modal
+function openSiteAlertModal(siteName: string): void {
+  const list = siteAlertData[siteName] || [];
+  if (list.length === 0) {
+    showNotification('ไม่พบข้อมูลพนักงานสำหรับ Site นี้', 'warning');
+    return;
+  }
+
+  el<HTMLElement>('siteAlertModalTitle').textContent = `🏢 ${siteName} - Expiration Alerts`;
+
+  const expired = list.filter((emp) => calculateDaysLeft(emp.expire) < 0).length;
+  const critical = list.filter((emp) => {
+    const d = calculateDaysLeft(emp.expire);
+    return d >= 0 && d <= 10;
+  }).length;
+  const warning = list.filter((emp) => {
+    const d = calculateDaysLeft(emp.expire);
+    return d > 10 && d <= 60;
+  }).length;
+
+  const summaryIcon = expired > 0 ? '🚨' : critical > 0 ? '⚠️' : '📋';
+  const summaryColor = expired > 0 ? '#ef4444' : critical > 0 ? '#f59e0b' : '#10b981';
+
+  const summaryEl = el<HTMLElement>('siteAlertSummary');
+  summaryEl.style.borderLeftColor = summaryColor;
+  summaryEl.innerHTML = `
+    <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem;">
+      <span style="font-size: 2rem;">${summaryIcon}</span>
+      <div>
+        <h3 style="margin: 0; color: #1f2937; font-size: 1.25rem;">${escapeHtml(siteName)}</h3>
+        <p style="margin: 0; color: #6b7280; font-size: 0.9rem;">Total employees with upcoming expirations: ${list.length}</p>
+      </div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1rem;">
+      <div style="text-align: center; padding: 0.75rem; background: #fee2e2; border-radius: 8px; border: 1px solid #fecaca;">
+        <div style="font-size: 1.5rem; font-weight: bold; color: #991b1b;">${expired}</div>
+        <div style="font-size: 0.8rem; color: #991b1b;">Expired</div>
+      </div>
+      <div style="text-align: center; padding: 0.75rem; background: #fef3c7; border-radius: 8px; border: 1px solid #fde68a;">
+        <div style="font-size: 1.5rem; font-weight: bold; color: #92400e;">${critical}</div>
+        <div style="font-size: 0.8rem; color: #92400e;">Critical (≤10 days)</div>
+      </div>
+      <div style="text-align: center; padding: 0.75rem; background: #dbeafe; border-radius: 8px; border: 1px solid #bfdbfe;">
+        <div style="font-size: 1.5rem; font-weight: bold; color: #1e40af;">${warning}</div>
+        <div style="font-size: 0.8rem; color: #1e40af;">Warning (11-60 days)</div>
+      </div>
+    </div>
+  `;
+
+  const tbody = el<HTMLElement>('siteAlertEmployeesTable');
+  tbody.innerHTML = list
+    .map((emp) => {
+      const daysLeft = calculateDaysLeft(emp.expire);
+      const status = getStatus(daysLeft);
+      const statusClass = status.toLowerCase().replace(' ', '-');
+      const isUrgent = daysLeft <= 10;
+      const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
+      const enVal = emp.en || emp.EN || '-';
+      const details = `${enVal} | ${emp.position} | ${emp.supervisor || '-'}`;
+
+      return `
+        <tr class="${isUrgent ? 'urgent-expiry' : ''}" style="height: 38px;">
+          <td style="padding: 0.25rem; vertical-align: middle; text-align: center;">
+            <img src="${escapeHtml(photoUrl)}"
+                 alt="${escapeHtml(emp.name)}"
+                 class="employee-photo"
+                 referrerpolicy="no-referrer"
+                 style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover;"
+                 data-photo-url="${escapeHtml(emp.picture ? photoUrl : '')}"
+                 data-photo-name="${escapeHtml(emp.name)}"
+                 data-photo-details="${escapeHtml(details)}">
+          </td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; text-align: center;">${escapeHtml(enVal)}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; color: #1f2937; text-align: left;">${escapeHtml(emp.name)}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.position)}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.supervisor || '-')}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.line || emp.Line || '-')}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; text-align: center;"><span class="${getRecertifyClass(emp.recertify)}" style="font-size: 0.65rem; padding: 0.15rem 0.3rem;">${escapeHtml(emp.recertify)}</span></td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; font-weight: 500; text-align: center;">${escapeHtml(formatDate(emp.expire))}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 700; text-align: center; color: ${daysLeft < 0 ? '#dc2626' : daysLeft <= 10 ? '#ea580c' : '#059669'};">${daysLeft}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; text-align: center;"><span class="status-badge status-${statusClass}" style="font-size: 0.65rem; padding: 0.2rem 0.4rem;">${escapeHtml(status)}</span></td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  bindPhotoClicks(tbody);
+  el<HTMLElement>('siteAlertModal').classList.add('active');
+}
+
+function closeSiteAlertModal(): void {
+  el<HTMLElement>('siteAlertModal').classList.remove('active');
+}
+
+function openCurrentUserProfile(): void {
+  if (!currentUser || !users[currentUser]) return;
+  const userData = users[currentUser];
+  const profileImage = sanitizeImageUrl(userData.profilePicture, DEFAULT_AVATAR_SM);
+  const fullName = userData.fullName || currentUser;
+  const role = userData.role || 'Unknown';
+  const createdDate = userData.createdAt ? formatTimestamp(userData.createdAt) : 'Unknown';
+  openPhotoModal(profileImage, fullName, `Username: ${currentUser} | Role: ${role} | Created: ${createdDate}`);
+}
+
+function clearEmployeeForm(): void {
+  if (!editingEmployee) {
+    el<HTMLFormElement>('employeeForm').reset();
+    el<HTMLElement>('picturePreview').style.display = 'none';
+    el<HTMLElement>('pictureUrlDisplay').textContent = '';
+    el<HTMLElement>('calculatedExpire').style.display = 'none';
+    el<HTMLElement>('enNotification').style.display = 'none';
+    el<HTMLSelectElement>('expireDateMode').value = 'manual';
+    toggleExpireDateMode();
+    existingEmployeeData = null;
+    showNotification('ล้างข้อมูลฟอร์มเรียบร้อยแล้ว', 'info');
+  } else {
+    showNotification('ไม่สามารถล้างข้อมูลได้ขณะแก้ไขพนักงาน', 'warning');
+  }
+}
+
+function updateStartDateOption(): void {
+  const isCustom = el<HTMLInputElement>('startFromCustom').checked;
+  const customGroup = el<HTMLElement>('customStartDateGroup');
+  const startDateDisplay = el<HTMLElement>('startDateDisplay');
+  const today = new Date().toISOString().split('T')[0];
+
+  if (isCustom) {
+    customGroup.style.display = 'block';
+    el<HTMLInputElement>('customStartDate').value = today;
+    startDateDisplay.textContent = `Start Date: Custom (${today})`;
+  } else {
+    customGroup.style.display = 'none';
+    startDateDisplay.textContent = `Start Date: Today (${today})`;
+  }
+  updateRecertificationButtons();
+}
+
+function updateRecertificationButtons(): void {
+  const isCustom = el<HTMLInputElement>('startFromCustom').checked;
+  const customDate = el<HTMLInputElement>('customStartDate').value;
+  const today = new Date().toISOString().split('T')[0];
+
+  if (isCustom && customDate) {
+    el<HTMLElement>('startDateDisplay').textContent = `Start Date: Custom (${customDate})`;
+  } else if (!isCustom) {
+    el<HTMLElement>('startDateDisplay').textContent = `Start Date: Today (${today})`;
+  }
+
+  const label = isCustom && customDate ? 'selected date' : 'today';
+  el<HTMLElement>('autoButtonText').textContent = `+6 months from ${label}`;
+  el<HTMLElement>('yearButtonText').textContent = `+6 months from ${label}`;
+  el<HTMLElement>('secureButtonText').textContent = `+2 years from ${label}`;
+}
+
+function updateRecertificationType(type: string, months: number): void {
+  if (!editingEmployee || !employees[editingEmployee]) {
+    showNotification('ฟังก์ชันนี้ใช้ได้เฉพาะในโหมดแก้ไขเท่านั้น', 'warning');
+    return;
+  }
+
+  const isCustom = el<HTMLInputElement>('startFromCustom').checked;
+  let startDate: Date;
+  if (isCustom) {
+    const customDate = el<HTMLInputElement>('customStartDate').value;
+    if (!customDate) {
+      showNotification('กรุณาเลือกวันที่เริ่มต้น', 'warning');
+      return;
+    }
+    startDate = new Date(customDate);
+  } else {
+    startDate = new Date();
+  }
+
+  const newExpireDate = new Date(startDate);
+  if (months >= 12) newExpireDate.setFullYear(newExpireDate.getFullYear() + Math.floor(months / 12));
+  else newExpireDate.setMonth(newExpireDate.getMonth() + months);
+
+  const formattedDate = newExpireDate.toISOString().split('T')[0];
+  el<HTMLInputElement>('empRecertify').value = type;
+  el<HTMLInputElement>('empExpire').value = formattedDate;
+
+  const preview = el<HTMLElement>('recertificationPreview');
+  const currentRecertify = employees[editingEmployee].recertify || 'Unknown';
+  const currentExpire = employees[editingEmployee].expire || 'Unknown';
+  const startDateText = isCustom
+    ? formatDate(el<HTMLInputElement>('customStartDate').value)
+    : formatDate(new Date().toISOString().split('T')[0]);
+
+  el<HTMLElement>('recertificationPreviewContent').innerHTML = `
+    <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 1rem; align-items: center;">
+      <div>
+        <div style="font-weight: 600; color: #6b7280;">Current:</div>
+        <div>Type: <span style="color: #dc2626;">${escapeHtml(currentRecertify)}</span></div>
+        <div>Expire: <span style="color: #dc2626;">${escapeHtml(formatDate(currentExpire))}</span></div>
+      </div>
+      <div style="font-size: 1.5rem; color: #059669;">→</div>
+      <div>
+        <div style="font-weight: 600; color: #059669;">New:</div>
+        <div>Type: <span style="color: #059669;">${escapeHtml(type)}</span></div>
+        <div>Expire: <span style="color: #059669;">${escapeHtml(formatDate(formattedDate))}</span></div>
+      </div>
+    </div>
+    <div style="margin-top: 0.75rem; padding: 0.5rem; background: #f0fdf4; border-radius: 6px; border-left: 3px solid #22c55e;">
+      <div style="font-size: 0.8rem; color: #15803d;">
+        ✅ Calculated from ${isCustom ? 'custom date' : 'today'} (${escapeHtml(startDateText)}) + ${months >= 12 ? `${Math.floor(months / 12)} years` : `${months} months`}
+      </div>
+    </div>
+  `;
+  preview.style.display = 'block';
+  showNotification(`อัปเดต Recertification Type เป็น ${type} และกำหนดวันหมดอายุใหม่เรียบร้อยแล้ว`, 'success');
+}
+
+export function initRecertifyApp(): void {
+  // Expose handlers referenced by existing inline attributes in index.html
+  Object.assign(window as unknown as Record<string, unknown>, {
+    closeEmployeeModal,
+    clearEmployeeForm,
+    updateRecertificationType,
+    updateStartDateOption,
+    updateRecertificationButtons,
+    closeUserModal,
+    clearAllFilters,
+    clearExpireFilters,
+    clearDashboardFilters,
+    closePhotoModal,
+    toggleExpireDateMode,
+    calculateExpireDate,
+    autoFillEmployeeData,
+    searchEmployees,
+    searchExpire,
+    closeDeleteLogsModal,
+    updateDeleteLogsPreview,
+    confirmDeleteLogs,
+    clearLogFilters,
+    closeSiteAlertModal,
+    openCurrentUserProfile,
+  });
+
+  // Check whether first-run admin setup is needed
+  void checkAuthStatus();
+
+  // First-run setup form
+  const setupForm = optEl<HTMLFormElement>('setupForm');
+  setupForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const spinner = el<HTMLElement>('setupSpinner');
+    const fullName = el<HTMLInputElement>('setupFullName').value.trim();
+    const password = el<HTMLInputElement>('setupPassword').value;
+    const confirmPassword = el<HTMLInputElement>('setupConfirmPassword').value;
+
+    if (password !== confirmPassword) {
+      showError('Passwords do not match');
+      return;
+    }
+
+    spinner.style.display = 'inline-block';
+    try {
+      const res = await apiRequest<{ token: string; user: UserRecord }>('/api/auth/setup', {
+        method: 'POST',
+        body: JSON.stringify({ fullName, password }),
+      });
+      enterApp('admin', res.user, res.token);
+      showNotification('ตั้งค่าบัญชีผู้ดูแลระบบเรียบร้อยแล้ว', 'success');
+    } catch (err) {
+      showError(err instanceof Error ? err.message : 'Setup failed');
+    } finally {
+      spinner.style.display = 'none';
+    }
+  });
+
+  // Login form
+  el<HTMLFormElement>('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const spinner = el<HTMLElement>('loginSpinner');
+    const username = el<HTMLInputElement>('username').value.trim();
+    const password = el<HTMLInputElement>('password').value;
+
+    spinner.style.display = 'inline-block';
+    try {
+      const res = await apiRequest<{ token: string; user: UserRecord }>('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username, password }),
+      });
+      enterApp(res.user.username || username, res.user, res.token);
+      showNotification(`เข้าสู่ระบบสำเร็จ ยินดีต้อนรับ ${username}`, 'success');
+    } catch (err) {
+      showError(err instanceof Error ? err.message : 'Invalid username or password');
+    } finally {
+      spinner.style.display = 'none';
+    }
+  });
+
+  el<HTMLButtonElement>('logoutBtn').addEventListener('click', () => {
+    void logout();
+  });
+
+  document.querySelectorAll<HTMLElement>('.nav-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      if (tab.dataset.page) switchPage(tab.dataset.page);
+    });
+  });
+
+  // Employee form submit
+  el<HTMLFormElement>('employeeForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const spinner = el<HTMLElement>('employeeFormSpinner');
+    spinner.style.display = 'inline-block';
+
+    const pictureDigits = el<HTMLInputElement>('empPicture').value;
+    const pictureUrl =
+      pictureDigits && pictureDigits.length === 6
+        ? `https://th1srhrweb01.th.utacgroup.com/hrci/personpicture/${pictureDigits}.jpg`
+        : '';
+
+    const employeeData: EmployeeRecord = {
+      en: el<HTMLInputElement>('empEN').value.toUpperCase(),
+      name: el<HTMLInputElement>('empName').value.toUpperCase(),
+      picture: pictureUrl,
+      group: el<HTMLInputElement>('empGroup').value.toUpperCase(),
+      position: el<HTMLInputElement>('empPosition').value.toUpperCase(),
+      supervisor: el<HTMLInputElement>('empSupervisor').value.toUpperCase(),
+      line: el<HTMLInputElement>('empLine').value.toUpperCase(),
+      site: el<HTMLInputElement>('empSite').value.toUpperCase(),
+      recertify: el<HTMLInputElement>('empRecertify').value.toUpperCase(),
+      doh: el<HTMLInputElement>('empDohEmploy').value,
+      expire: el<HTMLInputElement>('empExpire').value,
+    };
+
+    try {
+      await saveEmployee(employeeData);
+    } finally {
+      spinner.style.display = 'none';
+    }
+  });
+
+  // User form submit
+  el<HTMLFormElement>('userForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const password = el<HTMLInputElement>('newPassword').value;
+    const confirmPassword = el<HTMLInputElement>('confirmPassword').value;
+
+    if (!editingUser || password.length > 0 || confirmPassword.length > 0) {
+      if (password !== confirmPassword) {
+        showNotification('Passwords do not match!', 'error');
+        return;
+      }
+    }
+
+    const spinner = el<HTMLElement>('userFormSpinner');
+    spinner.style.display = 'inline-block';
+
+    try {
+      await saveUser({
+        username: el<HTMLInputElement>('newUsername').value.trim(),
+        password,
+        fullName: el<HTMLInputElement>('fullName').value.trim(),
+        profilePicture: el<HTMLInputElement>('profilePicture').value.trim(),
+        role: el<HTMLSelectElement>('newRole').value,
+      });
+    } finally {
+      spinner.style.display = 'none';
+    }
+  });
+
+  // Main action buttons
+  el<HTMLButtonElement>('addEmployeeBtn').addEventListener('click', openAddEmployeeModal);
+  el<HTMLButtonElement>('addUserBtn').addEventListener('click', openAddUserModal);
+  el<HTMLButtonElement>('updateDataBtn').addEventListener('click', () => void updateDataFromFirebase());
+  el<HTMLButtonElement>('deleteLogsBtn').addEventListener('click', openDeleteLogsModal);
+
+  el<HTMLInputElement>('empEN').addEventListener('input', function () {
+    checkExistingEmployee(this.value.trim());
+  });
+
+  el<HTMLSelectElement>('deleteLogsYear').addEventListener('change', updateDeleteLogsPreview);
+  el<HTMLSelectElement>('deleteLogsMonth').addEventListener('change', updateDeleteLogsPreview);
+
+  el<HTMLInputElement>('empPicture').addEventListener('input', function () {
+    this.value = this.value.replace(/[^0-9]/g, '');
+    const digits = this.value.trim();
+    const preview = el<HTMLElement>('picturePreview');
+    const previewImage = el<HTMLImageElement>('previewImage');
+    const urlDisplay = el<HTMLElement>('pictureUrlDisplay');
+
+    if (digits && digits.length === 6) {
+      const fullUrl = `https://th1srhrweb01.th.utacgroup.com/hrci/personpicture/${digits}.jpg`;
+      urlDisplay.textContent = `Full URL: ${fullUrl}`;
+      previewImage.src = fullUrl;
+      preview.style.display = 'block';
+      previewImage.onerror = () => {
+        preview.style.display = 'none';
+        urlDisplay.textContent = `Full URL: ${fullUrl} (Image not found)`;
+      };
+    } else {
+      preview.style.display = 'none';
+      urlDisplay.textContent = digits ? `Enter 6 digits (current: ${digits.length}/6)` : '';
+    }
+  });
+
+  // Auto-search filter bindings
+  const setupAutoSearch = (elementId: string, updateFn: () => void) => {
+    const element = optEl<HTMLElement>(elementId);
+    if (!element) return;
+    const handleFilterChange = () => {
+      if (updateFn === updateEmployeesTable) employeesPage = 1;
+      if (updateFn === updateExpireTable) expirePage = 1;
+      if (updateFn === updateLogsTable) logsPage = 1;
+      updateFn();
+    };
+    element.addEventListener('input', handleFilterChange);
+    element.addEventListener('change', handleFilterChange);
+    element.addEventListener('keyup', handleFilterChange);
+    if (element.tagName === 'SELECT') {
+      element.addEventListener('click', () => window.setTimeout(handleFilterChange, 50));
+      element.addEventListener('mouseup', () => window.setTimeout(handleFilterChange, 50));
+    }
+    if ((element as HTMLInputElement).type === 'checkbox') {
+      element.addEventListener('click', handleFilterChange);
+    }
+  };
+
+  [
+    'searchInput',
+    'statusFilter',
+    'supervisorFilter',
+    'expireYearFilter',
+    'expireMonthFilter',
+    'lineFilter',
+    'siteFilter',
+    'recertifyFilter',
+    'positionFilter',
+    'showDeleted',
+  ].forEach((id) => setupAutoSearch(id, updateEmployeesTable));
+
+  [
+    'expireSearchInput',
+    'expireRangeFilter',
+    'expireSupervisorFilter',
+    'expireExpireYearFilter',
+    'expireExpireMonthFilter',
+    'expireLineFilter',
+    'expireSiteFilter',
+    'expireRecertifyFilter',
+    'expirePositionFilter',
+  ].forEach((id) => setupAutoSearch(id, updateExpireTable));
+
+  ['logTypeFilter', 'logUserFilter', 'logYearFilter', 'logMonthFilter', 'logDayFilter', 'logDateFrom', 'logDateTo'].forEach((id) =>
+    setupAutoSearch(id, updateLogsTable),
+  );
+
+  [
+    'dashSupervisorFilter',
+    'dashExpireYearFilter',
+    'dashExpireMonthFilter',
+    'dashLineFilter',
+    'dashSiteFilter',
+    'dashRecertifyFilter',
+    'dashPositionFilter',
+  ].forEach((id) => setupAutoSearch(id, updateDashboard));
+
+  el<HTMLInputElement>('confirmPassword').addEventListener('input', function () {
+    const password = el<HTMLInputElement>('newPassword').value;
+    const matchDiv = el<HTMLElement>('passwordMatch');
+    if (this.value) {
+      matchDiv.style.display = 'block';
+      if (password === this.value) {
+        matchDiv.textContent = '✅ Passwords match';
+        matchDiv.style.color = '#059669';
+      } else {
+        matchDiv.textContent = '❌ Passwords do not match';
+        matchDiv.style.color = '#dc2626';
+      }
+    } else {
+      matchDiv.style.display = 'none';
+    }
+  });
+
+  el<HTMLInputElement>('profilePicture').addEventListener('input', function () {
+    const url = this.value.trim();
+    const preview = el<HTMLElement>('profilePreview');
+    const previewImage = el<HTMLImageElement>('previewProfileImage');
+    const safeUrl = sanitizeImageUrl(url, '');
+    if (safeUrl) {
+      previewImage.src = safeUrl;
+      preview.style.display = 'block';
+      previewImage.onerror = () => {
+        preview.style.display = 'none';
+      };
+    } else {
+      preview.style.display = 'none';
+    }
+  });
+
+  document.querySelectorAll<HTMLElement>('.modal').forEach((modal) => {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) modal.classList.remove('active');
+    });
+  });
+
+  el<HTMLElement>('photoModal').addEventListener('click', closePhotoModal);
+}

@@ -1,0 +1,743 @@
+<?php
+/*
+ * Recertify Management System - PHP 4.4.4 / Apache 2.0.59 API backend
+ * Uses serialized PHP data files protected with exit header + .htaccess.
+ */
+
+error_reporting(0);
+@ini_set('display_errors', '0');
+@ini_set('precision', '16');
+
+require_once dirname(__FILE__) . '/sha256_compat.php';
+require_once dirname(__FILE__) . '/json_compat.php';
+
+define('DATA_DIR', dirname(__FILE__) . '/data');
+define('DB_FILE', DATA_DIR . '/db.php');
+define('SESSIONS_FILE', DATA_DIR . '/sessions.php');
+define('PHP_DATA_GUARD', "<?php header('HTTP/1.0 403 Forbidden'); exit; ?>\n");
+define('SESSION_TTL', 86400);
+define('SALTED_ROUNDS', 50);
+
+header('Content-Type: application/json; charset=UTF-8');
+header('Cache-Control: no-cache, no-store, must-revalidate');
+header('Pragma: no-cache');
+header('X-Content-Type-Options: nosniff');
+
+function api_send_status($code, $text) {
+    header('HTTP/1.0 ' . $code . ' ' . $text);
+}
+
+function api_send_json($data, $code, $status_text) {
+    if ($code != 200) {
+        api_send_status($code, $status_text);
+    }
+    echo php4_json_encode($data);
+    exit;
+}
+
+function api_send_error($code, $status_text, $message) {
+    api_send_json(array('error' => $message), $code, $status_text);
+}
+
+function api_default_lists() {
+    return array(
+        'groups' => array('Production', 'Quality', 'Maintenance', 'Engineering', 'Safety'),
+        'positions' => array('TECH', 'TCO'),
+        'lines' => array('Line 1', 'Line 2', 'Line 3', 'Line 4', 'Line 5'),
+        'sites' => array('Main Plant', 'Warehouse', 'Office'),
+        'recertifyTypes' => array('YEAR', 'AUTO', 'SECURE'),
+        'supervisors' => array()
+    );
+}
+
+function api_read_guarded_data($file_path, $default_data) {
+    if (!file_exists($file_path)) {
+        return $default_data;
+    }
+    $fp = @fopen($file_path, 'rb');
+    if (!$fp) {
+        return $default_data;
+    }
+    @flock($fp, LOCK_SH);
+    $raw = '';
+    while (!feof($fp)) {
+        $chunk = fread($fp, 8192);
+        if ($chunk === false) {
+            break;
+        }
+        $raw .= $chunk;
+    }
+    @flock($fp, LOCK_UN);
+    fclose($fp);
+
+    $nl = strpos($raw, "\n");
+    if ($nl === false) {
+        return $default_data;
+    }
+    $payload = substr($raw, $nl + 1);
+    $data = @unserialize($payload);
+    if (!is_array($data)) {
+        return $default_data;
+    }
+    return $data;
+}
+
+function api_write_guarded_data($file_path, $data) {
+    if (!is_dir(DATA_DIR)) {
+        @mkdir(DATA_DIR, 0700);
+    }
+    $serialized = PHP_DATA_GUARD . serialize($data);
+    $tmp = $file_path . '.tmp.' . getmypid() . '.' . mt_rand(1000, 9999);
+    $fp = @fopen($tmp, 'wb');
+    if (!$fp) {
+        return false;
+    }
+    @flock($fp, LOCK_EX);
+    $written = fwrite($fp, $serialized);
+    fflush($fp);
+    @flock($fp, LOCK_UN);
+    fclose($fp);
+    if ($written === false) {
+        @unlink($tmp);
+        return false;
+    }
+    if (!@rename($tmp, $file_path)) {
+        /* Fallback overwrite for older filesystems where rename over existing fails */
+        $fp2 = @fopen($file_path, 'wb');
+        if (!$fp2) {
+            @unlink($tmp);
+            return false;
+        }
+        @flock($fp2, LOCK_EX);
+        $ok = (fwrite($fp2, $serialized) !== false);
+        fflush($fp2);
+        @flock($fp2, LOCK_UN);
+        fclose($fp2);
+        @unlink($tmp);
+        return $ok;
+    }
+    return true;
+}
+
+function api_load_db() {
+    $empty = array(
+        'version' => time(),
+        'employees' => array(),
+        'lists' => api_default_lists(),
+        'logs' => array(),
+        'users' => array()
+    );
+    $db = api_read_guarded_data(DB_FILE, $empty);
+    if (!isset($db['employees']) || !is_array($db['employees'])) $db['employees'] = array();
+    if (!isset($db['lists']) || !is_array($db['lists'])) $db['lists'] = api_default_lists();
+    if (!isset($db['logs']) || !is_array($db['logs'])) $db['logs'] = array();
+    if (!isset($db['users']) || !is_array($db['users'])) $db['users'] = array();
+    if (!isset($db['version'])) $db['version'] = time();
+    return $db;
+}
+
+function api_save_db(&$db) {
+    $db['version'] = (int)time();
+    if (!api_write_guarded_data(DB_FILE, $db)) {
+        api_send_error(500, 'Internal Server Error', 'Cannot write database file. Check write permission on data/ folder.');
+    }
+}
+
+function api_get_now_ms() {
+    list($usec, $sec) = explode(' ', microtime());
+    return floor(((float)$sec + (float)$usec) * 1000);
+}
+
+function api_generate_id($prefix) {
+    return $prefix . '_' . base_convert((string)time(), 10, 36) . '_' . substr(php4_random_hex(1), 0, 12);
+}
+
+function api_is_safe_key($key) {
+    if (!is_string($key) || strlen($key) < 1 || strlen($key) > 128) {
+        return false;
+    }
+    if ($key === '__proto__' || $key === 'constructor' || $key === 'prototype') {
+        return false;
+    }
+    if (preg_match('/[.\/\\\\#\\$\\[\\]\\x00-\\x1f]/', $key)) {
+        return false;
+    }
+    return true;
+}
+
+function api_is_safe_username($username) {
+    if (!is_string($username)) {
+        return false;
+    }
+    if ($username === '__proto__' || $username === 'constructor' || $username === 'prototype') {
+        return false;
+    }
+    return (preg_match('/^[a-zA-Z0-9._-]{2,50}$/', $username) ? true : false);
+}
+
+function api_is_valid_role($role) {
+    return ($role === 'admin' || $role === 'editor' || $role === 'viewer');
+}
+
+function api_sanitize_url($url) {
+    if (!is_string($url)) {
+        return '';
+    }
+    $trimmed = trim($url);
+    if ($trimmed === '') {
+        return '';
+    }
+    if (strpos($trimmed, 'data:image/svg+xml;base64,') === 0) {
+        return $trimmed;
+    }
+    if (preg_match('/^data:image\/(png|jpeg|jpg|gif|webp);base64,/i', $trimmed)) {
+        return $trimmed;
+    }
+    if (preg_match('/^https?:\/\/[A-Za-z0-9._~:\-\/\?#\[\]@!\$&\'\(\)\*\+,;=%]+$/', $trimmed)) {
+        return $trimmed;
+    }
+    return '';
+}
+
+function api_strip_magic($val) {
+    if (is_array($val)) {
+        $out = array();
+        foreach ($val as $k => $v) {
+            $out[$k] = api_strip_magic($v);
+        }
+        return $out;
+    }
+    return stripslashes($val);
+}
+
+function api_read_json_body() {
+    $raw = '';
+    $fp = @fopen('php://input', 'rb');
+    if ($fp) {
+        while (!feof($fp)) {
+            $chunk = fread($fp, 8192);
+            if ($chunk === false) break;
+            $raw .= $chunk;
+        }
+        fclose($fp);
+    }
+    if ($raw === '' && isset($GLOBALS['HTTP_RAW_POST_DATA'])) {
+        $raw = $GLOBALS['HTTP_RAW_POST_DATA'];
+    }
+    if (trim($raw) !== '') {
+        $parsed = php4_json_decode($raw);
+        if (is_array($parsed)) {
+            return $parsed;
+        }
+    }
+    if (isset($_POST) && count($_POST) > 0) {
+        return get_magic_quotes_gpc() ? api_strip_magic($_POST) : $_POST;
+    }
+    return array();
+}
+
+function api_get_token() {
+    /* Prefer X-Auth-Token header because Apache 2.0 CGI sometimes strips Authorization */
+    if (isset($_SERVER['HTTP_X_AUTH_TOKEN']) && trim($_SERVER['HTTP_X_AUTH_TOKEN']) !== '') {
+        return trim($_SERVER['HTTP_X_AUTH_TOKEN']);
+    }
+    $auth = '';
+    if (isset($_SERVER['HTTP_AUTHORIZATION'])) {
+        $auth = $_SERVER['HTTP_AUTHORIZATION'];
+    } else if (isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION'])) {
+        $auth = $_SERVER['REDIRECT_HTTP_AUTHORIZATION'];
+    } else if (function_exists('getallheaders')) {
+        $headers = getallheaders();
+        if (is_array($headers)) {
+            foreach ($headers as $k => $v) {
+                $lk = strtolower($k);
+                if ($lk === 'x-auth-token' && trim($v) !== '') {
+                    return trim($v);
+                }
+                if ($lk === 'authorization' && trim($v) !== '') {
+                    $auth = trim($v);
+                }
+            }
+        }
+    }
+    if (strpos($auth, 'Bearer ') === 0) {
+        return trim(substr($auth, 7));
+    }
+    return '';
+}
+
+function api_load_sessions() {
+    $sessions = api_read_guarded_data(SESSIONS_FILE, array());
+    $now = time();
+    $cleaned = array();
+    foreach ($sessions as $tok => $s) {
+        if (is_array($s) && isset($s['expiresAt']) && $s['expiresAt'] >= $now) {
+            $cleaned[$tok] = $s;
+        }
+    }
+    return $cleaned;
+}
+
+function api_create_session($username, $role) {
+    $sessions = api_load_sessions();
+    $token = php4_random_hex(2);
+    $sessions[$token] = array(
+        'username' => $username,
+        'role' => $role,
+        'expiresAt' => time() + SESSION_TTL
+    );
+    api_write_guarded_data(SESSIONS_FILE, $sessions);
+    return $token;
+}
+
+function api_require_auth(&$db) {
+    $token = api_get_token();
+    if ($token === '') {
+        api_send_error(401, 'Unauthorized', 'Unauthorized');
+    }
+    $sessions = api_load_sessions();
+    if (!isset($sessions[$token])) {
+        api_send_error(401, 'Unauthorized', 'Session expired');
+    }
+    $sess = $sessions[$token];
+    $username = isset($sess['username']) ? $sess['username'] : '';
+    if (!isset($db['users'][$username])) {
+        unset($sessions[$token]);
+        api_write_guarded_data(SESSIONS_FILE, $sessions);
+        api_send_error(401, 'Unauthorized', 'Unauthorized');
+    }
+    $role = isset($db['users'][$username]['role']) ? $db['users'][$username]['role'] : 'viewer';
+    return array('token' => $token, 'username' => $username, 'role' => $role);
+}
+
+function api_require_role($session, $allowed_roles) {
+    if (!in_array($session['role'], $allowed_roles, true)) {
+        api_send_error(403, 'Forbidden', 'คุณไม่มีสิทธิ์ในการดำเนินการนี้');
+    }
+}
+
+function api_sanitize_user($username, $u) {
+    $role = (isset($u['role']) && api_is_valid_role($u['role'])) ? $u['role'] : 'viewer';
+    return array(
+        'username' => $username,
+        'role' => $role,
+        'fullName' => isset($u['fullName']) ? (string)$u['fullName'] : '',
+        'profilePicture' => api_sanitize_url(isset($u['profilePicture']) ? $u['profilePicture'] : ''),
+        'createdAt' => isset($u['createdAt']) ? $u['createdAt'] : api_get_now_ms()
+    );
+}
+
+function api_sanitize_users_map($users) {
+    $out = array();
+    foreach ($users as $uname => $u) {
+        if (is_array($u) && api_is_safe_username($uname)) {
+            $out[$uname] = api_sanitize_user($uname, $u);
+        }
+    }
+    return $out;
+}
+
+function api_verify_password($password, $user) {
+    if (!isset($user['hash']) || !is_string($user['hash']) || $user['hash'] === '') {
+        return array('valid' => false, 'needsUpgrade' => false);
+    }
+    $algo = isset($user['algo']) ? $user['algo'] : 'legacy-sha256';
+    if ($algo === 'salted-sha256-v1' && isset($user['salt']) && $user['salt'] !== '') {
+        $calc = php4_hash_salted($password, $user['salt'], SALTED_ROUNDS);
+        return array('valid' => php4_str_equals($calc, $user['hash']), 'needsUpgrade' => false);
+    }
+    /* Support legacy SHA-256 hashes imported from Firebase and auto-upgrade on login */
+    $legacy = php4_sha256($password);
+    $ok = php4_str_equals($legacy, $user['hash']);
+    return array('valid' => $ok, 'needsUpgrade' => $ok);
+}
+
+function api_add_log(&$db, $type, $by, $payload, $changes) {
+    $id = api_generate_id('log');
+    $entry = array(
+        'type' => $type,
+        'by' => $by,
+        'at' => api_get_now_ms()
+    );
+    if (is_array($payload) && count($payload) > 0) {
+        $entry['payload'] = $payload;
+    }
+    if (is_array($changes) && count($changes) > 0) {
+        $entry['changes'] = $changes;
+    }
+    $db['logs'][$id] = $entry;
+}
+
+function api_str_field($body, $key, $fallback_key, $upper) {
+    $v = '';
+    if (isset($body[$key]) && is_string($body[$key])) {
+        $v = trim($body[$key]);
+    } else if ($fallback_key !== '' && isset($body[$fallback_key]) && is_string($body[$fallback_key])) {
+        $v = trim($body[$fallback_key]);
+    }
+    return $upper ? strtoupper($v) : $v;
+}
+
+function api_clean_employee($body) {
+    $en = api_str_field($body, 'en', 'EN', true);
+    $name = api_str_field($body, 'name', '', true);
+    $group = api_str_field($body, 'group', '', true);
+    $position = api_str_field($body, 'position', '', true);
+    $supervisor = api_str_field($body, 'supervisor', '', true);
+    $line = api_str_field($body, 'line', 'Line', true);
+    $site = api_str_field($body, 'site', '', true);
+    $recertify = api_str_field($body, 'recertify', '', true);
+    $doh = api_str_field($body, 'doh', 'dohEmploy', false);
+    $expire = api_str_field($body, 'expire', '', false);
+    $picture = api_sanitize_url(isset($body['picture']) ? $body['picture'] : '');
+
+    if ($en === '' || $name === '' || $group === '' || $position === '' || $line === '' || $site === '' || $recertify === '' || $doh === '' || $expire === '') {
+        return null;
+    }
+
+    return array(
+        'en' => $en,
+        'name' => $name,
+        'picture' => $picture,
+        'group' => $group,
+        'position' => $position,
+        'supervisor' => $supervisor,
+        'line' => $line,
+        'site' => $site,
+        'recertify' => $recertify,
+        'doh' => $doh,
+        'expire' => $expire,
+        'deleted' => false,
+        'updatedAt' => api_get_now_ms()
+    );
+}
+
+function api_output_full_data(&$db) {
+    echo '{"version":' . php4_json_encode($db['version'])
+        . ',"employees":' . php4_json_encode_object($db['employees'])
+        . ',"lists":' . php4_json_encode($db['lists'])
+        . ',"logs":' . php4_json_encode_object($db['logs'])
+        . ',"users":' . php4_json_encode_object(api_sanitize_users_map($db['users']))
+        . '}';
+    exit;
+}
+
+/* Route dispatch */
+$action = isset($_GET['action']) ? trim($_GET['action']) : '';
+$method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
+$db = api_load_db();
+
+if ($action === 'auth_status') {
+    api_send_json(array('needsSetup' => (count($db['users']) === 0)), 200, 'OK');
+}
+
+if ($action === 'setup' && $method === 'POST') {
+    if (count($db['users']) > 0) {
+        api_send_error(403, 'Forbidden', 'Initial setup is already completed.');
+    }
+    $body = api_read_json_body();
+    $password = isset($body['password']) && is_string($body['password']) ? $body['password'] : '';
+    $fullName = isset($body['fullName']) && is_string($body['fullName']) && trim($body['fullName']) !== '' ? trim($body['fullName']) : 'Administrator';
+    if (strlen($password) < 6) {
+        api_send_error(400, 'Bad Request', 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร');
+    }
+    $salt = php4_random_hex(1);
+    $db['users']['admin'] = array(
+        'hash' => php4_hash_salted($password, $salt, SALTED_ROUNDS),
+        'salt' => $salt,
+        'algo' => 'salted-sha256-v1',
+        'role' => 'admin',
+        'fullName' => $fullName,
+        'profilePicture' => '',
+        'createdAt' => api_get_now_ms()
+    );
+    api_add_log($db, 'LOGIN', 'admin', array('note' => 'Initial admin setup completed'), null);
+    api_save_db($db);
+    $token = api_create_session('admin', 'admin');
+    api_send_json(array(
+        'token' => $token,
+        'user' => api_sanitize_user('admin', $db['users']['admin'])
+    ), 200, 'OK');
+}
+
+if ($action === 'login' && $method === 'POST') {
+    $body = api_read_json_body();
+    $username = isset($body['username']) && is_string($body['username']) ? trim($body['username']) : '';
+    $password = isset($body['password']) && is_string($body['password']) ? $body['password'] : '';
+    if ($username === '' || $password === '' || !api_is_safe_username($username)) {
+        api_send_error(400, 'Bad Request', 'Invalid username or password');
+    }
+    if (!isset($db['users'][$username])) {
+        api_send_error(401, 'Unauthorized', 'Invalid username or password');
+    }
+    $check = api_verify_password($password, $db['users'][$username]);
+    if (!$check['valid']) {
+        api_send_error(401, 'Unauthorized', 'Invalid username or password');
+    }
+    if ($check['needsUpgrade']) {
+        $salt = php4_random_hex(1);
+        $db['users'][$username]['hash'] = php4_hash_salted($password, $salt, SALTED_ROUNDS);
+        $db['users'][$username]['salt'] = $salt;
+        $db['users'][$username]['algo'] = 'salted-sha256-v1';
+    }
+    $role = api_is_valid_role($db['users'][$username]['role']) ? $db['users'][$username]['role'] : 'viewer';
+    api_add_log($db, 'LOGIN', $username, null, null);
+    api_save_db($db);
+    $token = api_create_session($username, $role);
+    api_send_json(array(
+        'token' => $token,
+        'user' => api_sanitize_user($username, $db['users'][$username])
+    ), 200, 'OK');
+}
+
+if ($action === 'logout' && $method === 'POST') {
+    $session = api_require_auth($db);
+    $sessions = api_load_sessions();
+    unset($sessions[$session['token']]);
+    api_write_guarded_data(SESSIONS_FILE, $sessions);
+    api_add_log($db, 'LOGOUT', $session['username'], null, null);
+    api_save_db($db);
+    api_send_json(array('ok' => true), 200, 'OK');
+}
+
+if ($action === 'version') {
+    api_require_auth($db);
+    api_send_json(array('version' => $db['version']), 200, 'OK');
+}
+
+if ($action === 'data') {
+    api_require_auth($db);
+    api_output_full_data($db);
+}
+
+if ($action === 'refresh_log' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin', 'editor'));
+    api_add_log($db, 'DATA_UPDATE', $session['username'], array('action' => 'Manual data refresh'), null);
+    api_save_db($db);
+    api_output_full_data($db);
+}
+
+if ($action === 'employee_add' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin', 'editor'));
+    $body = api_read_json_body();
+    $emp = api_clean_employee($body);
+    if ($emp === null) {
+        api_send_error(400, 'Bad Request', 'กรุณากรอกข้อมูลพนักงานให้ครบถ้วน');
+    }
+    $id = api_generate_id('emp');
+    $db['employees'][$id] = $emp;
+    api_add_log($db, 'ADD', $session['username'], array('employee' => $emp['name'], 'EN' => $emp['en']), null);
+    api_save_db($db);
+    api_send_json(array('ok' => true, 'id' => $id, 'employee' => $emp), 200, 'OK');
+}
+
+if ($action === 'employee_edit' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin', 'editor'));
+    $body = api_read_json_body();
+    $id = isset($body['id']) && is_string($body['id']) ? $body['id'] : '';
+    if (!api_is_safe_key($id) || !isset($db['employees'][$id])) {
+        api_send_error(404, 'Not Found', 'Employee not found');
+    }
+    $emp = api_clean_employee($body);
+    if ($emp === null) {
+        api_send_error(400, 'Bad Request', 'กรุณากรอกข้อมูลพนักงานให้ครบถ้วน');
+    }
+    $old = $db['employees'][$id];
+    $changes = array();
+    $fields = array('en', 'name', 'group', 'position', 'supervisor', 'line', 'site', 'recertify', 'doh', 'expire', 'picture');
+    foreach ($fields as $f) {
+        $uf = strtoupper($f);
+        $old_val = isset($old[$f]) ? (string)$old[$f] : (isset($old[$uf]) ? (string)$old[$uf] : '');
+        $new_val = isset($emp[$f]) ? (string)$emp[$f] : '';
+        if ($old_val !== $new_val) {
+            $changes[$f] = array('from' => $old_val, 'to' => $new_val);
+        }
+    }
+    $emp['deleted'] = isset($old['deleted']) ? (bool)$old['deleted'] : false;
+    $db['employees'][$id] = $emp;
+    api_add_log($db, 'EDIT', $session['username'], array('employee' => $emp['name'], 'EN' => $emp['en']), $changes);
+    api_save_db($db);
+    api_send_json(array('ok' => true, 'id' => $id, 'employee' => $emp), 200, 'OK');
+}
+
+if ($action === 'employee_delete' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin', 'editor'));
+    $body = api_read_json_body();
+    $id = isset($body['id']) && is_string($body['id']) ? $body['id'] : '';
+    if (!api_is_safe_key($id) || !isset($db['employees'][$id])) {
+        api_send_error(404, 'Not Found', 'Employee not found');
+    }
+    $db['employees'][$id]['deleted'] = true;
+    $db['employees'][$id]['updatedAt'] = api_get_now_ms();
+    $emp = $db['employees'][$id];
+    api_add_log($db, 'DELETE', $session['username'], array('employee' => $emp['name'], 'EN' => isset($emp['en']) ? $emp['en'] : ''), null);
+    api_save_db($db);
+    api_send_json(array('ok' => true), 200, 'OK');
+}
+
+if ($action === 'employee_restore' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin', 'editor'));
+    $body = api_read_json_body();
+    $id = isset($body['id']) && is_string($body['id']) ? $body['id'] : '';
+    if (!api_is_safe_key($id) || !isset($db['employees'][$id])) {
+        api_send_error(404, 'Not Found', 'Employee not found');
+    }
+    $db['employees'][$id]['deleted'] = false;
+    $db['employees'][$id]['updatedAt'] = api_get_now_ms();
+    $emp = $db['employees'][$id];
+    api_add_log($db, 'RESTORE', $session['username'], array('employee' => $emp['name'], 'EN' => isset($emp['en']) ? $emp['en'] : ''), null);
+    api_save_db($db);
+    api_send_json(array('ok' => true), 200, 'OK');
+}
+
+if ($action === 'employee_perm_delete' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin', 'editor'));
+    $body = api_read_json_body();
+    $id = isset($body['id']) && is_string($body['id']) ? $body['id'] : '';
+    if (!api_is_safe_key($id) || !isset($db['employees'][$id])) {
+        api_send_error(404, 'Not Found', 'Employee not found');
+    }
+    $emp = $db['employees'][$id];
+    unset($db['employees'][$id]);
+    api_add_log($db, 'PERMANENT_DELETE', $session['username'], array('employee' => $emp['name'], 'EN' => isset($emp['en']) ? $emp['en'] : ''), null);
+    api_save_db($db);
+    api_send_json(array('ok' => true), 200, 'OK');
+}
+
+if ($action === 'logs_delete_month' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin'));
+    $body = api_read_json_body();
+    $year = isset($body['year']) ? (int)$body['year'] : 0;
+    $month = isset($body['month']) ? (int)$body['month'] : 0;
+    if ($year < 2000 || $month < 1 || $month > 12) {
+        api_send_error(400, 'Bad Request', 'Invalid year or month');
+    }
+    $month_names = array('', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December');
+    $count = 0;
+    foreach ($db['logs'] as $lid => $log) {
+        if (!isset($log['at'])) continue;
+        $sec = (int)floor((float)$log['at'] / 1000);
+        if ((int)date('Y', $sec) === $year && (int)date('n', $sec) === $month) {
+            unset($db['logs'][$lid]);
+            $count++;
+        }
+    }
+    api_add_log($db, 'DELETE_LOGS', $session['username'], array('period' => $month_names[$month] . ' ' . $year, 'count' => $count), null);
+    api_save_db($db);
+    api_send_json(array('ok' => true, 'count' => $count), 200, 'OK');
+}
+
+if ($action === 'user_add' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin'));
+    $body = api_read_json_body();
+    $username = isset($body['username']) && is_string($body['username']) ? trim($body['username']) : '';
+    $password = isset($body['password']) && is_string($body['password']) ? $body['password'] : '';
+    $role = isset($body['role']) && is_string($body['role']) ? $body['role'] : '';
+    $fullName = isset($body['fullName']) && is_string($body['fullName']) ? trim($body['fullName']) : '';
+    $profilePicture = api_sanitize_url(isset($body['profilePicture']) ? $body['profilePicture'] : '');
+    if (!api_is_safe_username($username)) {
+        api_send_error(400, 'Bad Request', 'Invalid username');
+    }
+    if (isset($db['users'][$username])) {
+        api_send_error(409, 'Conflict', 'Username already exists');
+    }
+    if (strlen($password) < 4) {
+        api_send_error(400, 'Bad Request', 'Password must be at least 4 characters');
+    }
+    if (!api_is_valid_role($role)) {
+        api_send_error(400, 'Bad Request', 'Invalid role');
+    }
+    $salt = php4_random_hex(1);
+    $db['users'][$username] = array(
+        'hash' => php4_hash_salted($password, $salt, SALTED_ROUNDS),
+        'salt' => $salt,
+        'algo' => 'salted-sha256-v1',
+        'role' => $role,
+        'fullName' => $fullName,
+        'profilePicture' => $profilePicture,
+        'createdAt' => api_get_now_ms()
+    );
+    api_add_log($db, 'USER_ADD', $session['username'], array('username' => $username, 'role' => $role, 'fullName' => $fullName), null);
+    api_save_db($db);
+    api_send_json(array('ok' => true, 'user' => api_sanitize_user($username, $db['users'][$username])), 200, 'OK');
+}
+
+if ($action === 'user_edit' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin'));
+    $body = api_read_json_body();
+    $username = isset($body['username']) && is_string($body['username']) ? trim($body['username']) : '';
+    if (!api_is_safe_username($username) || !isset($db['users'][$username])) {
+        api_send_error(404, 'Not Found', 'User not found');
+    }
+    $password = isset($body['password']) && is_string($body['password']) ? $body['password'] : '';
+    $role = isset($body['role']) && is_string($body['role']) ? $body['role'] : $db['users'][$username]['role'];
+    $fullName = isset($body['fullName']) && is_string($body['fullName']) ? trim($body['fullName']) : (isset($db['users'][$username]['fullName']) ? $db['users'][$username]['fullName'] : '');
+    $profilePicture = isset($body['profilePicture']) ? api_sanitize_url($body['profilePicture']) : (isset($db['users'][$username]['profilePicture']) ? $db['users'][$username]['profilePicture'] : '');
+    if (!api_is_valid_role($role)) {
+        api_send_error(400, 'Bad Request', 'Invalid role');
+    }
+    if ($password !== '') {
+        if (strlen($password) < 4) {
+            api_send_error(400, 'Bad Request', 'Password must be at least 4 characters');
+        }
+        $salt = php4_random_hex(1);
+        $db['users'][$username]['hash'] = php4_hash_salted($password, $salt, SALTED_ROUNDS);
+        $db['users'][$username]['salt'] = $salt;
+        $db['users'][$username]['algo'] = 'salted-sha256-v1';
+    }
+    $db['users'][$username]['role'] = ($username === 'admin') ? 'admin' : $role;
+    $db['users'][$username]['fullName'] = $fullName;
+    $db['users'][$username]['profilePicture'] = $profilePicture;
+    api_add_log($db, 'USER_ADD', $session['username'], array('username' => $username, 'role' => $db['users'][$username]['role'], 'fullName' => $fullName), null);
+    api_save_db($db);
+    api_send_json(array('ok' => true, 'user' => api_sanitize_user($username, $db['users'][$username])), 200, 'OK');
+}
+
+if ($action === 'user_delete' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin'));
+    $body = api_read_json_body();
+    $username = isset($body['username']) && is_string($body['username']) ? trim($body['username']) : '';
+    if (!api_is_safe_username($username) || !isset($db['users'][$username])) {
+        api_send_error(404, 'Not Found', 'User not found');
+    }
+    if ($username === 'admin') {
+        api_send_error(400, 'Bad Request', 'Cannot delete admin user');
+    }
+    unset($db['users'][$username]);
+    $sessions = api_load_sessions();
+    foreach ($sessions as $tok => $s) {
+        if (isset($s['username']) && $s['username'] === $username) {
+            unset($sessions[$tok]);
+        }
+    }
+    api_write_guarded_data(SESSIONS_FILE, $sessions);
+    api_add_log($db, 'DELETE', $session['username'], array('username' => $username), null);
+    api_save_db($db);
+    api_send_json(array('ok' => true), 200, 'OK');
+}
+
+if ($action === 'export') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin'));
+    header('Content-Disposition: attachment; filename="recertify-backup.json"');
+    echo '{"exportedAt":' . php4_json_encode(date('Y-m-d H:i:s'))
+        . ',"employees":' . php4_json_encode_object($db['employees'])
+        . ',"lists":' . php4_json_encode($db['lists'])
+        . ',"logs":' . php4_json_encode_object($db['logs'])
+        . ',"users":' . php4_json_encode_object(api_sanitize_users_map($db['users']))
+        . '}';
+    exit;
+}
+
+api_send_error(404, 'Not Found', 'Unknown API action');
+?>

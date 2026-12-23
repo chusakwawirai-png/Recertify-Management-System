@@ -1,0 +1,2769 @@
+<?php
+header('Content-Type: text/html; charset=UTF-8');
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-cache, no-store, must-revalidate');
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Recertify Management System</title>
+    <meta name="description" content="Local-server employee certification and expiration tracking system (Certification System 2.0)." />
+    <style>
+* {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f8fafc;
+            color: #334155;
+            line-height: 1.6;
+        }
+
+        .login-container {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .login-card {
+            background: white;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .login-card h1 {
+            text-align: center;
+            margin-bottom: 2rem;
+            color: #1e293b;
+            font-size: 1.5rem;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: #374151;
+        }
+
+        .form-group {
+            position: relative;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 0.75rem 0.75rem 0.75rem 2.5rem;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+            background: white;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .form-group input[type="text"]:not(#empPicture):not(#empDohEmploy):not(#empExpire):not(#empStartDate) {
+            text-transform: uppercase;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1), 0 4px 12px rgba(0, 0, 0, 0.15);
+            transform: translateY(-1px);
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: #374151;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .form-group::before {
+            content: '';
+            position: absolute;
+            left: 0.75rem;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 18px;
+            height: 18px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            opacity: 0.6;
+            z-index: 1;
+            margin-top: 0.5rem;
+        }
+
+        .form-group.en::before {
+            content: '🆔';
+            font-size: 16px;
+            background: none;
+        }
+
+        .form-group.name::before {
+            content: '👤';
+            font-size: 16px;
+            background: none;
+        }
+
+        .form-group.picture::before {
+            content: '📷';
+            font-size: 16px;
+            background: none;
+        }
+
+        .form-group.group::before {
+            content: '🏢';
+            font-size: 16px;
+            background: none;
+        }
+
+        .form-group.position::before {
+            content: '💼';
+            font-size: 16px;
+            background: none;
+        }
+
+        .form-group.supervisor::before {
+            content: '👨‍💼';
+            font-size: 16px;
+            background: none;
+        }
+
+        .form-group.line::before {
+            content: '🏭';
+            font-size: 16px;
+            background: none;
+        }
+
+        .form-group.site::before {
+            content: '📍';
+            font-size: 16px;
+            background: none;
+        }
+
+        .form-group.recertify::before {
+            content: '📋';
+            font-size: 16px;
+            background: none;
+        }
+
+        .form-group.date::before {
+            content: '📅';
+            font-size: 16px;
+            background: none;
+        }
+
+        .btn {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn:hover {
+            background: #2563eb;
+            transform: translateY(-1px);
+        }
+
+        /* Dashboard Page Buttons */
+        #dashboard .btn {
+            background: #059669;
+        }
+
+        #dashboard .btn:hover {
+            background: #047857;
+        }
+
+        /* Employees Page Buttons */
+        #employees .btn:not(.btn-danger):not(.btn-success):not(.btn-secondary) {
+            background: #7c3aed;
+        }
+
+        #employees .btn:not(.btn-danger):not(.btn-success):not(.btn-secondary):hover {
+            background: #6d28d9;
+        }
+
+        /* Expire Page Buttons */
+        #expire .btn:not(.btn-danger):not(.btn-success):not(.btn-secondary) {
+            background: #ea580c;
+        }
+
+        #expire .btn:not(.btn-danger):not(.btn-success):not(.btn-secondary):hover {
+            background: #dc2626;
+        }
+
+        /* Logs Page Buttons */
+        #logs .btn:not(.btn-danger):not(.btn-success):not(.btn-secondary) {
+            background: #0891b2;
+        }
+
+        #logs .btn:not(.btn-danger):not(.btn-success):not(.btn-secondary):hover {
+            background: #0e7490;
+        }
+
+        /* Users Page Buttons */
+        #users .btn:not(.btn-danger):not(.btn-success):not(.btn-secondary) {
+            background: #be185d;
+        }
+
+        #users .btn:not(.btn-danger):not(.btn-success):not(.btn-secondary):hover {
+            background: #9d174d;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+
+        .btn-success {
+            background: #10b981;
+        }
+
+        .btn-success:hover {
+            background: #059669;
+        }
+
+        .btn-secondary {
+            background: #6b7280;
+        }
+
+        .btn-secondary:hover {
+            background: #4b5563;
+        }
+
+        .btn-logout {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-logout:hover {
+            background: #dc2626;
+        }
+
+        .btn-full {
+            width: 100%;
+            justify-content: center;
+        }
+
+        .app-container {
+            display: none;
+            min-height: 100vh;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+            border-bottom: 1px solid #e2e8f0;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .header h1 {
+            color: white;
+            font-size: 1.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            font-weight: 600;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .user-info {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 0.9rem;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+        }
+
+        .nav-tabs {
+            background: white;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 0 2rem;
+            display: flex;
+            gap: 2rem;
+            overflow-x: auto;
+        }
+
+        .nav-tab {
+            padding: 1rem 0;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            color: #64748b;
+            font-weight: 500;
+            white-space: nowrap;
+            transition: all 0.2s;
+        }
+
+        .nav-tab.active {
+            color: #3b82f6;
+            border-bottom-color: #3b82f6;
+        }
+
+        .nav-tab:hover {
+            color: #3b82f6;
+        }
+
+        .main-content {
+            padding: 2rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .page {
+            display: none;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        /* Page Background Colors */
+        #dashboard {
+            background: linear-gradient(135deg, #e8f5e8 0%, #c8e6c9 50%, #a5d6a7 100%);
+            min-height: calc(100vh - 140px);
+            position: relative;
+        }
+
+        #dashboard::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 80%, rgba(76, 175, 80, 0.1) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 20%, rgba(139, 195, 74, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        #employees {
+            background: linear-gradient(135deg, #f3e5f5 0%, #e1bee7 50%, #ce93d8 100%);
+            min-height: calc(100vh - 140px);
+            position: relative;
+        }
+
+        #employees::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 30% 70%, rgba(156, 39, 176, 0.1) 0%, transparent 50%),
+                        radial-gradient(circle at 70% 30%, rgba(123, 31, 162, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        #expire {
+            background: linear-gradient(135deg, #fff3e0 0%, #ffcc80 50%, #ffb74d 100%);
+            min-height: calc(100vh - 140px);
+            position: relative;
+        }
+
+        #expire::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 25% 75%, rgba(255, 152, 0, 0.15) 0%, transparent 50%),
+                        radial-gradient(circle at 75% 25%, rgba(255, 87, 34, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        #logs {
+            background: linear-gradient(135deg, #e3f2fd 0%, #90caf9 50%, #64b5f6 100%);
+            min-height: calc(100vh - 140px);
+            position: relative;
+        }
+
+        #logs::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 40% 60%, rgba(33, 150, 243, 0.1) 0%, transparent 50%),
+                        radial-gradient(circle at 60% 40%, rgba(3, 169, 244, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        #users {
+            background: linear-gradient(135deg, #fce4ec 0%, #f8bbd9 50%, #f48fb1 100%);
+            min-height: calc(100vh - 140px);
+            position: relative;
+        }
+
+        #users::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 35% 65%, rgba(233, 30, 99, 0.1) 0%, transparent 50%),
+                        radial-gradient(circle at 65% 35%, rgba(194, 24, 91, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            border-left: 4px solid #3b82f6;
+        }
+
+        .stat-card.danger {
+            border-left-color: #ef4444;
+        }
+
+        .stat-card.warning {
+            border-left-color: #f59e0b;
+        }
+
+        .stat-card.success {
+            border-left-color: #10b981;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #1e293b;
+        }
+
+        .stat-label {
+            color: #64748b;
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .card-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #1e293b;
+        }
+
+        /* Page-specific header colors */
+        #employees .card-title {
+            color: #7c3aed;
+            background: linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 100%);
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            border-left: 4px solid #7c3aed;
+        }
+
+        #expire .card-title {
+            color: #ea580c;
+            background: linear-gradient(135deg, #fff7ed 0%, #fed7aa 100%);
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            border-left: 4px solid #ea580c;
+        }
+
+        #logs .card-title {
+            color: #0891b2;
+            background: linear-gradient(135deg, #f0f9ff 0%, #dbeafe 100%);
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            border-left: 4px solid #0891b2;
+        }
+
+        #users .card-title {
+            color: #be185d;
+            background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%);
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            border-left: 4px solid #be185d;
+        }
+
+        .card-content {
+            padding: 1.5rem;
+        }
+
+        .filters {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .filter-group label {
+            font-size: 0.8rem;
+            color: #64748b;
+            font-weight: 500;
+        }
+
+        .filter-group select,
+        .filter-group input {
+            padding: 0.4rem;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            min-width: 120px;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+
+        .table th {
+            padding: 0.5rem 0.3rem;
+            text-align: center;
+            font-weight: 600;
+            color: white;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            font-size: 0.7rem;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+            overflow: hidden;
+            letter-spacing: 0.025em;
+            text-transform: uppercase;
+            transition: all 0.3s ease;
+        }
+
+        /* Dashboard page table headers */
+        #dashboard .table th {
+            background: linear-gradient(135deg, #059669 0%, #047857 50%, #065f46 100%);
+            border-bottom: 3px solid #064e3b;
+        }
+
+        #dashboard .table th::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+        }
+
+        #dashboard .table th:hover {
+            background: linear-gradient(135deg, #064e3b 0%, #059669 50%, #047857 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(5, 150, 105, 0.3);
+        }
+
+        #dashboard .table th:hover::after {
+            background: linear-gradient(90deg, #34d399 0%, #10b981 100%);
+            height: 3px;
+        }
+
+        /* Employees page table headers */
+        #employees .table th {
+            background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 50%, #5b21b6 100%);
+            border-bottom: 3px solid #581c87;
+        }
+
+        #employees .table th::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, #a855f7 0%, #7c3aed 100%);
+        }
+
+        #employees .table th:hover {
+            background: linear-gradient(135deg, #581c87 0%, #7c3aed 50%, #6d28d9 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(124, 58, 237, 0.3);
+        }
+
+        #employees .table th:hover::after {
+            background: linear-gradient(90deg, #c084fc 0%, #a855f7 100%);
+            height: 3px;
+        }
+
+        /* Expire page table headers */
+        #expire .table th {
+            background: linear-gradient(135deg, #ea580c 0%, #dc2626 50%, #b91c1c 100%);
+            border-bottom: 3px solid #991b1b;
+        }
+
+        #expire .table th::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, #f97316 0%, #ea580c 100%);
+        }
+
+        #expire .table th:hover {
+            background: linear-gradient(135deg, #991b1b 0%, #ea580c 50%, #dc2626 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(234, 88, 12, 0.3);
+        }
+
+        #expire .table th:hover::after {
+            background: linear-gradient(90deg, #fb923c 0%, #f97316 100%);
+            height: 3px;
+        }
+
+        /* Logs page table headers */
+        #logs .table th {
+            background: linear-gradient(135deg, #0891b2 0%, #0e7490 50%, #155e75 100%);
+            border-bottom: 3px solid #164e63;
+        }
+
+        #logs .table th::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, #06b6d4 0%, #0891b2 100%);
+        }
+
+        #logs .table th:hover {
+            background: linear-gradient(135deg, #164e63 0%, #0891b2 50%, #0e7490 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(8, 145, 178, 0.3);
+        }
+
+        #logs .table th:hover::after {
+            background: linear-gradient(90deg, #22d3ee 0%, #06b6d4 100%);
+            height: 3px;
+        }
+
+        /* Users page table headers */
+        #users .table th {
+            background: linear-gradient(135deg, #be185d 0%, #9d174d 50%, #831843 100%);
+            border-bottom: 3px solid #701a75;
+        }
+
+        #users .table th::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, #ec4899 0%, #be185d 100%);
+        }
+
+        #users .table th:hover {
+            background: linear-gradient(135deg, #701a75 0%, #be185d 50%, #9d174d 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(190, 24, 93, 0.3);
+        }
+
+        #users .table th:hover::after {
+            background: linear-gradient(90deg, #f472b6 0%, #ec4899 100%);
+            height: 3px;
+        }
+
+        /* Common table header effects */
+        .table th::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, transparent 100%);
+            pointer-events: none;
+        }
+
+        .table th:last-child {
+            border-right: none;
+        }
+
+        .table td {
+            padding: 0.5rem 0.4rem;
+            border-bottom: 1px solid #f1f5f9;
+            text-align: center;
+            font-size: 0.8rem;
+            vertical-align: middle;
+        }
+
+        /* Employee names in Employee Management table */
+        #employees .table td:nth-child(3) {
+            font-size: 0.8rem;
+            font-weight: normal;
+            color: inherit;
+        }
+
+        .table tr:hover {
+            background: #f8fafc;
+        }
+
+        .status-badge {
+            padding: 0.25rem 0.5rem;
+            border-radius: 8px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+
+        .status-active {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .status-expiring {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .status-expired {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .employee-photo {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid #e2e8f0;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .employee-photo:hover {
+            transform: scale(1.1);
+        }
+
+        .photo-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .photo-modal.active {
+            display: flex;
+        }
+
+        .photo-modal-content {
+            position: relative;
+            max-width: 90vw;
+            max-height: 90vh;
+            width: auto;
+            height: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .photo-modal img {
+            max-width: 100%;
+            max-height: 70vh;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            border-radius: 8px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
+            background: white;
+            display: block;
+        }
+
+        .photo-close {
+            position: absolute;
+            top: -40px;
+            right: 0;
+            background: white;
+            border: none;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .photo-close:hover {
+            background: #f3f4f6;
+        }
+
+        .employee-info {
+            background: white;
+            padding: 1rem;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            max-width: 400px;
+            margin: 1rem auto 0;
+            width: 100%;
+        }
+
+        .employee-info h3 {
+            margin: 0 0 0.5rem 0;
+            color: #1e293b;
+            font-size: 1.1rem;
+        }
+
+        .employee-info p {
+            margin: 0;
+            color: #64748b;
+            font-size: 0.9rem;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            padding: 0;
+            width: 90%;
+            max-width: 700px;
+            max-height: 90vh;
+            overflow: hidden;
+            box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.25);
+            backdrop-filter: blur(10px);
+        }
+
+        /* Smaller modal for user management */
+        #userModal .modal-content {
+            max-width: 450px;
+            width: 95%;
+        }
+
+        .modal-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 1.25rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .modal-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 80%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 20%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .modal-title {
+            font-size: 1.35rem;
+            font-weight: 600;
+            color: white;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .modal-title::before {
+            content: '👤';
+            font-size: 1.5rem;
+        }
+
+        #userModal .modal-title::before {
+            content: '👥';
+            font-size: 1.5rem;
+        }
+
+        .close-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: white;
+            padding: 0.5rem;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            position: relative;
+            z-index: 1;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .modal-body {
+            padding: 1.25rem;
+            max-height: calc(90vh - 100px);
+            overflow-y: auto;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1rem;
+        }
+
+        .form-section {
+            background: #f8fafc;
+            border-radius: 10px;
+            padding: 1rem;
+            border-left: 4px solid #3b82f6;
+            margin-bottom: 1rem;
+        }
+
+        .form-section-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .form-section.personal {
+            border-left-color: #10b981;
+        }
+
+        .form-section.work {
+            border-left-color: #f59e0b;
+        }
+
+        .form-section.dates {
+            border-left-color: #ef4444;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+            margin-top: 1.5rem;
+        }
+
+        .pagination button {
+            padding: 0.5rem 1rem;
+            border: 1px solid #d1d5db;
+            background: white;
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+
+        .pagination button:hover:not(:disabled) {
+            background: #f3f4f6;
+        }
+
+        .pagination button.active {
+            background: #3b82f6;
+            color: white;
+            border-color: #3b82f6;
+        }
+
+        .pagination button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .chart-container {
+            height: 220px;
+            margin: 0.75rem 0;
+            display: flex;
+            align-items: end;
+            justify-content: space-around;
+            border: none;
+            border-radius: 12px;
+            padding: 1rem;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .chart-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 80%, rgba(59, 130, 246, 0.05) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 20%, rgba(16, 185, 129, 0.05) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .chart-bar {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            border-radius: 8px 8px 0 0;
+            min-height: 20px;
+            width: 60px;
+            display: flex;
+            align-items: end;
+            justify-content: center;
+            color: white;
+            font-size: 0.8rem;
+            font-weight: 600;
+            position: relative;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .chart-bar:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 8px 25px rgba(59, 130, 246, 0.4);
+        }
+
+        .chart-bar.danger {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+        }
+
+        .chart-bar.danger:hover {
+            box-shadow: 0 8px 25px rgba(239, 68, 68, 0.4);
+        }
+
+        .chart-bar.warning {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+        }
+
+        .chart-bar.warning:hover {
+            box-shadow: 0 8px 25px rgba(245, 158, 11, 0.4);
+        }
+
+        .chart-bar.success {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+        }
+
+        .chart-bar.success:hover {
+            box-shadow: 0 8px 25px rgba(16, 185, 129, 0.4);
+        }
+
+        .chart-label {
+            position: absolute;
+            bottom: -35px;
+            font-size: 0.75rem;
+            color: #475569;
+            text-align: center;
+            width: 100%;
+            font-weight: 600;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Monthly Chart Styles */
+        .monthly-bar {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            border-radius: 6px 6px 0 0;
+            min-height: 8px;
+            display: flex;
+            align-items: end;
+            justify-content: center;
+            color: white;
+            font-size: 0.65rem;
+            font-weight: 700;
+            position: relative;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(59, 130, 246, 0.2);
+            backdrop-filter: blur(10px);
+        }
+
+        .monthly-bar::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, transparent 100%);
+            border-radius: 8px 8px 0 0;
+            pointer-events: none;
+        }
+
+        .monthly-bar:hover {
+            transform: translateY(-4px) scale(1.05);
+            box-shadow: 0 8px 30px rgba(59, 130, 246, 0.4);
+            filter: brightness(1.1);
+        }
+
+        .monthly-bar.high {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.25);
+        }
+
+        .monthly-bar.high:hover {
+            box-shadow: 0 8px 30px rgba(239, 68, 68, 0.4);
+        }
+
+        .monthly-bar.medium {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            box-shadow: 0 4px 15px rgba(245, 158, 11, 0.25);
+        }
+
+        .monthly-bar.medium:hover {
+            box-shadow: 0 8px 30px rgba(245, 158, 11, 0.4);
+        }
+
+        .monthly-bar.low {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.25);
+        }
+
+        .monthly-bar.low:hover {
+            box-shadow: 0 8px 30px rgba(16, 185, 129, 0.4);
+        }
+
+        .monthly-label {
+            position: absolute;
+            bottom: -25px;
+            font-size: 0.6rem;
+            color: #475569;
+            text-align: center;
+            width: 100%;
+            font-weight: 600;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Pie Chart Styles */
+        .pie-chart {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            position: relative;
+            margin: 0;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .pie-chart:hover {
+            transform: scale(1.02);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+        }
+
+        .pie-legend {
+            position: absolute;
+            bottom: -80px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: row;
+            gap: 1rem;
+            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+            border: 1px solid rgba(226, 232, 240, 0.5);
+            white-space: nowrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            font-size: 0.6rem;
+            padding: 0.2rem;
+            border-radius: 3px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .legend-item:hover {
+            background: rgba(59, 130, 246, 0.05);
+            transform: translateX(1px);
+        }
+
+        .legend-color {
+            width: 8px;
+            height: 8px;
+            border-radius: 2px;
+            flex-shrink: 0;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+
+        .legend-color::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.3) 0%, transparent 100%);
+            border-radius: 4px;
+        }
+
+        .legend-text {
+            font-weight: 600;
+            color: #374151;
+            min-width: 35px;
+        }
+
+        .legend-value {
+            font-weight: 700;
+            color: #1f2937;
+            background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+            padding: 0.15rem 0.35rem;
+            border-radius: 8px;
+            font-size: 0.55rem;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+        }
+
+        /* Site Alert Styles */
+        .site-alert-card {
+            background: linear-gradient(135deg, #ffffff 0%, #fefefe 100%);
+            border-radius: 12px;
+            padding: 1rem;
+            border-left: 4px solid #ef4444;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .site-alert-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 90% 10%, rgba(239, 68, 68, 0.03) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .site-alert-card:hover {
+            transform: translateY(-4px) scale(1.01);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+            border-left-width: 6px;
+        }
+
+        .site-alert-card.warning {
+            border-left-color: #f59e0b;
+        }
+
+        .site-alert-card.warning::before {
+            background: radial-gradient(circle at 90% 10%, rgba(245, 158, 11, 0.03) 0%, transparent 50%);
+        }
+
+        .site-alert-card.success {
+            border-left-color: #10b981;
+        }
+
+        .site-alert-card.success::before {
+            background: radial-gradient(circle at 90% 10%, rgba(16, 185, 129, 0.03) 0%, transparent 50%);
+        }
+
+        .site-alert-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.75rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .site-alert-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #1f2937;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .site-alert-count {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            box-shadow: 0 2px 8px rgba(239, 68, 68, 0.25);
+            transition: all 0.2s ease;
+        }
+
+        .site-alert-count:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 16px rgba(239, 68, 68, 0.4);
+        }
+
+        .site-alert-count.warning {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+        }
+
+        .site-alert-count.warning:hover {
+            box-shadow: 0 6px 16px rgba(245, 158, 11, 0.4);
+        }
+
+        .site-alert-count.success {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+        }
+
+        .site-alert-count.success:hover {
+            box-shadow: 0 6px 16px rgba(16, 185, 129, 0.4);
+        }
+
+        .site-alert-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .site-alert-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.5rem 0.75rem;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            border-radius: 8px;
+            font-size: 0.8rem;
+            transition: all 0.2s ease;
+            border: 1px solid rgba(226, 232, 240, 0.5);
+        }
+
+        .site-alert-item:hover {
+            background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+            transform: translateX(2px);
+        }
+
+        .site-alert-name {
+            font-weight: 500;
+            color: #374151;
+        }
+
+        .site-alert-days {
+            font-weight: 600;
+            padding: 0.2rem 0.5rem;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+            transition: all 0.2s ease;
+        }
+
+        .site-alert-days:hover {
+            transform: scale(1.05);
+        }
+
+        .site-alert-days.expired {
+            background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+            color: #991b1b;
+            box-shadow: 0 2px 6px rgba(153, 27, 27, 0.2);
+        }
+
+        .site-alert-days.critical {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            color: #92400e;
+            box-shadow: 0 2px 6px rgba(146, 64, 14, 0.2);
+        }
+
+        .site-alert-days.warning {
+            background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+            color: #1e40af;
+            box-shadow: 0 2px 6px rgba(30, 64, 175, 0.2);
+        }
+
+        .alert {
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+        }
+
+        .alert-error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+
+        .alert-success {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #3b82f6;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            color: white;
+            font-weight: 500;
+            z-index: 3000;
+            transform: translateX(400px);
+            transition: transform 0.3s ease-in-out;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            max-width: 350px;
+        }
+
+        .notification.show {
+            transform: translateX(0);
+        }
+
+        .notification.success {
+            background: #10b981;
+        }
+
+        .notification.error {
+            background: #ef4444;
+        }
+
+        .notification.info {
+            background: #3b82f6;
+        }
+
+        .notification.warning {
+            background: #f59e0b;
+        }
+
+        .confirm-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 3000;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(4px);
+        }
+
+        .confirm-modal.active {
+            display: flex;
+        }
+
+        .confirm-content {
+            background: white;
+            border-radius: 16px;
+            padding: 2rem;
+            width: 90%;
+            max-width: 450px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            transform: scale(0.9);
+            transition: transform 0.2s ease-out;
+        }
+
+        .confirm-modal.active .confirm-content {
+            transform: scale(1);
+        }
+
+        .confirm-icon {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            margin: 0 auto 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+        }
+
+        .confirm-icon.primary {
+            background: #dbeafe;
+            color: #3b82f6;
+        }
+
+        .confirm-icon.success {
+            background: #dcfce7;
+            color: #10b981;
+        }
+
+        .confirm-icon.danger {
+            background: #fee2e2;
+            color: #ef4444;
+        }
+
+        .confirm-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #1f2937;
+            text-align: center;
+            margin-bottom: 0.75rem;
+        }
+
+        .confirm-message {
+            color: #6b7280;
+            text-align: center;
+            margin-bottom: 2rem;
+            line-height: 1.5;
+        }
+
+        .confirm-buttons {
+            display: flex;
+            gap: 0.75rem;
+            justify-content: center;
+        }
+
+        .confirm-btn {
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+            min-width: 100px;
+        }
+
+        .confirm-btn-primary {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .confirm-btn-primary:hover {
+            background: #2563eb;
+        }
+
+        .confirm-btn-success {
+            background: #10b981;
+            color: white;
+        }
+
+        .confirm-btn-success:hover {
+            background: #059669;
+        }
+
+        .confirm-btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .confirm-btn-danger:hover {
+            background: #dc2626;
+        }
+
+        .confirm-btn-cancel {
+            background: #f3f4f6;
+            color: #374151;
+            border: 1px solid #d1d5db;
+        }
+
+        .confirm-btn-cancel:hover {
+            background: #e5e7eb;
+        }
+
+        .urgent-expiry {
+            background-color: #fef3c7 !important;
+            color: #dc2626 !important;
+            font-weight: 300;
+        }
+
+        .urgent-expiry td {
+            color: #dc2626 !important;
+        }
+
+        .recertify-auto {
+            background-color: #dc2626 !important;
+            color: white !important;
+            padding: 0.2rem 0.4rem;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.7rem;
+        }
+
+        .recertify-year {
+            background-color: #3b82f6 !important;
+            color: white !important;
+            padding: 0.2rem 0.4rem;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.7rem;
+        }
+
+        .recertify-secure {
+            background-color: #fbbf24 !important;
+            color: #1f2937 !important;
+            padding: 0.2rem 0.4rem;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.7rem;
+        }
+
+        .recertify-ojt {
+            background-color: #8b5cf6 !important;
+            color: white !important;
+            padding: 0.2rem 0.4rem;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.7rem;
+        }
+
+        .recertify-other {
+            background-color: #6b7280 !important;
+            color: white !important;
+            padding: 0.2rem 0.4rem;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.7rem;
+        }
+
+        .deleted-row {
+            opacity: 0.5;
+            background: #fef2f2;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 0.25rem;
+        }
+
+        .btn-sm {
+            padding: 0.3rem 0.6rem;
+            font-size: 0.7rem;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                padding: 1rem;
+            }
+
+            .header {
+                padding: 1rem;
+            }
+
+            .nav-tabs {
+                padding: 0 1rem;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .filters {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .modal-content {
+                margin: 0.5rem;
+                width: calc(100% - 1rem);
+                max-height: 95vh;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<!-- Login Screen -->
+    <div id="loginContainer" class="login-container">
+        <div class="login-card">
+            <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 2rem;">
+                <img src="https://i.pinimg.com/1200x/aa/0f/2b/aa0f2bd873a441d87e92e4c408031307.jpg" 
+                     alt="Logo" 
+                     style="width: 210px; height: 210px; border-radius: 50%; object-fit: cover; box-shadow: 0 12px 30px rgba(161, 107, 107, 0.4); margin-bottom: 1rem; border: 3px solid rgba(170, 60, 60, 0.9);">
+                <h1 style="
+  margin: 0;
+  color: #042964;
+  font-size: 1.6rem;
+  text-align: center;
+  font-family: 'Kanit', sans-serif;
+">
+  Certification System 2.0
+</h1>
+            </div>
+            <div id="loginError" class="alert alert-error" style="display: none;"></div>
+                        <form id="setupForm" style="display: none;">
+                <div class="alert alert-success" style="margin-bottom: 1rem; font-size: 0.9rem;">
+                    ตั้งค่ารหัสผ่านผู้ดูแลระบบ (admin) ครั้งแรกสำหรับเซิร์ฟเวอร์ในเครื่องนี้
+                </div>
+                <div class="form-group">
+                    <label for="setupFullName">Full Name</label>
+                    <input type="text" id="setupFullName" placeholder="Administrator" value="Administrator">
+                </div>
+                <div class="form-group">
+                    <label for="setupPassword">Admin Password (min 6 characters)</label>
+                    <input type="password" id="setupPassword" minlength="6" required>
+                </div>
+                <div class="form-group">
+                    <label for="setupConfirmPassword">Confirm Password</label>
+                    <input type="password" id="setupConfirmPassword" minlength="6" required>
+                </div>
+                <button type="submit" class="btn btn-full">
+                    <span id="setupSpinner" class="loading" style="display: none;"></span>
+                    Create Admin &amp; Enter
+                </button>
+            </form>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" required>
+                </div>
+                <button type="submit" class="btn btn-full">
+                    <span id="loginSpinner" class="loading" style="display: none;"></span>
+                    Login
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Application -->
+    <div id="appContainer" class="app-container">
+        <!-- Header -->
+        <header class="header">
+            <div style="display: flex; align-items: center; gap: 1rem;">
+                <img src="https://i.pinimg.com/1200x/aa/0f/2b/aa0f2bd873a441d87e92e4c408031307.jpg" 
+                     alt="Logo" 
+                     style="width: 55px; height: 55px; border-radius: 50%; object-fit: cover; box-shadow: 0 8px 8px rgba(0,0,0,0.2);">
+                <h1>Certification System 2.0</h1>
+            </div>
+            <div class="header-right">
+                <div style="display: flex; align-items: center; gap: 1rem;">
+                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                        <img id="currentUserProfile"
+                             referrerpolicy="no-referrer"
+                             src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iMjAiIGN5PSIyMCIgcj0iMjAiIGZpbGw9IiNGRkZGRkYiLz4KPHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4PSI4IiB5PSI4Ij4KPHBhdGggZD0iTTEyIDEyQzE0LjIwOTEgMTIgMTYgMTAuMjA5MSAxNiA4QzE2IDUuNzkwODYgMTQuMjA5MSA0IDEyIDRDOS43OTA4NiA0IDggNS43OTA4NiA4IDhDOCAxMC4yMDkxIDkuNzkwODYgMTIgMTIgMTJaIiBmaWxsPSIjOUI5QkEwIi8+CjxwYXRoIGQ9Ik0xMiAxNEM5LjMzIDEzLjk5IDcuMDEgMTUuNzQgNiAxOC4yNFYyMEgxOFYxOC4yNEMxNi45OSAxNS43NCAxNC42NyAxMy45OSAxMiAxNFoiIGZpbGw9IiM5QjlCQTAiLz4KPC9zdmc+Cjwvc3ZnPgo=" 
+                             alt="Profile" 
+                             style="width: 45px; height: 45px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255,255,255,0.3); box-shadow: 0 2px 8px rgba(0,0,0,0.2); cursor: pointer; transition: all 0.2s ease;"
+                             onclick="openCurrentUserProfile()"
+                             onmouseover="this.style.transform='scale(1.05)'; this.style.borderColor='rgba(255,255,255,0.6)'"
+                             onmouseout="this.style.transform='scale(1)'; this.style.borderColor='rgba(255,255,255,0.3)'"
+                             onerror="this.src='data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iMjAiIGN5PSIyMCIgcj0iMjAiIGZpbGw9IiNGRkZGRkYiLz4KPHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4PSI4IiB5PSI4Ij4KPHBhdGggZD0iTTEyIDEyQzE0LjIwOTEgMTIgMTYgMTAuMjA5MSAxNiA4QzE2IDUuNzkwODYgMTQuMjA5MSA0IDEyIDRDOS43OTA4NiA0IDggNS43OTA4NiA4IDhDOCAxMC4yMDkxIDkuNzkwODYgMTIgMTIgMTJaIiBmaWxsPSIjOUI5QkEwIi8+CjxwYXRoIGQ9Ik0xMiAxNEM5LjMzIDEzLjk5IDcuMDEgMTUuNzQgNiAxOC4yNFYyMEgxOFYxOC4yNEMxNi45OSAxNS43NCAxNC42NyAxMy45OSAxMiAxNFoiIGZpbGw9IiM5QjlCQTAiLz4KPC9zdmc+Cjwvc3ZnPgo='">
+                        <span id="currentUser" class="user-info"></span>
+                    </div>
+                    <button id="logoutBtn" class="btn btn-logout">Logout</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Navigation -->
+        <nav class="nav-tabs">
+            <div class="nav-tab active" data-page="dashboard">Dashboard</div>
+            <div class="nav-tab" data-page="employees">Employees</div>
+            <div class="nav-tab" data-page="expire">Expire</div>
+            <div class="nav-tab" data-page="logs">Log View</div>
+            <div class="nav-tab" data-page="users">User Management</div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Dashboard Page -->
+            <div id="dashboard" class="page active">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value" id="totalEmployees">0</div>
+                        <div class="stat-label">Total Employees</div>
+                    </div>
+                    <div class="stat-card success">
+                        <div class="stat-value" id="activeEmployees">0</div>
+                        <div class="stat-label">Active</div>
+                    </div>
+                    <div class="stat-card warning">
+                        <div class="stat-value" id="expiringSoon">0</div>
+                        <div class="stat-label">Expiring Soon</div>
+                    </div>
+                    <div class="stat-card danger">
+                        <div class="stat-value" id="expiredEmployees">0</div>
+                        <div class="stat-label">Expired</div>
+                    </div>
+                </div>
+
+                <!-- Dashboard Filters -->
+                <div class="card" style="margin-bottom: 1.5rem;">
+                    <div class="card-header">
+                        <h2 class="card-title">📊 Dashboard Filters</h2>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="clearDashboardFilters()">Clear All</button>
+                    </div>
+                    <div class="card-content">
+                        <div class="filters">
+                            <div class="filter-group">
+                                <label>Supervisor</label>
+                                <select id="dashSupervisorFilter">
+                                    <option value="">All Supervisors</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Expire Year</label>
+                                <select id="dashExpireYearFilter">
+                                    <option value="">All Years</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Expire Month</label>
+                                <select id="dashExpireMonthFilter">
+                                    <option value="">All Months</option>
+                                    <option value="1">Jan</option>
+                                    <option value="2">Feb</option>
+                                    <option value="3">Mar</option>
+                                    <option value="4">Apr</option>
+                                    <option value="5">May</option>
+                                    <option value="6">Jun</option>
+                                    <option value="7">Jul</option>
+                                    <option value="8">Aug</option>
+                                    <option value="9">Sep</option>
+                                    <option value="10">Oct</option>
+                                    <option value="11">Nov</option>
+                                    <option value="12">Dec</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Line</label>
+                                <select id="dashLineFilter">
+                                    <option value="">All Lines</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Site</label>
+                                <select id="dashSiteFilter">
+                                    <option value="">All Sites</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Recertify</label>
+                                <select id="dashRecertifyFilter">
+                                    <option value="">All Types</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Position</label>
+                                <select id="dashPositionFilter">
+                                    <option value="">All Positions</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts Row -->
+                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                    <!-- 12-Month Expire Summary -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">📈 12-Month Expiration Summary</h2>
+                        </div>
+                        <div class="card-content">
+                            <div id="monthlyExpireChart" style="height: 200px; display: flex; align-items: end; justify-content: space-between; border: none; border-radius: 8px; padding: 0.5rem; background: white; position: relative; gap: 2px;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Status Pie Chart -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">🥧 Status Overview</h2>
+                        </div>
+                        <div class="card-content">
+                            <div id="statusPieChart" style="height: 320px; display: flex; align-items: center; justify-content: center; position: relative;">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Site-based Expiration Alerts -->
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">🚨 Expiration Alerts by Site</h2>
+                    </div>
+                    <div class="card-content">
+                        <div id="siteAlertsContainer" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 0.75rem;">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Employees Page -->
+            <div id="employees" class="page">
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Employee Management</h2>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button id="updateDataBtn" class="btn btn-secondary">
+                                <span id="updateSpinner" class="loading" style="display: none;"></span>
+                                Update Data
+                            </button>
+                            <button id="addEmployeeBtn" class="btn">Add Employee</button>
+                        </div>
+                    </div>
+                    <div class="card-content">
+                        <div class="filters">
+                            <div class="filter-group">
+                                <label>Search</label>
+                                <div style="display: flex; gap: 0.5rem;">
+                                    <input type="text" id="searchInput" placeholder="Search by name, EN, supervisor..." style="flex: 1;" onkeypress="if(event.key==='Enter') searchEmployees()">
+                                    <button type="button" class="btn btn-sm" onclick="searchEmployees()" style="white-space: nowrap;">🔍 Search</button>
+                                    <button type="button" class="btn btn-secondary btn-sm" onclick="clearAllFilters()" style="white-space: nowrap;">Clear All</button>
+                                </div>
+                            </div>
+                            <div class="filter-group">
+                                <label>Supervisor</label>
+                                <select id="supervisorFilter">
+                                    <option value="">All Supervisors</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Expire Year</label>
+                                <select id="expireYearFilter">
+                                    <option value="">All Years</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Expire Month</label>
+                                <select id="expireMonthFilter">
+                                    <option value="">All Months</option>
+                                    <option value="1">Jan</option>
+                                    <option value="2">Feb</option>
+                                    <option value="3">Mar</option>
+                                    <option value="4">Apr</option>
+                                    <option value="5">May</option>
+                                    <option value="6">Jun</option>
+                                    <option value="7">Jul</option>
+                                    <option value="8">Aug</option>
+                                    <option value="9">Sep</option>
+                                    <option value="10">Oct</option>
+                                    <option value="11">Nov</option>
+                                    <option value="12">Dec</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Line</label>
+                                <select id="lineFilter">
+                                    <option value="">All Lines</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Site</label>
+                                <select id="siteFilter">
+                                    <option value="">All Sites</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Recertify</label>
+                                <select id="recertifyFilter">
+                                    <option value="">All Types</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Position</label>
+                                <select id="positionFilter">
+                                    <option value="">All Positions</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Status</label>
+                                <select id="statusFilter">
+                                    <option value="">All Status</option>
+                                    <option value="Active">Active</option>
+                                    <option value="Expiring Soon">Expiring Soon</option>
+                                    <option value="Expired">Expired</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Show Deleted</label>
+                                <input type="checkbox" id="showDeleted">
+                            </div>
+                        </div>
+
+                        <div id="employeeCount" style="margin-bottom: 1rem; padding: 1rem 1.25rem; background: linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 50%, #ddd6fe 100%); border-radius: 12px; border-left: 4px solid #7c3aed; font-weight: 500; color: #7c3aed; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.15); position: relative; overflow: hidden;">
+                            <div style="position: absolute; top: -20px; right: -20px; width: 80px; height: 80px; background: radial-gradient(circle, rgba(124, 58, 237, 0.1) 0%, transparent 70%); border-radius: 50%;"></div>
+                            <div style="position: absolute; bottom: -30px; left: -30px; width: 100px; height: 100px; background: radial-gradient(circle, rgba(168, 85, 247, 0.08) 0%, transparent 70%); border-radius: 50%;"></div>
+                            <div style="position: relative; z-index: 1;">
+                                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                                    <span style="font-size: 1.2rem;">👥</span>
+                                    <span style="font-weight: 600; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.5px;">Employee Management Information</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="table-container">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Photo</th>
+                                        <th>EN</th>
+                                        <th>Name</th>
+                                        <th>Group</th>
+                                        <th>Position</th>
+                                        <th>DOH</th>
+                                        <th>Supervisor</th>
+                                        <th>Site</th>
+                                        <th>Line</th>
+                                        <th>Certify</th>
+                                        <th>Expire Date</th>
+                                        <th>Days Left</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="employeesTable"></tbody>
+                            </table>
+                        </div>
+
+                        <div id="employeesPagination" class="pagination"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Expire Page -->
+            <div id="expire" class="page">
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Expiring Certifications</h2>
+                    </div>
+                    <div class="card-content">
+                        <div class="filters">
+                            <div class="filter-group">
+                                <label>Search</label>
+                                <div style="display: flex; gap: 0.5rem;">
+                                    <input type="text" id="expireSearchInput" placeholder="Search by name, EN, supervisor..." style="flex: 1;" onkeypress="if(event.key==='Enter') searchExpire()">
+                                    <button type="button" class="btn btn-sm" onclick="searchExpire()" style="white-space: nowrap;">🔍 Search</button>
+                                    <button type="button" class="btn btn-secondary btn-sm" onclick="clearExpireFilters()" style="white-space: nowrap;">Clear All</button>
+                                </div>
+                            </div>
+                            <div class="filter-group">
+                                <label>Days Range</label>
+                                <select id="expireRangeFilter">
+                                    <option value="all">All</option>
+                                    <option value="30">Next 30 days</option>
+                                    <option value="60">Next 60 days</option>
+                                    <option value="90">Next 90 days</option>
+                                    <option value="-1">Expired</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Supervisor</label>
+                                <select id="expireSupervisorFilter" multiple size="4" style="min-height: 80px;">
+                                    <option value="">All Supervisors</option>
+                                </select>
+                                <div style="font-size: 0.7rem; color: #6b7280; margin-top: 0.25rem;">Hold Ctrl/Cmd to select multiple</div>
+                            </div>
+                            <div class="filter-group">
+                                <label>Expire Year</label>
+                                <select id="expireExpireYearFilter">
+                                    <option value="">All Years</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Expire Month</label>
+                                <select id="expireExpireMonthFilter">
+                                    <option value="">All Months</option>
+                                    <option value="1">Jan</option>
+                                    <option value="2">Feb</option>
+                                    <option value="3">Mar</option>
+                                    <option value="4">Apr</option>
+                                    <option value="5">May</option>
+                                    <option value="6">Jun</option>
+                                    <option value="7">Jul</option>
+                                    <option value="8">Aug</option>
+                                    <option value="9">Sep</option>
+                                    <option value="10">Oct</option>
+                                    <option value="11">Nov</option>
+                                    <option value="12">Dec</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Line</label>
+                                <select id="expireLineFilter">
+                                    <option value="">All Lines</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Site</label>
+                                <select id="expireSiteFilter">
+                                    <option value="">All Sites</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Recertify</label>
+                                <select id="expireRecertifyFilter" multiple size="3" style="min-height: 60px;">
+                                    <option value="">All Types</option>
+                                </select>
+                                <div style="font-size: 0.7rem; color: #6b7280; margin-top: 0.25rem;">Hold Ctrl/Cmd to select multiple</div>
+                            </div>
+                            <div class="filter-group">
+                                <label>Position</label>
+                                <select id="expirePositionFilter">
+                                    <option value="">All Positions</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div id="expireCount" style="margin-bottom: 1rem; padding: 1rem 1.25rem; background: linear-gradient(135deg, #fff7ed 0%, #fed7aa 50%, #fdba74 100%); border-radius: 12px; border-left: 4px solid #ea580c; font-weight: 500; color: #ea580c; box-shadow: 0 4px 12px rgba(234, 88, 12, 0.15); position: relative; overflow: hidden;">
+                            <div style="position: absolute; top: -20px; right: -20px; width: 80px; height: 80px; background: radial-gradient(circle, rgba(234, 88, 12, 0.1) 0%, transparent 70%); border-radius: 50%;"></div>
+                            <div style="position: absolute; bottom: -30px; left: -30px; width: 100px; height: 100px; background: radial-gradient(circle, rgba(251, 146, 60, 0.08) 0%, transparent 70%); border-radius: 50%;"></div>
+                            <div style="position: relative; z-index: 1;">
+                                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                                    <span style="font-size: 1.2rem;">⏰</span>
+                                    <span style="font-weight: 600; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.5px;">Expiring Certifications</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="table-container">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Picture</th>
+                                        <th>EN</th>
+                                        <th>Name</th>
+                                        <th>Group</th>
+                                        <th>Position</th>
+                                        <th>Supervisor</th>
+                                        <th>Line</th>
+                                        <th>Site</th>
+                                        <th>Certify</th>
+                                        <th>Expire</th>
+                                        <th>Days Left</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="expireTable"></tbody>
+                            </table>
+                        </div>
+
+                        <div id="expirePagination" class="pagination"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Logs Page -->
+            <div id="logs" class="page">
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Activity Logs</h2>
+                        <button id="deleteLogsBtn" class="btn btn-danger">🗑️ Delete Logs</button>
+                    </div>
+                    <div class="card-content">
+                        <div class="filters">
+                            <div class="filter-group">
+                                <label>Action Type</label>
+                                <select id="logTypeFilter">
+                                    <option value="">All Actions</option>
+                                    <option value="ADD">Add</option>
+                                    <option value="EDIT">Edit</option>
+                                    <option value="DELETE">Delete</option>
+                                    <option value="RESTORE">Restore</option>
+                                    <option value="LOGIN">Login</option>
+                                    <option value="LOGOUT">Logout</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>User</label>
+                                <select id="logUserFilter">
+                                    <option value="">All Users</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Year</label>
+                                <select id="logYearFilter">
+                                    <option value="">All Years</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Month</label>
+                                <select id="logMonthFilter">
+                                    <option value="">All Months</option>
+                                    <option value="1">January</option>
+                                    <option value="2">February</option>
+                                    <option value="3">March</option>
+                                    <option value="4">April</option>
+                                    <option value="5">May</option>
+                                    <option value="6">June</option>
+                                    <option value="7">July</option>
+                                    <option value="8">August</option>
+                                    <option value="9">September</option>
+                                    <option value="10">October</option>
+                                    <option value="11">November</option>
+                                    <option value="12">December</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Day</label>
+                                <select id="logDayFilter">
+                                    <option value="">All Days</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Date Range</label>
+                                <div style="display: flex; gap: 0.25rem; align-items: center;">
+                                    <input type="date" id="logDateFrom" style="width: 130px; font-size: 0.75rem; padding: 0.3rem;">
+                                    <span style="font-size: 0.7rem; color: #6b7280;">to</span>
+                                    <input type="date" id="logDateTo" style="width: 130px; font-size: 0.75rem; padding: 0.3rem;">
+                                </div>
+                            </div>
+                            <div class="filter-group">
+                                <label>&nbsp;</label>
+                                <button type="button" class="btn btn-secondary btn-sm" onclick="clearLogFilters()" style="white-space: nowrap;">Clear All</button>
+                            </div>
+                        </div>
+
+                        <div id="logsCount" style="margin-bottom: 1rem; padding: 1rem 1.25rem; background: linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 50%, #ddd6fe 100%); border-radius: 12px; border-left: 4px solid #7c3aed; font-weight: 500; color: #7c3aed; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.15); position: relative; overflow: hidden;">
+                            <div style="position: absolute; top: -20px; right: -20px; width: 80px; height: 80px; background: radial-gradient(circle, rgba(124, 58, 237, 0.1) 0%, transparent 70%); border-radius: 50%;"></div>
+                            <div style="position: absolute; bottom: -30px; left: -30px; width: 100px; height: 100px; background: radial-gradient(circle, rgba(168, 85, 247, 0.08) 0%, transparent 70%); border-radius: 50%;"></div>
+                            <div style="position: relative; z-index: 1;">
+                                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                                    <span style="font-size: 1.2rem;">👥</span>
+                                    <span style="font-weight: 600; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.5px;">Employee Management Information</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="table-container">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Timestamp</th>
+                                        <th>Action</th>
+                                        <th>User</th>
+                                        <th>Details</th>
+                                        <th style="width: 200px;">Changes</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="logsTable"></tbody>
+                            </table>
+                        </div>
+
+                        <div id="logsPagination" class="pagination"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Users Page -->
+            <div id="users" class="page">
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">User Management</h2>
+                        <button id="addUserBtn" class="btn">Add User</button>
+                    </div>
+                    <div class="card-content">
+                        <div id="usersCount" style="margin-bottom: 1rem; padding: 1rem 1.25rem; background: linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 50%, #ddd6fe 100%); border-radius: 12px; border-left: 4px solid #7c3aed; font-weight: 500; color: #7c3aed; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.15); position: relative; overflow: hidden;">
+                            <div style="position: absolute; top: -20px; right: -20px; width: 80px; height: 80px; background: radial-gradient(circle, rgba(124, 58, 237, 0.1) 0%, transparent 70%); border-radius: 50%;"></div>
+                            <div style="position: absolute; bottom: -30px; left: -30px; width: 100px; height: 100px; background: radial-gradient(circle, rgba(168, 85, 247, 0.08) 0%, transparent 70%); border-radius: 50%;"></div>
+                            <div style="position: relative; z-index: 1;">
+                                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                                    <span style="font-size: 1.2rem;">👥</span>
+                                    <span style="font-weight: 600; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.5px;">Employee Management Information</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="table-container">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Profile</th>
+                                        <th>Username</th>
+                                        <th>Full Name</th>
+                                        <th>Role</th>
+                                        <th>Created</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="usersTable"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Employee Modal -->
+    <div id="employeeModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="employeeModalTitle" class="modal-title">Add Employee</h3>
+                <button class="close-btn" onclick="closeEmployeeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="employeeForm">
+                    <!-- Personal Information Section -->
+                    <div class="form-section personal">
+                        <div class="form-section-title">
+                            <span>👤</span> Personal Information
+                        </div>
+                        <div class="form-grid">
+                            <div class="form-group en">
+                                <label for="empEN">🆔 Employee Number (EN)</label>
+                                <input type="text" id="empEN" required placeholder="Enter employee number">
+                                <div id="enNotification" style="margin-top: 0.75rem; padding: 1rem; border-radius: 8px; font-size: 0.9rem; display: none; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                                    <div id="enNotificationContent"></div>
+                                    <button type="button" id="autoFillBtn" class="btn btn-sm" style="margin-top: 0.75rem; display: none;" onclick="autoFillEmployeeData()">
+                                        📋 Auto Fill ข้อมูลเดิม
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="form-group name">
+                                <label for="empName">👤 Full Name</label>
+                                <input type="text" id="empName" required placeholder="Enter full name">
+                            </div>
+                            <div class="form-group picture" style="grid-column: span 2;">
+                                <label for="empPicture">📷 Profile Picture (6-digit ID)</label>
+                                <input type="text" id="empPicture" placeholder="Enter 6-digit number (e.g., 123456)" maxlength="6" pattern="[0-9]{6}">
+                                <div id="pictureUrlDisplay" style="margin-top: 0.5rem; font-size: 0.85rem; color: #6b7280; word-break: break-all; padding: 0.5rem; background: #f8fafc; border-radius: 6px;"></div>
+                                <div id="picturePreview" style="margin-top: 0.75rem; display: none; text-align: center;">
+                                    <img id="previewImage" referrerpolicy="no-referrer" src="" alt="Preview" style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 3px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Work Information Section -->
+                    <div class="form-section work">
+                        <div class="form-section-title">
+                            <span>💼</span> Work Information
+                        </div>
+                        <div class="form-grid">
+                            <div class="form-group group">
+                                <label for="empGroup">🏢 Department/Group</label>
+                                <input list="groupList" id="empGroup" required placeholder="Select or type department">
+                                <datalist id="groupList"></datalist>
+                            </div>
+                            <div class="form-group position">
+                                <label for="empPosition">💼 Position</label>
+                                <input list="positionList" id="empPosition" required placeholder="Select or type position">
+                                <datalist id="positionList"></datalist>
+                            </div>
+                            <div class="form-group supervisor">
+                                <label for="empSupervisor">👨‍💼 Supervisor</label>
+                                <input list="supervisorList" id="empSupervisor" placeholder="Select or type supervisor">
+                                <datalist id="supervisorList"></datalist>
+                            </div>
+                            <div class="form-group line">
+                                <label for="empLine">🏭 Production Line</label>
+                                <input list="lineList" id="empLine" required placeholder="Select or type line">
+                                <datalist id="lineList"></datalist>
+                            </div>
+                            <div class="form-group site">
+                                <label for="empSite">📍 Work Site</label>
+                                <input list="siteList" id="empSite" required placeholder="Select or type site">
+                                <datalist id="siteList"></datalist>
+                            </div>
+                            <div class="form-group recertify">
+                                <label for="empRecertify">📋 Recertification Type</label>
+                                <input list="recertifyList" id="empRecertify" required placeholder="Select or type recertification type">
+                                <datalist id="recertifyList"></datalist>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Date Information Section -->
+                    <div class="form-section dates">
+                        <div class="form-section-title">
+                            <span>📅</span> Important Dates
+                        </div>
+                        <div class="form-grid">
+                            <div class="form-group date">
+                                <label for="empDohEmploy">📅 Date of Employment</label>
+                                <input type="date" id="empDohEmploy" required>
+                            </div>
+                            <div class="form-group" style="grid-column: span 2;">
+                                <label for="expireDateMode">⚙️ Expire Date Calculation Mode</label>
+                                <select id="expireDateMode" onchange="toggleExpireDateMode()">
+                                    <option value="manual">📝 Manual Date Selection</option>
+                                    <option value="auto-4m">🔄 Auto Calculate - 4 Months Forward</option>
+                                    <option value="auto-6m">🔄 Auto Calculate - 6 Months Forward</option>
+                                    <option value="auto-2y">🔄 Auto Calculate - 2 Years Forward</option>
+                                </select>
+                            </div>
+                            <div class="form-group date" id="manualExpireGroup">
+                                <label for="empExpire">📅 Certification Expire Date</label>
+                                <input type="date" id="empExpire" required>
+                            </div>
+                            <div class="form-group date" id="autoExpireGroup" style="display: none;">
+                                <label for="empStartDate">📅 Certification Start Date</label>
+                                <input type="date" id="empStartDate" onchange="calculateExpireDate()">
+                                <div id="calculatedExpire" style="margin-top: 0.75rem; padding: 1rem; background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border-radius: 8px; font-size: 0.9rem; color: #0369a1; display: none; border-left: 4px solid #0ea5e9;">
+                                    <strong>✅ Calculated Expire Date: </strong><span id="calculatedExpireDate"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Update Recertification Type Section (Only for Edit Mode) -->
+                    <div id="recertificationUpdateSection" style="display: none; margin-top: 1.25rem; padding: 1rem; background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border-radius: 12px; border-left: 4px solid #0ea5e9;">
+                        <div style="margin-bottom: 1rem;">
+                            <h4 style="margin: 0 0 0.5rem 0; color: #0369a1; font-size: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                                🔄 Update Recertification Type
+                            </h4>
+                            <p style="margin: 0; font-size: 0.85rem; color: #0369a1; line-height: 1.4;">
+                                Quick update recertification type and automatically calculate new expire date
+                            </p>
+                        </div>
+                        
+                        <!-- Start Date Selection -->
+                        <div style="margin-bottom: 1rem; padding: 0.75rem; background: rgba(255, 255, 255, 0.6); border-radius: 8px; border: 1px solid rgba(14, 165, 233, 0.2);">
+                            <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                    <input type="radio" id="startFromToday" name="startDateOption" value="today" checked onchange="updateStartDateOption()">
+                                    <label for="startFromToday" style="font-size: 0.85rem; color: #0369a1; font-weight: 500; margin: 0;">📅 Start from Today</label>
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                    <input type="radio" id="startFromCustom" name="startDateOption" value="custom" onchange="updateStartDateOption()">
+                                    <label for="startFromCustom" style="font-size: 0.85rem; color: #0369a1; font-weight: 500; margin: 0;">🗓️ Custom Start Date</label>
+                                </div>
+                                <div id="customStartDateGroup" style="display: none; margin-left: 1rem;">
+                                    <input type="date" id="customStartDate" style="padding: 0.4rem; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.8rem;" onchange="updateRecertificationButtons()">
+                                </div>
+                            </div>
+                            <div id="startDateDisplay" style="margin-top: 0.5rem; font-size: 0.8rem; color: #0369a1; font-weight: 500;">
+                                Start Date: Today
+                            </div>
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem;">
+                            <button type="button" class="btn" onclick="updateRecertificationType('AUTO', 6)" 
+                                    style="padding: 0.75rem 1rem; font-size: 0.85rem; background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%); color: white; border-radius: 8px; display: flex; flex-direction: column; align-items: center; gap: 0.25rem;">
+                                <span style="font-weight: 600;">🔴 Update AUTO</span>
+                                <span id="autoButtonText" style="font-size: 0.75rem; opacity: 0.9;">+6 months from today</span>
+                            </button>
+                            <button type="button" class="btn" onclick="updateRecertificationType('YEAR', 6)" 
+                                    style="padding: 0.75rem 1rem; font-size: 0.85rem; background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); color: white; border-radius: 8px; display: flex; flex-direction: column; align-items: center; gap: 0.25rem;">
+                                <span style="font-weight: 600;">🔵 Update YEAR</span>
+                                <span id="yearButtonText" style="font-size: 0.75rem; opacity: 0.9;">+6 months from today</span>
+                            </button>
+                            <button type="button" class="btn" onclick="updateRecertificationType('SECURE', 24)" 
+                                    style="padding: 0.75rem 1rem; font-size: 0.85rem; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: white; border-radius: 8px; display: flex; flex-direction: column; align-items: center; gap: 0.25rem;">
+                                <span style="font-weight: 600;">🟡 Update SECURE</span>
+                                <span id="secureButtonText" style="font-size: 0.75rem; opacity: 0.9;">+2 years from today</span>
+                            </button>
+                        </div>
+                        <div id="recertificationPreview" style="margin-top: 1rem; padding: 0.75rem; background: rgba(255, 255, 255, 0.7); border-radius: 8px; font-size: 0.85rem; display: none;">
+                            <div style="font-weight: 600; color: #0369a1; margin-bottom: 0.25rem;">Preview Changes:</div>
+                            <div id="recertificationPreviewContent"></div>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #e2e8f0; display: flex; gap: 0.75rem; justify-content: space-between;">
+                        <button type="button" class="btn" onclick="clearEmployeeForm()" style="padding: 0.6rem 1.5rem; font-size: 0.9rem; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: white;">
+                            🗑️ Clear All
+                        </button>
+                        <div style="display: flex; gap: 0.75rem;">
+                            <button type="button" class="btn btn-secondary" onclick="closeEmployeeModal()" style="padding: 0.6rem 1.5rem; font-size: 0.9rem;">
+                                ❌ Cancel
+                            </button>
+                            <button type="submit" class="btn" style="padding: 0.6rem 1.5rem; font-size: 0.9rem; background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                                <span id="employeeFormSpinner" class="loading" style="display: none;"></span>
+                                💾 Save Employee
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- User Modal -->
+    <div id="userModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="userModalTitle" class="modal-title">Add User</h3>
+                <button class="close-btn" onclick="closeUserModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="userForm">
+                    <div class="form-section">
+                        <div class="form-section-title">
+                            <span>👤</span> Account Information
+                        </div>
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="newUsername">👤 Username</label>
+                                <input type="text" id="newUsername" required placeholder="Enter username">
+                            </div>
+                            <div class="form-group">
+                                <label for="newPassword">🔒 Password</label>
+                                <input type="password" id="newPassword" required placeholder="Enter password">
+                            </div>
+                            <div class="form-group">
+                                <label for="confirmPassword">🔒 Confirm Password</label>
+                                <input type="password" id="confirmPassword" required placeholder="Confirm password">
+                                <div id="passwordMatch" style="margin-top: 0.5rem; font-size: 0.8rem; display: none;"></div>
+                            </div>
+                            <div class="form-group">
+                                <label for="newRole">🎭 Role</label>
+                                <select id="newRole" required>
+                                    <option value="">Select role</option>
+                                    <option value="viewer">👁️ Viewer - View only access</option>
+                                    <option value="editor">✏️ Editor - Can add/edit data</option>
+                                    <option value="admin">👑 Admin - Full access</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <div class="form-section-title">
+                            <span>📝</span> Personal Information
+                        </div>
+                        <div class="form-grid">
+                            <div class="form-group" style="grid-column: span 2;">
+                                <label for="fullName">👤 Full Name</label>
+                                <input type="text" id="fullName" required placeholder="Enter first name and last name">
+                            </div>
+                            <div class="form-group" style="grid-column: span 2;">
+                                <label for="profilePicture">📷 Profile Picture (URL)</label>
+                                <input type="url" id="profilePicture" placeholder="Enter profile picture URL (optional)">
+                                <div id="profilePreview" style="margin-top: 0.75rem; display: none; text-align: center;">
+                                    <img id="previewProfileImage" referrerpolicy="no-referrer" src="" alt="Profile Preview" style="width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 3px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #e2e8f0; display: flex; gap: 1rem; justify-content: flex-end;">
+                        <button type="button" class="btn btn-secondary" onclick="closeUserModal()" style="padding: 0.75rem 1.5rem;">
+                            ❌ Cancel
+                        </button>
+                        <button type="submit" class="btn" style="padding: 0.75rem 1.5rem; background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                            <span id="userFormSpinner" class="loading" style="display: none;"></span>
+                            💾 Save User
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Photo Modal -->
+    <div id="photoModal" class="photo-modal">
+        <div class="photo-modal-content">
+            <button class="photo-close" onclick="closePhotoModal()">&times;</button>
+            <img id="photoModalImage" referrerpolicy="no-referrer" src="" alt="">
+            <div class="employee-info">
+                <h3 id="photoModalName"></h3>
+                <p id="photoModalDetails"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Logs Modal -->
+    <div id="deleteLogsModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">🗑️ Delete Activity Logs</h3>
+                <button class="close-btn" onclick="closeDeleteLogsModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-section">
+                    <div class="form-section-title">
+                        <span>📅</span> Select Time Period to Delete
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="deleteLogsYear">🗓️ Year</label>
+                            <select id="deleteLogsYear" required>
+                                <option value="">Select Year</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="deleteLogsMonth">📆 Month</label>
+                            <select id="deleteLogsMonth" required>
+                                <option value="">Select Month</option>
+                                <option value="1">January</option>
+                                <option value="2">February</option>
+                                <option value="3">March</option>
+                                <option value="4">April</option>
+                                <option value="5">May</option>
+                                <option value="6">June</option>
+                                <option value="7">July</option>
+                                <option value="8">August</option>
+                                <option value="9">September</option>
+                                <option value="10">October</option>
+                                <option value="11">November</option>
+                                <option value="12">December</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="deleteLogsPreview" style="margin-top: 1rem; padding: 1rem; background: #fef3c7; border-radius: 8px; border-left: 4px solid #f59e0b; display: none;">
+                        <div style="font-weight: 600; color: #92400e; margin-bottom: 0.5rem;">⚠️ Preview of logs to be deleted:</div>
+                        <div id="deleteLogsCount" style="color: #92400e;"></div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #e2e8f0; display: flex; gap: 1rem; justify-content: flex-end;">
+                    <button type="button" class="btn btn-secondary" onclick="closeDeleteLogsModal()" style="padding: 0.75rem 2rem;">
+                        ❌ Cancel
+                    </button>
+                    <button type="button" id="confirmDeleteLogsBtn" class="btn btn-danger" onclick="confirmDeleteLogs()" style="padding: 0.75rem 2rem;" disabled>
+                        <span id="deleteLogsSpinner" class="loading" style="display: none;"></span>
+                        🗑️ Delete Logs
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Site Alert Details Modal -->
+    <div id="siteAlertModal" class="modal">
+        <div class="modal-content" style="max-width: 900px;">
+            <div class="modal-header">
+                <h3 id="siteAlertModalTitle" class="modal-title">🏢 Site Alert Details</h3>
+                <button class="close-btn" onclick="closeSiteAlertModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="siteAlertSummary" style="margin-bottom: 1.5rem; padding: 1rem; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border-radius: 12px; border-left: 4px solid #3b82f6;"></div>
+                
+                <div class="table-container">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">Photo</th>
+                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">EN</th>
+                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">Name</th>
+                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">Position</th>
+                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">Supervisor</th>
+                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">Line</th>
+                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">Recertify</th>
+                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">Expire Date</th>
+                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">Days Left</th>
+                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="siteAlertEmployeesTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modern Confirmation Modal -->
+    <div id="confirmModal" class="confirm-modal">
+        <div class="confirm-content">
+            <div id="confirmIcon" class="confirm-icon primary">❓</div>
+            <h3 id="confirmTitle" class="confirm-title">ยืนยันการดำเนินการ</h3>
+            <p id="confirmMessage" class="confirm-message"></p>
+            <div class="confirm-buttons">
+                <button id="confirmCancel" class="confirm-btn confirm-btn-cancel">ยกเลิก</button>
+                <button id="confirmOk" class="confirm-btn confirm-btn-primary">ตกลง</button>
+            </div>
+        </div>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>

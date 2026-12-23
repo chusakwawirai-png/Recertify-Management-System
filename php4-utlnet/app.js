@@ -1,0 +1,2053 @@
+(() => {
+  // ../../tmp/php4_client.ts
+  var DEFAULT_AVATAR_SM = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iMjAiIGN5PSIyMCIgcj0iMjAiIGZpbGw9IiNFNUU3RUIiLz4KPHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4PSI4IiB5PSI4Ij4KPHBhdGggZD0iTTEyIDEyQzE0LjIwOTEgMTIgMTYgMTAuMjA5MSAxNiA4QzE2IDUuNzkwODYgMTQuMjA5MSA0IDEyIDRDOS43OTA4NiA0IDggNS43OTA4NiA4IDhDOCAxMC4yMDkxIDkuNzkwODYgMTIgMTIgMTJaIiBmaWxsPSIjOUI5QkEwIi8+CjxwYXRoIGQ9Ik0xMiAxNEM5LjMzIDEzLjk5IDcuMDEgMTUuNzQgNiAxOC4yNFYyMEgxOFYxOC4yNEMxNi45OSAxNS43NCAxNC42NyAxMy45OSAxMiAxNFoiIGZpbGw9IiM5QjlCQTAiLz4KPC9zdmc+Cjwvc3ZnPgo=";
+  var DEFAULT_AVATAR_LG = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgdmlld0JveD0iMCAwIDIwMCAyMDAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIiBmaWxsPSIjRjNGNEY2Ii8+Cjxzdmcgd2lkdGg9IjgwIiBoZWlnaHQ9IjgwIiB2aWV3Qm94PSIwIDAgMjQgMjQiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeD0iNjAiIHk9IjYwIj4KPHBhdGggZD0iTTEyIDEyQzE0LjIwOTEgMTIgMTYgMTAuMjA5MSAxNiA4QzE2IDUuNzkwODYgMTQuMjA5MSA0IDEyIDRDOS43OTA4NiA0IDggNS43OTA4NiA4IDhDOCAxMC4yMDkxIDkuNzkwODYgMTIgMTIgMTJaIiBmaWxsPSIjOUI5QkEwIi8+CjxwYXRoIGQ9Ik0xMiAxNEM5LjMzIDEzLjk5IDcuMDEgMTUuNzQgNiAxOC4yNFYyMEgxOFYxOC4yNEMxNi45OSAxNS43NCAxNC42NyAxMy45OSAxMiAxNFoiIGZpbGw9IiM5QjlCQTAiLz4KPC9zdmc+Cjwvc3ZnPgo=";
+  var DEFAULT_LISTS = {
+    groups: ["Production", "Quality", "Maintenance", "Engineering", "Safety"],
+    positions: ["TECH", "TCO"],
+    lines: ["Line 1", "Line 2", "Line 3", "Line 4", "Line 5"],
+    sites: ["Main Plant", "Warehouse", "Office"],
+    recertifyTypes: ["YEAR", "AUTO", "SECURE"],
+    supervisors: []
+  };
+  var authToken = null;
+  var eventStreamAbort = null;
+  var reconnectTimer = null;
+  var currentUser = null;
+  var currentUserRole = null;
+  var employees = {};
+  var lists = { ...DEFAULT_LISTS };
+  var logs = {};
+  var users = {};
+  var editingEmployee = null;
+  var editingUser = null;
+  var existingEmployeeData = null;
+  var siteAlertData = {};
+  var employeesPage = 1;
+  var expirePage = 1;
+  var logsPage = 1;
+  var itemsPerPage = 20;
+  var expireItemsPerPage = 45;
+  function escapeHtml(value) {
+    return String(value != null ? value : "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function sanitizeImageUrl(url, fallback = DEFAULT_AVATAR_SM) {
+    if (typeof url !== "string") return fallback;
+    const trimmed = url.trim();
+    if (!trimmed) return fallback;
+    if (trimmed.startsWith("data:image/svg+xml;base64,")) return trimmed;
+    if (/^data:image\/(png|jpeg|jpg|gif|webp);base64,/i.test(trimmed)) return trimmed;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return parsed.toString();
+      }
+      return fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+  function el(id) {
+    return document.getElementById(id);
+  }
+  function optEl(id) {
+    return document.getElementById(id);
+  }
+  var lastKnownVersion = 0;
+  function mapPhp4Request(url, options) {
+    const method = String(options.method || "GET").toUpperCase();
+    let bodyObj = null;
+    if (typeof options.body === "string" && options.body.length > 0) {
+      try {
+        bodyObj = JSON.parse(options.body);
+      } catch (e) {
+        bodyObj = null;
+      }
+    }
+    const postWith = (action, extra = {}) => ({
+      url: "api.php?action=" + action,
+      options: { ...options, method: "POST", body: JSON.stringify({ ...bodyObj || {}, ...extra }) }
+    });
+    if (url === "/api/auth/status") return { url: "api.php?action=auth_status", options: { ...options, method: "GET" } };
+    if (url === "/api/auth/setup") return postWith("setup");
+    if (url === "/api/auth/login") return postWith("login");
+    if (url === "/api/auth/logout") return postWith("logout");
+    if (url === "/api/data") return { url: "api.php?action=data", options: { ...options, method: "GET" } };
+    if (url === "/api/refresh-log") return postWith("refresh_log");
+    if (url === "/api/logs/delete-by-month") return postWith("logs_delete_month");
+    if (url === "/api/employees" && method === "POST") return postWith("employee_add");
+    if (url === "/api/users" && method === "POST") return postWith("user_add");
+    let m = url.match(/^\/api\/employees\/([^/]+)\/delete$/);
+    if (m) return postWith("employee_delete", { id: decodeURIComponent(m[1]) });
+    m = url.match(/^\/api\/employees\/([^/]+)\/restore$/);
+    if (m) return postWith("employee_restore", { id: decodeURIComponent(m[1]) });
+    m = url.match(/^\/api\/employees\/([^/]+)$/);
+    if (m && method === "PUT") return postWith("employee_edit", { id: decodeURIComponent(m[1]) });
+    if (m && method === "DELETE") return postWith("employee_perm_delete", { id: decodeURIComponent(m[1]) });
+    m = url.match(/^\/api\/users\/([^/]+)$/);
+    if (m && method === "PUT") return postWith("user_edit", { username: decodeURIComponent(m[1]) });
+    if (m && method === "DELETE") return postWith("user_delete", { username: decodeURIComponent(m[1]) });
+    return { url, options };
+  }
+  async function apiRequest(rawUrl, rawOptions = {}) {
+    const mapped = mapPhp4Request(rawUrl, rawOptions);
+    const url = mapped.url;
+    const options = mapped.options;
+    const headers = new Headers(options.headers);
+    if (options.body && !headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
+    }
+    if (authToken) {
+      headers.set("Authorization", `Bearer ${authToken}`);
+      headers.set("X-Auth-Token", authToken);
+    }
+    const response = await fetch(url, { ...options, headers });
+    const text = await response.text();
+    let data = {};
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        data = {};
+      }
+    }
+    if (!response.ok) {
+      if (response.status === 401 && authToken) {
+        handleForceLogout();
+      }
+      const message = typeof data.error === "string" ? data.error : `Request failed (${response.status})`;
+      throw new Error(message);
+    }
+    return data;
+  }
+  function calculateDaysLeft(expireDate) {
+    const today = /* @__PURE__ */ new Date();
+    const expire = new Date(expireDate);
+    return Math.ceil((expire.getTime() - today.getTime()) / (1e3 * 60 * 60 * 24));
+  }
+  function getStatus(daysLeft) {
+    if (daysLeft < 0) return "Expired";
+    if (daysLeft <= 30) return "Expiring Soon";
+    return "Active";
+  }
+  function formatDate(dateString) {
+    if (!dateString) return "-";
+    return new Date(dateString).toLocaleDateString();
+  }
+  function formatTimestamp(timestamp) {
+    if (!timestamp) return "-";
+    return new Date(timestamp).toLocaleString();
+  }
+  function hasPermission(action) {
+    if (!currentUserRole) return false;
+    switch (currentUserRole) {
+      case "admin":
+        return true;
+      case "editor":
+        return action !== "delete_logs" && action !== "manage_users";
+      case "viewer":
+        return action === "view";
+      default:
+        return false;
+    }
+  }
+  function checkPermissionAndShow(action, element = null, showMessage = true) {
+    if (!hasPermission(action)) {
+      if (element) element.style.display = "none";
+      if (showMessage) {
+        showNotification("\u0E04\u0E38\u0E13\u0E44\u0E21\u0E48\u0E21\u0E35\u0E2A\u0E34\u0E17\u0E18\u0E34\u0E4C\u0E43\u0E19\u0E01\u0E32\u0E23\u0E14\u0E33\u0E40\u0E19\u0E34\u0E19\u0E01\u0E32\u0E23\u0E19\u0E35\u0E49", "error");
+      }
+      return false;
+    }
+    return true;
+  }
+  function updateUIBasedOnRole() {
+    if (!currentUserRole) return;
+    const elementsToCheck = [
+      { id: "addEmployeeBtn", permission: "add_employee" },
+      { id: "updateDataBtn", permission: "update_data" },
+      { selector: '[data-page="users"]', permission: "manage_users" },
+      { id: "addUserBtn", permission: "manage_users" },
+      { id: "deleteLogsBtn", permission: "delete_logs" }
+    ];
+    elementsToCheck.forEach(({ id, selector, permission }) => {
+      const element = id ? document.getElementById(id) : selector ? document.querySelector(selector) : null;
+      if (element) {
+        element.style.display = hasPermission(permission) ? "" : "none";
+      }
+    });
+    updateTableActionButtons();
+  }
+  function updateTableActionButtons() {
+    window.setTimeout(() => {
+      document.querySelectorAll("#employeesTable .action-buttons").forEach((buttonGroup) => {
+        if (!hasPermission("edit_employee")) {
+          buttonGroup.style.display = "none";
+        }
+      });
+      document.querySelectorAll("#usersTable .action-buttons").forEach((buttonGroup) => {
+        if (!hasPermission("manage_users")) {
+          buttonGroup.style.display = "none";
+        }
+      });
+    }, 50);
+  }
+  function showError(message, elementId = "loginError") {
+    const errorEl = el(elementId);
+    errorEl.textContent = message;
+    errorEl.style.display = "block";
+    window.setTimeout(() => {
+      errorEl.style.display = "none";
+    }, 5e3);
+  }
+  function showNotification(message, type = "success") {
+    document.querySelectorAll(".notification").forEach((n) => n.remove());
+    const notification = document.createElement("div");
+    notification.className = `notification ${type}`;
+    notification.textContent = message;
+    document.body.appendChild(notification);
+    window.setTimeout(() => notification.classList.add("show"), 50);
+    window.setTimeout(() => {
+      notification.classList.remove("show");
+      window.setTimeout(() => notification.remove(), 300);
+    }, 3e3);
+  }
+  function showModernConfirm(message, confirmText = "\u0E15\u0E01\u0E25\u0E07", cancelText = "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01", type = "primary") {
+    return new Promise((resolve) => {
+      const modal = el("confirmModal");
+      const icon = el("confirmIcon");
+      const messageEl = el("confirmMessage");
+      const confirmBtn = el("confirmOk");
+      const cancelBtn = el("confirmCancel");
+      messageEl.textContent = message;
+      confirmBtn.textContent = confirmText;
+      cancelBtn.textContent = cancelText;
+      const visualType = type === "warning" ? "danger" : type;
+      icon.className = `confirm-icon ${visualType}`;
+      confirmBtn.className = `confirm-btn confirm-btn-${visualType}`;
+      icon.textContent = visualType === "danger" ? "\u26A0\uFE0F" : visualType === "success" ? "\u2705" : "\u2753";
+      modal.classList.add("active");
+      const cleanup = () => {
+        confirmBtn.removeEventListener("click", handleConfirm);
+        cancelBtn.removeEventListener("click", handleCancel);
+        modal.removeEventListener("click", handleOutsideClick);
+        document.removeEventListener("keydown", handleEscape);
+      };
+      const handleConfirm = () => {
+        modal.classList.remove("active");
+        cleanup();
+        resolve(true);
+      };
+      const handleCancel = () => {
+        modal.classList.remove("active");
+        cleanup();
+        resolve(false);
+      };
+      const handleOutsideClick = (e) => {
+        if (e.target === modal) handleCancel();
+      };
+      const handleEscape = (e) => {
+        if (e.key === "Escape") handleCancel();
+      };
+      confirmBtn.addEventListener("click", handleConfirm);
+      cancelBtn.addEventListener("click", handleCancel);
+      modal.addEventListener("click", handleOutsideClick);
+      document.addEventListener("keydown", handleEscape);
+    });
+  }
+  function applyAllData(data) {
+    if (typeof data.version === "number") lastKnownVersion = data.version;
+    employees = data.employees || {};
+    lists = data.lists || { ...DEFAULT_LISTS };
+    logs = data.logs || {};
+    users = data.users || {};
+    populateDropdowns();
+    updateDashboard();
+    updateEmployeesTable();
+    updateExpireTable();
+    updateLogsTable();
+    updateLogFilters();
+    updateUsersTable();
+  }
+  async function fetchAllData() {
+    if (!authToken) return;
+    const data = await apiRequest("/api/data");
+    applyAllData(data);
+  }
+  async function fetchSections(_sections) {
+    if (!authToken) return;
+    await fetchAllData();
+  }
+  function stopEventStream() {
+    if (reconnectTimer !== null) {
+      window.clearInterval(reconnectTimer);
+      reconnectTimer = null;
+    }
+    if (eventStreamAbort) {
+      eventStreamAbort.abort();
+      eventStreamAbort = null;
+    }
+  }
+  async function startEventStream() {
+    stopEventStream();
+    if (!authToken) return;
+    reconnectTimer = window.setInterval(async () => {
+      if (!authToken) {
+        stopEventStream();
+        return;
+      }
+      try {
+        const res = await apiRequest("api.php?action=version");
+        if (typeof res.version === "number" && lastKnownVersion > 0 && res.version !== lastKnownVersion) {
+          await fetchAllData();
+        }
+      } catch (e) {
+      }
+    }, 8e3);
+  }
+  async function checkAuthStatus() {
+    const setupForm = optEl("setupForm");
+    const loginForm = optEl("loginForm");
+    if (!setupForm || !loginForm) return;
+    try {
+      const status = await apiRequest("/api/auth/status");
+      if (status.needsSetup) {
+        setupForm.style.display = "block";
+        loginForm.style.display = "none";
+      } else {
+        setupForm.style.display = "none";
+        loginForm.style.display = "block";
+      }
+    } catch (e) {
+      setupForm.style.display = "none";
+      loginForm.style.display = "block";
+    }
+  }
+  function enterApp(username, userData, token) {
+    authToken = token;
+    currentUser = username;
+    currentUserRole = userData.role;
+    const roleDisplayNames = {
+      admin: "\u0E1C\u0E39\u0E49\u0E14\u0E39\u0E41\u0E25\u0E23\u0E30\u0E1A\u0E1A",
+      editor: "\u0E1C\u0E39\u0E49\u0E41\u0E01\u0E49\u0E44\u0E02\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25",
+      viewer: "\u0E1C\u0E39\u0E49\u0E14\u0E39\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25"
+    };
+    const roleDisplay = roleDisplayNames[userData.role] || userData.role;
+    el("currentUser").textContent = `Welcome, ${username} (${roleDisplay})`;
+    const userProfileImg = el("currentUserProfile");
+    userProfileImg.src = sanitizeImageUrl(userData.profilePicture, DEFAULT_AVATAR_SM);
+    el("loginContainer").style.display = "none";
+    el("appContainer").style.display = "block";
+    updateUIBasedOnRole();
+    void fetchAllData().then(() => startEventStream());
+  }
+  function handleForceLogout() {
+    stopEventStream();
+    authToken = null;
+    currentUser = null;
+    currentUserRole = null;
+    el("loginContainer").style.display = "flex";
+    el("appContainer").style.display = "none";
+    el("loginForm").reset();
+    void checkAuthStatus();
+  }
+  async function logout() {
+    try {
+      if (authToken) {
+        await apiRequest("/api/auth/logout", { method: "POST" });
+      }
+    } catch (e) {
+    }
+    handleForceLogout();
+  }
+  function updateDashboard() {
+    const filteredEmployees = getFilteredEmployeesForDashboard();
+    const total = filteredEmployees.length;
+    let active = 0;
+    let expiring = 0;
+    let expired = 0;
+    filteredEmployees.forEach((emp) => {
+      const status = getStatus(calculateDaysLeft(emp.expire));
+      if (status === "Active") active += 1;
+      else if (status === "Expiring Soon") expiring += 1;
+      else expired += 1;
+    });
+    el("totalEmployees").textContent = String(total);
+    el("activeEmployees").textContent = String(active);
+    el("expiringSoon").textContent = String(expiring);
+    el("expiredEmployees").textContent = String(expired);
+    updateMonthlyExpireChart(filteredEmployees);
+    updateStatusPieChart(active, expiring, expired);
+    updateSiteAlerts(filteredEmployees);
+  }
+  function getFilteredEmployeesForDashboard() {
+    var _a, _b, _c, _d, _e, _f, _g;
+    const supervisorFilter = ((_a = optEl("dashSupervisorFilter")) == null ? void 0 : _a.value) || "";
+    const expireYearFilter = ((_b = optEl("dashExpireYearFilter")) == null ? void 0 : _b.value) || "";
+    const expireMonthFilter = ((_c = optEl("dashExpireMonthFilter")) == null ? void 0 : _c.value) || "";
+    const lineFilter = ((_d = optEl("dashLineFilter")) == null ? void 0 : _d.value) || "";
+    const siteFilter = ((_e = optEl("dashSiteFilter")) == null ? void 0 : _e.value) || "";
+    const recertifyFilter = ((_f = optEl("dashRecertifyFilter")) == null ? void 0 : _f.value) || "";
+    const positionFilter = ((_g = optEl("dashPositionFilter")) == null ? void 0 : _g.value) || "";
+    return Object.values(employees).filter((emp) => {
+      if (emp.deleted) return false;
+      const expireDate = new Date(emp.expire);
+      return (!supervisorFilter || emp.supervisor === supervisorFilter) && (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) && (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) && (!lineFilter || (emp.line || emp.Line) === lineFilter) && (!siteFilter || emp.site === siteFilter) && (!recertifyFilter || emp.recertify === recertifyFilter) && (!positionFilter || emp.position === positionFilter);
+    });
+  }
+  function updateMonthlyExpireChart(filteredEmployees) {
+    const chartContainer = el("monthlyExpireChart");
+    const currentDate = /* @__PURE__ */ new Date();
+    const monthlyData = [];
+    for (let i = 0; i < 12; i++) {
+      const targetDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + i, 1);
+      const year = targetDate.getFullYear();
+      const month = targetDate.getMonth() + 1;
+      const expiringCount = filteredEmployees.filter((emp) => {
+        const expireDate = new Date(emp.expire);
+        return expireDate.getFullYear() === year && expireDate.getMonth() + 1 === month;
+      }).length;
+      monthlyData.push({
+        year,
+        month,
+        count: expiringCount,
+        label: targetDate.toLocaleDateString("en-US", { month: "short", year: "2-digit" })
+      });
+    }
+    const maxCount = Math.max(...monthlyData.map((d) => d.count), 1);
+    chartContainer.innerHTML = monthlyData.map((data) => {
+      const height = Math.max(data.count / maxCount * 150, 8);
+      let barClass = "monthly-bar";
+      if (data.count > maxCount * 0.7) barClass += " high";
+      else if (data.count > maxCount * 0.4) barClass += " medium";
+      else if (data.count > 0) barClass += " low";
+      return `
+        <div class="${barClass}" style="height: ${height}px; flex: 1; min-width: 0;" title="${escapeHtml(data.label)}: ${data.count} expiring">
+          ${data.count > 0 ? data.count : ""}
+          <div class="monthly-label">${escapeHtml(data.label)}</div>
+        </div>
+      `;
+    }).join("");
+  }
+  function updateStatusPieChart(active, expiring, expired) {
+    const chartContainer = el("statusPieChart");
+    const total = active + expiring + expired;
+    if (total === 0) {
+      chartContainer.innerHTML = '<div style="text-align: center; color: #6b7280;">No data available</div>';
+      return;
+    }
+    const activePercent = active / total * 100;
+    const expiringPercent = expiring / total * 100;
+    const expiredPercent = expired / total * 100;
+    const radius = 85;
+    const centerX = 100;
+    const centerY = 100;
+    const polarToCartesian = (cx, cy, r, angleInDegrees) => {
+      const angleInRadians = (angleInDegrees - 90) * Math.PI / 180;
+      return {
+        x: cx + r * Math.cos(angleInRadians),
+        y: cy + r * Math.sin(angleInRadians)
+      };
+    };
+    const createArc = (startAngle, endAngle) => {
+      const adjustedEnd = endAngle - startAngle >= 360 ? startAngle + 359.999 : endAngle;
+      const start = polarToCartesian(centerX, centerY, radius, adjustedEnd);
+      const end = polarToCartesian(centerX, centerY, radius, startAngle);
+      const largeArcFlag = adjustedEnd - startAngle <= 180 ? "0" : "1";
+      return `M ${centerX} ${centerY} L ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArcFlag} 0 ${end.x} ${end.y} Z`;
+    };
+    let svgPaths = "";
+    let currentAngle = 0;
+    if (active > 0) {
+      const angle = activePercent / 100 * 360;
+      svgPaths += `<path d="${createArc(currentAngle, currentAngle + angle)}" fill="url(#activeGradient)" stroke="white" stroke-width="2"/>`;
+      currentAngle += angle;
+    }
+    if (expiring > 0) {
+      const angle = expiringPercent / 100 * 360;
+      svgPaths += `<path d="${createArc(currentAngle, currentAngle + angle)}" fill="url(#expiringGradient)" stroke="white" stroke-width="2"/>`;
+      currentAngle += angle;
+    }
+    if (expired > 0) {
+      const angle = expiredPercent / 100 * 360;
+      svgPaths += `<path d="${createArc(currentAngle, currentAngle + angle)}" fill="url(#expiredGradient)" stroke="white" stroke-width="2"/>`;
+    }
+    chartContainer.innerHTML = `
+    <div class="pie-chart">
+      <svg width="300" height="300" style="position: absolute; top: 0; left: 0; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.08));">
+        <defs>
+          <linearGradient id="activeGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" style="stop-color:#34d399;stop-opacity:1" />
+            <stop offset="100%" style="stop-color:#10b981;stop-opacity:1" />
+          </linearGradient>
+          <linearGradient id="expiringGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" style="stop-color:#fbbf24;stop-opacity:1" />
+            <stop offset="100%" style="stop-color:#f59e0b;stop-opacity:1" />
+          </linearGradient>
+          <linearGradient id="expiredGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" style="stop-color:#f87171;stop-opacity:1" />
+            <stop offset="100%" style="stop-color:#ef4444;stop-opacity:1" />
+          </linearGradient>
+        </defs>
+        ${svgPaths}
+      </svg>
+      <div class="pie-legend">
+        <div class="legend-item">
+          <div class="legend-color" style="background: linear-gradient(135deg, #34d399 0%, #10b981 100%);"></div>
+          <div class="legend-text">Active</div>
+          <div class="legend-value">${active} (${activePercent.toFixed(1)}%)</div>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color" style="background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);"></div>
+          <div class="legend-text">Expiring</div>
+          <div class="legend-value">${expiring} (${expiringPercent.toFixed(1)}%)</div>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color" style="background: linear-gradient(135deg, #f87171 0%, #ef4444 100%);"></div>
+          <div class="legend-text">Expired</div>
+          <div class="legend-value">${expired} (${expiredPercent.toFixed(1)}%)</div>
+        </div>
+      </div>
+    </div>
+  `;
+  }
+  function updateSiteAlerts(filteredEmployees) {
+    const alertsContainer = el("siteAlertsContainer");
+    const siteGroups = {};
+    filteredEmployees.forEach((emp) => {
+      const site = emp.site || "Unknown Site";
+      if (!siteGroups[site]) siteGroups[site] = [];
+      siteGroups[site].push(emp);
+    });
+    const siteAlerts = Object.entries(siteGroups).map(([site, list]) => {
+      const alertEmployees = list.filter((emp) => calculateDaysLeft(emp.expire) <= 60).sort((a, b) => calculateDaysLeft(a.expire) - calculateDaysLeft(b.expire));
+      if (alertEmployees.length === 0) return null;
+      const expired = alertEmployees.filter((emp) => calculateDaysLeft(emp.expire) < 0).length;
+      const critical = alertEmployees.filter((emp) => {
+        const days = calculateDaysLeft(emp.expire);
+        return days >= 0 && days <= 10;
+      }).length;
+      const warning = alertEmployees.filter((emp) => {
+        const days = calculateDaysLeft(emp.expire);
+        return days > 10 && days <= 60;
+      }).length;
+      let cardClass = "site-alert-card";
+      let countClass = "site-alert-count";
+      let icon = "\u{1F3E2}";
+      if (expired > 0) {
+        icon = "\u{1F6A8}";
+      } else if (critical > 0) {
+        cardClass += " warning";
+        countClass += " warning";
+        icon = "\u26A0\uFE0F";
+      } else {
+        cardClass += " success";
+        countClass += " success";
+        icon = "\u{1F4CB}";
+      }
+      return { site, employees: alertEmployees, expired, critical, warning, total: alertEmployees.length, cardClass, countClass, icon };
+    }).filter((item) => item !== null).sort((a, b) => {
+      if (a.expired !== b.expired) return b.expired - a.expired;
+      if (a.critical !== b.critical) return b.critical - a.critical;
+      return b.warning - a.warning;
+    });
+    siteAlertData = {};
+    siteAlerts.forEach((alert) => {
+      siteAlertData[alert.site] = alert.employees;
+    });
+    if (siteAlerts.length === 0) {
+      alertsContainer.innerHTML = `
+      <div style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: #6b7280;">
+        <div style="font-size: 3rem; margin-bottom: 1rem;">\u2705</div>
+        <div style="font-size: 1.1rem; font-weight: 500;">No upcoming expirations</div>
+        <div style="font-size: 0.9rem;">All certifications are valid for more than 60 days</div>
+      </div>
+    `;
+      return;
+    }
+    alertsContainer.innerHTML = siteAlerts.map(
+      (alert) => `
+      <div class="${alert.cardClass}" data-site-alert="${escapeHtml(alert.site)}" style="cursor: pointer;">
+        <div class="site-alert-header">
+          <div class="site-alert-title">${alert.icon} ${escapeHtml(alert.site)}</div>
+          <div class="${alert.countClass}">${alert.total}</div>
+        </div>
+        <div class="site-alert-list">
+          ${alert.employees.slice(0, 5).map((emp) => {
+        const daysLeft = calculateDaysLeft(emp.expire);
+        let daysClass = "site-alert-days warning";
+        let daysText = `${daysLeft} days`;
+        if (daysLeft < 0) {
+          daysClass = "site-alert-days expired";
+          daysText = `${Math.abs(daysLeft)} days ago`;
+        } else if (daysLeft <= 10) {
+          daysClass = "site-alert-days critical";
+        }
+        return `
+                <div class="site-alert-item">
+                  <div class="site-alert-name">${escapeHtml(emp.name)}</div>
+                  <div class="${daysClass}">${escapeHtml(daysText)}</div>
+                </div>
+              `;
+      }).join("")}
+          ${alert.employees.length > 5 ? `<div class="site-alert-item" style="font-style: italic; color: #6b7280;">... and ${alert.employees.length - 5} more (Click to view all)</div>` : ""}
+        </div>
+      </div>
+    `
+    ).join("");
+    alertsContainer.querySelectorAll("[data-site-alert]").forEach((card) => {
+      card.addEventListener("click", () => {
+        const site = card.dataset.siteAlert;
+        if (site) openSiteAlertModal(site);
+      });
+    });
+  }
+  function clearDashboardFilters() {
+    el("dashSupervisorFilter").value = "";
+    el("dashExpireYearFilter").value = "";
+    el("dashExpireMonthFilter").value = "";
+    el("dashLineFilter").value = "";
+    el("dashSiteFilter").value = "";
+    el("dashRecertifyFilter").value = "";
+    el("dashPositionFilter").value = "";
+    updateDashboard();
+    showNotification("\u0E25\u0E49\u0E32\u0E07\u0E15\u0E31\u0E27\u0E01\u0E23\u0E2D\u0E07\u0E41\u0E14\u0E0A\u0E1A\u0E2D\u0E23\u0E4C\u0E14\u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27", "info");
+  }
+  function getRecertifyClass(recertify) {
+    const type = (recertify || "").toUpperCase();
+    if (type === "AUTO") return "recertify-auto";
+    if (type === "YEAR") return "recertify-year";
+    if (type === "SECURE") return "recertify-secure";
+    if (type === "OJT") return "recertify-ojt";
+    return "recertify-other";
+  }
+  function bindPhotoClicks(container) {
+    container.querySelectorAll("img[data-photo-name]").forEach((img) => {
+      img.addEventListener("error", () => {
+        if (img.src !== DEFAULT_AVATAR_SM) img.src = DEFAULT_AVATAR_SM;
+      });
+      img.addEventListener("click", () => {
+        openPhotoModal(img.dataset.photoUrl || "", img.dataset.photoName || "", img.dataset.photoDetails || "");
+      });
+    });
+  }
+  function updateEmployeesTable() {
+    const tbody = el("employeesTable");
+    const searchTerm = el("searchInput").value.toLowerCase();
+    const statusFilter = el("statusFilter").value;
+    const supervisorFilter = el("supervisorFilter").value;
+    const expireYearFilter = el("expireYearFilter").value;
+    const expireMonthFilter = el("expireMonthFilter").value;
+    const lineFilter = el("lineFilter").value;
+    const siteFilter = el("siteFilter").value;
+    const recertifyFilter = el("recertifyFilter").value;
+    const positionFilter = el("positionFilter").value;
+    const showDeleted = el("showDeleted").checked;
+    const filteredEmployees = Object.entries(employees).filter(([, emp]) => {
+      if (!showDeleted && emp.deleted) return false;
+      if (showDeleted && !emp.deleted) return false;
+      const daysLeft = calculateDaysLeft(emp.expire);
+      const status = getStatus(daysLeft);
+      const expireDate = new Date(emp.expire);
+      const matchesSearch = (emp.name || "").toLowerCase().includes(searchTerm) || Boolean(emp.en && emp.en.toLowerCase().includes(searchTerm)) || Boolean(emp.EN && emp.EN.toLowerCase().includes(searchTerm)) || Boolean(emp.supervisor && emp.supervisor.toLowerCase().includes(searchTerm));
+      return matchesSearch && (!statusFilter || status === statusFilter) && (!supervisorFilter || emp.supervisor === supervisorFilter) && (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) && (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) && (!lineFilter || (emp.line || emp.Line) === lineFilter) && (!siteFilter || emp.site === siteFilter) && (!recertifyFilter || emp.recertify === recertifyFilter) && (!positionFilter || emp.position === positionFilter);
+    }).sort(([, a], [, b]) => new Date(a.expire).getTime() - new Date(b.expire).getTime());
+    const countEl = el("employeeCount");
+    const totalCount = filteredEmployees.length;
+    const totalEmployees = Object.values(employees).filter((emp) => !showDeleted ? !emp.deleted : emp.deleted).length;
+    const monthNames = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    if (searchTerm || statusFilter || supervisorFilter || expireYearFilter || expireMonthFilter || lineFilter || siteFilter || recertifyFilter || positionFilter) {
+      const filterDetails = [];
+      if (searchTerm) filterDetails.push(`Search: "${escapeHtml(searchTerm)}"`);
+      if (statusFilter) filterDetails.push(`Status: ${escapeHtml(statusFilter)}`);
+      if (supervisorFilter) filterDetails.push(`Supervisor: ${escapeHtml(supervisorFilter)}`);
+      if (expireYearFilter) filterDetails.push(`Expire Year: ${escapeHtml(expireYearFilter)}`);
+      if (expireMonthFilter) filterDetails.push(`Expire Month: ${escapeHtml(monthNames[parseInt(expireMonthFilter, 10)])}`);
+      if (lineFilter) filterDetails.push(`Line: ${escapeHtml(lineFilter)}`);
+      if (siteFilter) filterDetails.push(`Site: ${escapeHtml(siteFilter)}`);
+      if (recertifyFilter) filterDetails.push(`Recertify: ${escapeHtml(recertifyFilter)}`);
+      if (positionFilter) filterDetails.push(`Position: ${escapeHtml(positionFilter)}`);
+      countEl.innerHTML = `
+      <div style="font-size: 1rem; margin-bottom: 0.5rem;">
+        \u0E41\u0E2A\u0E14\u0E07\u0E1C\u0E25\u0E01\u0E32\u0E23\u0E04\u0E49\u0E19\u0E2B\u0E32: <strong>${totalCount}</strong> \u0E04\u0E19 \u0E08\u0E32\u0E01\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14 <strong>${totalEmployees}</strong> \u0E04\u0E19
+      </div>
+      <div style="font-size: 0.85rem; color: #6b7280; line-height: 1.4;">
+        ${filterDetails.join(" | ")}
+      </div>
+    `;
+    } else {
+      countEl.textContent = `\u0E08\u0E33\u0E19\u0E27\u0E19\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14: ${totalCount} \u0E04\u0E19`;
+    }
+    const totalPages = Math.ceil(filteredEmployees.length / itemsPerPage);
+    const startIndex = (employeesPage - 1) * itemsPerPage;
+    const paginatedEmployees = filteredEmployees.slice(startIndex, startIndex + itemsPerPage);
+    tbody.innerHTML = paginatedEmployees.map(([id, emp]) => {
+      const daysLeft = calculateDaysLeft(emp.expire);
+      const status = getStatus(daysLeft);
+      const statusClass = status.toLowerCase().replace(" ", "-");
+      const isUrgent = daysLeft <= 10;
+      const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
+      const enVal = emp.en || emp.EN || "-";
+      const details = `${enVal} | ${emp.position} | ${emp.supervisor || "-"}`;
+      return `
+        <tr class="${emp.deleted ? "deleted-row" : ""} ${isUrgent ? "urgent-expiry" : ""}">
+          <td>
+            <img src="${escapeHtml(photoUrl)}"
+                 alt="${escapeHtml(emp.name)}"
+                 class="employee-photo"
+                 referrerpolicy="no-referrer"
+                 data-photo-url="${escapeHtml(emp.picture ? photoUrl : "")}"
+                 data-photo-name="${escapeHtml(emp.name)}"
+                 data-photo-details="${escapeHtml(details)}">
+          </td>
+          <td>${escapeHtml(enVal)}</td>
+          <td>${escapeHtml(emp.name)}</td>
+          <td>${escapeHtml(emp.group)}</td>
+          <td>${escapeHtml(emp.position)}</td>
+          <td>${escapeHtml(formatDate(emp.doh || emp.dohEmploy))}</td>
+          <td>${escapeHtml(emp.supervisor || "-")}</td>
+          <td>${escapeHtml(emp.site)}</td>
+          <td>${escapeHtml(emp.line || emp.Line || "-")}</td>
+          <td><span class="${getRecertifyClass(emp.recertify)}">${escapeHtml(emp.recertify)}</span></td>
+          <td>${escapeHtml(formatDate(emp.expire))}</td>
+          <td>${daysLeft}</td>
+          <td><span class="status-badge status-${statusClass}">${escapeHtml(status)}</span></td>
+          <td>
+            <div class="action-buttons">
+              ${emp.deleted ? `<button class="btn btn-success btn-sm" data-action="restore" data-id="${escapeHtml(id)}">Restore</button>
+                     <button class="btn btn-danger btn-sm" data-action="perm-delete" data-id="${escapeHtml(id)}" style="background: #7f1d1d;">Delete</button>` : `<button class="btn btn-sm" data-action="edit" data-id="${escapeHtml(id)}">Edit</button>
+                     <button class="btn btn-danger btn-sm" data-action="delete" data-id="${escapeHtml(id)}">Delete</button>`}
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join("");
+    bindPhotoClicks(tbody);
+    tbody.querySelectorAll("button[data-action]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.id || "";
+        const action = btn.dataset.action;
+        if (action === "edit") editEmployee(id);
+        else if (action === "delete") void deleteEmployee(id);
+        else if (action === "restore") void restoreEmployee(id);
+        else if (action === "perm-delete") void permanentDeleteEmployee(id);
+      });
+    });
+    renderPagination("employeesPagination", employeesPage, totalPages, (page) => {
+      employeesPage = page;
+      updateEmployeesTable();
+    });
+    updateTableActionButtons();
+  }
+  function renderPagination(containerId, current, totalPages, onChange) {
+    const pagination = el(containerId);
+    if (totalPages <= 1) {
+      pagination.innerHTML = "";
+      return;
+    }
+    let html = `<button ${current === 1 ? "disabled" : ""} data-page="${current - 1}">Previous</button>`;
+    for (let i = 1; i <= totalPages; i++) {
+      if (i === current || i === 1 || i === totalPages || i >= current - 2 && i <= current + 2) {
+        html += `<button class="${i === current ? "active" : ""}" data-page="${i}">${i}</button>`;
+      } else if (i === current - 3 || i === current + 3) {
+        html += "<span>...</span>";
+      }
+    }
+    html += `<button ${current === totalPages ? "disabled" : ""} data-page="${current + 1}">Next</button>`;
+    pagination.innerHTML = html;
+    pagination.querySelectorAll("button[data-page]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const page = Number(btn.dataset.page);
+        if (Number.isInteger(page) && page >= 1 && page <= totalPages) onChange(page);
+      });
+    });
+  }
+  function populateDropdowns() {
+    const activeEmps = Object.values(employees).filter((emp) => !emp.deleted);
+    const uniqueSorted = (values) => [...new Set(values.filter((v) => Boolean(v)))].sort();
+    const supervisors = uniqueSorted(activeEmps.map((emp) => emp.supervisor));
+    const groupsFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.group));
+    const linesFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.line || emp.Line));
+    const sitesFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.site));
+    const positionsFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.position));
+    const recertifyFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.recertify));
+    const allGroups = groupsFromEmployees.length > 0 ? groupsFromEmployees : lists.groups || [];
+    const allPositions = positionsFromEmployees.length > 0 ? positionsFromEmployees : lists.positions || [];
+    const allLines = linesFromEmployees.length > 0 ? linesFromEmployees : lists.lines || [];
+    const allSites = sitesFromEmployees.length > 0 ? sitesFromEmployees : lists.sites || [];
+    const allRecertifyTypes = recertifyFromEmployees.length > 0 ? recertifyFromEmployees : lists.recertifyTypes || [];
+    const expireYears = [
+      ...new Set(activeEmps.filter((emp) => emp.expire).map((emp) => String(new Date(emp.expire).getFullYear())))
+    ].sort((a, b) => Number(a) - Number(b));
+    const fillSelect = (id, options, label) => {
+      const select = optEl(id);
+      if (!select) return;
+      const currentValues = select.multiple ? Array.from(select.selectedOptions).map((o) => o.value) : [select.value];
+      select.innerHTML = select.multiple ? "" : `<option value="">All ${escapeHtml(label)}</option>`;
+      options.forEach((opt) => {
+        const optionEl = document.createElement("option");
+        optionEl.value = opt;
+        optionEl.textContent = opt;
+        if (currentValues.includes(opt)) optionEl.selected = true;
+        select.appendChild(optionEl);
+      });
+    };
+    fillSelect("supervisorFilter", supervisors, "Supervisors");
+    fillSelect("lineFilter", linesFromEmployees, "Lines");
+    fillSelect("siteFilter", sitesFromEmployees, "Sites");
+    fillSelect("recertifyFilter", allRecertifyTypes, "Types");
+    fillSelect("positionFilter", allPositions, "Positions");
+    fillSelect("expireYearFilter", expireYears, "Years");
+    fillSelect("expireSupervisorFilter", supervisors, "Supervisors");
+    fillSelect("expireLineFilter", linesFromEmployees, "Lines");
+    fillSelect("expireSiteFilter", sitesFromEmployees, "Sites");
+    fillSelect("expireRecertifyFilter", allRecertifyTypes, "Types");
+    fillSelect("expirePositionFilter", allPositions, "Positions");
+    fillSelect("expireExpireYearFilter", expireYears, "Years");
+    fillSelect("dashSupervisorFilter", supervisors, "Supervisors");
+    fillSelect("dashLineFilter", linesFromEmployees, "Lines");
+    fillSelect("dashSiteFilter", sitesFromEmployees, "Sites");
+    fillSelect("dashRecertifyFilter", allRecertifyTypes, "Types");
+    fillSelect("dashPositionFilter", allPositions, "Positions");
+    fillSelect("dashExpireYearFilter", expireYears, "Years");
+    const fillDatalist = (id, options) => {
+      const datalist = optEl(id);
+      if (!datalist) return;
+      datalist.innerHTML = "";
+      options.forEach((opt) => {
+        const optionEl = document.createElement("option");
+        optionEl.value = opt;
+        datalist.appendChild(optionEl);
+      });
+    };
+    fillDatalist("groupList", allGroups);
+    fillDatalist("positionList", allPositions);
+    fillDatalist("lineList", allLines);
+    fillDatalist("siteList", allSites);
+    fillDatalist("supervisorList", supervisors);
+    fillDatalist("recertifyList", allRecertifyTypes);
+  }
+  async function saveEmployee(employeeData) {
+    const permissionAction = editingEmployee ? "edit_employee" : "add_employee";
+    if (!checkPermissionAndShow(permissionAction)) return;
+    if (!editingEmployee) {
+      const existingEmployee = Object.entries(employees).find(
+        ([, emp]) => !emp.deleted && (emp.en === employeeData.en || emp.EN === employeeData.en)
+      );
+      if (existingEmployee) {
+        const confirmDuplicate = await showModernConfirm(
+          `\u0E1E\u0E1A EN ${employeeData.en} \u0E43\u0E19\u0E23\u0E30\u0E1A\u0E1A\u0E2D\u0E22\u0E39\u0E48\u0E41\u0E25\u0E49\u0E27 (${existingEmployee[1].name})
+\u0E04\u0E38\u0E13\u0E15\u0E49\u0E2D\u0E07\u0E01\u0E32\u0E23\u0E40\u0E1E\u0E34\u0E48\u0E21\u0E0B\u0E49\u0E33\u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48?`,
+          "\u0E40\u0E1E\u0E34\u0E48\u0E21\u0E0B\u0E49\u0E33",
+          "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01",
+          "warning"
+        );
+        if (!confirmDuplicate) return;
+      }
+    }
+    const action = editingEmployee ? "\u0E41\u0E01\u0E49\u0E44\u0E02" : "\u0E40\u0E1E\u0E34\u0E48\u0E21";
+    const confirmed = await showModernConfirm(
+      `\u0E04\u0E38\u0E13\u0E41\u0E19\u0E48\u0E43\u0E08\u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48\u0E17\u0E35\u0E48\u0E08\u0E30${action}\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${employeeData.name}?`,
+      action === "\u0E40\u0E1E\u0E34\u0E48\u0E21" ? "\u0E40\u0E1E\u0E34\u0E48\u0E21\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25" : "\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E01\u0E32\u0E23\u0E41\u0E01\u0E49\u0E44\u0E02",
+      "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01"
+    );
+    if (!confirmed) return;
+    try {
+      if (editingEmployee) {
+        await apiRequest(`/api/employees/${encodeURIComponent(editingEmployee)}`, {
+          method: "PUT",
+          body: JSON.stringify(employeeData)
+        });
+      } else {
+        await apiRequest("/api/employees", {
+          method: "POST",
+          body: JSON.stringify(employeeData)
+        });
+      }
+      await fetchSections(["employees", "logs"]);
+      showNotification(`${action}\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${employeeData.name} \u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27`, "success");
+      closeEmployeeModal();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E44\u0E14\u0E49";
+      showNotification(msg, "error");
+    }
+  }
+  async function deleteEmployee(id) {
+    if (!checkPermissionAndShow("delete_employee")) return;
+    const emp = employees[id];
+    if (!emp) return;
+    if (!await showModernConfirm(`\u0E04\u0E38\u0E13\u0E41\u0E19\u0E48\u0E43\u0E08\u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48\u0E17\u0E35\u0E48\u0E08\u0E30\u0E25\u0E1A\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${emp.name}?`, "\u0E25\u0E1A\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25", "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01", "danger")) return;
+    try {
+      await apiRequest(`/api/employees/${encodeURIComponent(id)}/delete`, { method: "POST" });
+      await fetchSections(["employees", "logs"]);
+      showNotification(`\u0E25\u0E1A\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${emp.name} \u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27`, "success");
+    } catch (e) {
+      showNotification("\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E25\u0E1A\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E44\u0E14\u0E49", "error");
+    }
+  }
+  async function restoreEmployee(id) {
+    if (!checkPermissionAndShow("restore_employee")) return;
+    const emp = employees[id];
+    if (!emp) return;
+    if (!await showModernConfirm(`\u0E04\u0E38\u0E13\u0E15\u0E49\u0E2D\u0E07\u0E01\u0E32\u0E23\u0E01\u0E39\u0E49\u0E04\u0E37\u0E19\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${emp.name} \u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48?`, "\u0E01\u0E39\u0E49\u0E04\u0E37\u0E19\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25", "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01", "success")) return;
+    try {
+      await apiRequest(`/api/employees/${encodeURIComponent(id)}/restore`, { method: "POST" });
+      await fetchSections(["employees", "logs"]);
+      showNotification(`\u0E01\u0E39\u0E49\u0E04\u0E37\u0E19\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${emp.name} \u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27`, "success");
+    } catch (e) {
+      showNotification("\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E01\u0E39\u0E49\u0E04\u0E37\u0E19\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E44\u0E14\u0E49", "error");
+    }
+  }
+  async function permanentDeleteEmployee(id) {
+    if (!checkPermissionAndShow("delete_employee")) return;
+    const employee = employees[id];
+    if (!employee) return;
+    const confirmMessage = `\u26A0\uFE0F \u0E04\u0E33\u0E40\u0E15\u0E37\u0E2D\u0E19: \u0E01\u0E32\u0E23\u0E25\u0E1A\u0E16\u0E32\u0E27\u0E23
+
+\u0E04\u0E38\u0E13\u0E15\u0E49\u0E2D\u0E07\u0E01\u0E32\u0E23\u0E25\u0E1A\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${employee.name} \u0E2D\u0E2D\u0E01\u0E08\u0E32\u0E01\u0E23\u0E30\u0E1A\u0E1A\u0E16\u0E32\u0E27\u0E23\u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48?
+
+\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E17\u0E35\u0E48\u0E25\u0E1A\u0E41\u0E25\u0E49\u0E27\u0E08\u0E30\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E01\u0E39\u0E49\u0E04\u0E37\u0E19\u0E44\u0E14\u0E49\u0E2D\u0E35\u0E01`;
+    if (!await showModernConfirm(confirmMessage, "\u0E25\u0E1A\u0E16\u0E32\u0E27\u0E23", "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01", "danger")) return;
+    try {
+      await apiRequest(`/api/employees/${encodeURIComponent(id)}`, { method: "DELETE" });
+      await fetchSections(["employees", "logs"]);
+      showNotification(`\u0E25\u0E1A\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${employee.name} \u0E2D\u0E2D\u0E01\u0E08\u0E32\u0E01\u0E23\u0E30\u0E1A\u0E1A\u0E16\u0E32\u0E27\u0E23\u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27`, "success");
+    } catch (e) {
+      showNotification("\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E25\u0E1A\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E16\u0E32\u0E27\u0E23\u0E44\u0E14\u0E49", "error");
+    }
+  }
+  function editEmployee(id) {
+    if (!checkPermissionAndShow("edit_employee")) return;
+    const emp = employees[id];
+    if (!emp) return;
+    editingEmployee = id;
+    el("employeeModalTitle").textContent = "Edit Employee";
+    el("empEN").value = emp.en || emp.EN || "";
+    el("empName").value = emp.name;
+    const pictureUrl = emp.picture || "";
+    let pictureDigits = "";
+    const match = pictureUrl.match(/\/(\d{6})\.jpg$/);
+    if (match) pictureDigits = match[1];
+    el("empPicture").value = pictureDigits;
+    el("empGroup").value = emp.group;
+    el("empPosition").value = emp.position;
+    el("empSupervisor").value = emp.supervisor || "";
+    el("empLine").value = emp.line || emp.Line || "";
+    el("empSite").value = emp.site;
+    el("empRecertify").value = emp.recertify;
+    el("empDohEmploy").value = emp.doh || emp.dohEmploy || "";
+    el("empExpire").value = emp.expire;
+    const preview = el("picturePreview");
+    const previewImage = el("previewImage");
+    const urlDisplay = el("pictureUrlDisplay");
+    if (pictureDigits) {
+      urlDisplay.textContent = `Full URL: ${pictureUrl}`;
+      previewImage.src = sanitizeImageUrl(pictureUrl, "");
+      preview.style.display = "block";
+      previewImage.onerror = () => {
+        preview.style.display = "none";
+        urlDisplay.textContent = `Full URL: ${pictureUrl} (Image not found)`;
+      };
+    } else {
+      preview.style.display = "none";
+      urlDisplay.textContent = "";
+    }
+    el("recertificationUpdateSection").style.display = "block";
+    const today = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
+    el("startDateDisplay").textContent = `Start Date: Today (${today})`;
+    el("startFromToday").checked = true;
+    el("customStartDateGroup").style.display = "none";
+    updateRecertificationButtons();
+    el("employeeModal").classList.add("active");
+  }
+  function openAddEmployeeModal() {
+    if (!checkPermissionAndShow("add_employee")) return;
+    editingEmployee = null;
+    el("employeeModalTitle").textContent = "Add Employee";
+    el("employeeForm").reset();
+    el("picturePreview").style.display = "none";
+    el("pictureUrlDisplay").textContent = "";
+    el("calculatedExpire").style.display = "none";
+    el("expireDateMode").value = "manual";
+    el("recertificationUpdateSection").style.display = "none";
+    toggleExpireDateMode();
+    el("employeeModal").classList.add("active");
+  }
+  function closeEmployeeModal() {
+    el("employeeModal").classList.remove("active");
+    el("picturePreview").style.display = "none";
+    el("pictureUrlDisplay").textContent = "";
+    el("calculatedExpire").style.display = "none";
+    el("expireDateMode").value = "manual";
+    el("enNotification").style.display = "none";
+    el("recertificationUpdateSection").style.display = "none";
+    el("recertificationPreview").style.display = "none";
+    toggleExpireDateMode();
+    editingEmployee = null;
+    existingEmployeeData = null;
+  }
+  function updateExpireTable() {
+    const tbody = el("expireTable");
+    const rangeFilter = el("expireRangeFilter").value;
+    const searchTerm = el("expireSearchInput").value.toLowerCase();
+    const supervisorFilter = Array.from(el("expireSupervisorFilter").selectedOptions).map((o) => o.value).filter((v) => v !== "");
+    const expireYearFilter = el("expireExpireYearFilter").value;
+    const expireMonthFilter = el("expireExpireMonthFilter").value;
+    const lineFilter = el("expireLineFilter").value;
+    const siteFilter = el("expireSiteFilter").value;
+    const recertifyFilter = Array.from(el("expireRecertifyFilter").selectedOptions).map((o) => o.value).filter((v) => v !== "");
+    const positionFilter = el("expirePositionFilter").value;
+    const filteredEmployees = Object.entries(employees).filter(([, emp]) => {
+      if (emp.deleted) return false;
+      const daysLeft = calculateDaysLeft(emp.expire);
+      const expireDate = new Date(emp.expire);
+      let matchesRange = true;
+      if (rangeFilter !== "all") {
+        const rangeValue = parseInt(rangeFilter, 10);
+        matchesRange = rangeValue === -1 ? daysLeft < 0 : daysLeft >= 0 && daysLeft <= rangeValue;
+      }
+      const matchesSearch = (emp.name || "").toLowerCase().includes(searchTerm) || Boolean(emp.en && emp.en.toLowerCase().includes(searchTerm)) || Boolean(emp.EN && emp.EN.toLowerCase().includes(searchTerm)) || Boolean(emp.supervisor && emp.supervisor.toLowerCase().includes(searchTerm));
+      return matchesRange && matchesSearch && (supervisorFilter.length === 0 || supervisorFilter.includes(emp.supervisor || "")) && (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) && (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) && (!lineFilter || (emp.line || emp.Line) === lineFilter) && (!siteFilter || emp.site === siteFilter) && (recertifyFilter.length === 0 || recertifyFilter.includes(emp.recertify)) && (!positionFilter || emp.position === positionFilter);
+    }).sort(([, a], [, b]) => calculateDaysLeft(a.expire) - calculateDaysLeft(b.expire));
+    const expireCountEl = el("expireCount");
+    const totalCount = filteredEmployees.length;
+    const totalExpiring = Object.values(employees).filter((emp) => !emp.deleted).length;
+    const monthNames = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    if (searchTerm || rangeFilter !== "all" || supervisorFilter.length > 0 || expireYearFilter || expireMonthFilter || lineFilter || siteFilter || recertifyFilter.length > 0 || positionFilter) {
+      const filterDetails = [];
+      if (searchTerm) filterDetails.push(`Search: "${escapeHtml(searchTerm)}"`);
+      if (rangeFilter !== "all") {
+        const rangeText = rangeFilter === "-1" ? "Expired" : `Next ${escapeHtml(rangeFilter)} days`;
+        filterDetails.push(`Days Range: ${rangeText}`);
+      }
+      if (supervisorFilter.length > 0) filterDetails.push(`Supervisor: ${escapeHtml(supervisorFilter.join(", "))}`);
+      if (expireYearFilter) filterDetails.push(`Expire Year: ${escapeHtml(expireYearFilter)}`);
+      if (expireMonthFilter) filterDetails.push(`Expire Month: ${escapeHtml(monthNames[parseInt(expireMonthFilter, 10)])}`);
+      if (lineFilter) filterDetails.push(`Line: ${escapeHtml(lineFilter)}`);
+      if (siteFilter) filterDetails.push(`Site: ${escapeHtml(siteFilter)}`);
+      if (recertifyFilter.length > 0) filterDetails.push(`Recertify: ${escapeHtml(recertifyFilter.join(", "))}`);
+      if (positionFilter) filterDetails.push(`Position: ${escapeHtml(positionFilter)}`);
+      expireCountEl.innerHTML = `
+      <div style="font-size: 1rem; margin-bottom: 0.5rem;">
+        \u0E41\u0E2A\u0E14\u0E07\u0E1C\u0E25\u0E01\u0E32\u0E23\u0E04\u0E49\u0E19\u0E2B\u0E32: <strong>${totalCount}</strong> \u0E04\u0E19 \u0E08\u0E32\u0E01\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14 <strong>${totalExpiring}</strong> \u0E04\u0E19
+      </div>
+      <div style="font-size: 0.85rem; color: #6b7280; line-height: 1.4;">
+        ${filterDetails.join(" | ")}
+      </div>
+    `;
+    } else {
+      expireCountEl.textContent = `\u0E08\u0E33\u0E19\u0E27\u0E19\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14: ${totalCount} \u0E04\u0E19`;
+    }
+    const totalPages = Math.ceil(filteredEmployees.length / expireItemsPerPage);
+    const startIndex = (expirePage - 1) * expireItemsPerPage;
+    const paginatedEmployees = filteredEmployees.slice(startIndex, startIndex + expireItemsPerPage);
+    tbody.innerHTML = paginatedEmployees.map(([, emp]) => {
+      const daysLeft = calculateDaysLeft(emp.expire);
+      const status = getStatus(daysLeft);
+      const statusClass = status.toLowerCase().replace(" ", "-");
+      const isUrgent = daysLeft <= 10;
+      const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
+      const enVal = emp.en || emp.EN || "-";
+      const details = `${enVal} | ${emp.position} | ${emp.supervisor || "-"}`;
+      return `
+        <tr class="${isUrgent ? "urgent-expiry" : ""}">
+          <td>
+            <img src="${escapeHtml(photoUrl)}"
+                 alt="${escapeHtml(emp.name)}"
+                 class="employee-photo"
+                 referrerpolicy="no-referrer"
+                 data-photo-url="${escapeHtml(emp.picture ? photoUrl : "")}"
+                 data-photo-name="${escapeHtml(emp.name)}"
+                 data-photo-details="${escapeHtml(details)}">
+          </td>
+          <td>${escapeHtml(enVal)}</td>
+          <td>${escapeHtml(emp.name)}</td>
+          <td>${escapeHtml(emp.group)}</td>
+          <td>${escapeHtml(emp.position)}</td>
+          <td>${escapeHtml(emp.supervisor || "-")}</td>
+          <td>${escapeHtml(emp.line || emp.Line || "-")}</td>
+          <td>${escapeHtml(emp.site)}</td>
+          <td><span class="${getRecertifyClass(emp.recertify)}">${escapeHtml(emp.recertify)}</span></td>
+          <td>${escapeHtml(formatDate(emp.expire))}</td>
+          <td>${daysLeft}</td>
+          <td><span class="status-badge status-${statusClass}">${escapeHtml(status)}</span></td>
+        </tr>
+      `;
+    }).join("");
+    bindPhotoClicks(tbody);
+    renderPagination("expirePagination", expirePage, totalPages, (page) => {
+      expirePage = page;
+      updateExpireTable();
+    });
+  }
+  function updateLogsTable() {
+    const tbody = el("logsTable");
+    const typeFilter = el("logTypeFilter").value;
+    const userFilter = el("logUserFilter").value;
+    const yearFilter = el("logYearFilter").value;
+    const monthFilter = el("logMonthFilter").value;
+    const dayFilter = el("logDayFilter").value;
+    const dateFrom = el("logDateFrom").value;
+    const dateTo = el("logDateTo").value;
+    const filteredLogs = Object.entries(logs).filter(([, log]) => {
+      if (!log || !log.at) return false;
+      const logDate = new Date(log.at);
+      let matchesDateRange = true;
+      if (dateFrom || dateTo) {
+        const logDateOnly = logDate.toISOString().split("T")[0];
+        if (dateFrom && dateTo) matchesDateRange = logDateOnly >= dateFrom && logDateOnly <= dateTo;
+        else if (dateFrom) matchesDateRange = logDateOnly >= dateFrom;
+        else if (dateTo) matchesDateRange = logDateOnly <= dateTo;
+      }
+      return (!typeFilter || log.type === typeFilter) && (!userFilter || log.by === userFilter) && (!yearFilter || logDate.getFullYear().toString() === yearFilter) && (!monthFilter || (logDate.getMonth() + 1).toString() === monthFilter) && (!dayFilter || logDate.getDate().toString() === dayFilter) && matchesDateRange;
+    }).sort(([, a], [, b]) => (b.at || 0) - (a.at || 0));
+    const logsCountEl = optEl("logsCount") || document.querySelector("#logs .card-content > div");
+    if (logsCountEl) {
+      const totalCount = filteredLogs.length;
+      const totalLogs = Object.values(logs).length;
+      const monthNames = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      if (typeFilter || userFilter || yearFilter || monthFilter || dayFilter || dateFrom || dateTo) {
+        const filterDetails = [];
+        if (typeFilter) filterDetails.push(`Action: ${escapeHtml(typeFilter)}`);
+        if (userFilter) filterDetails.push(`User: ${escapeHtml(userFilter)}`);
+        if (yearFilter) filterDetails.push(`Year: ${escapeHtml(yearFilter)}`);
+        if (monthFilter) filterDetails.push(`Month: ${escapeHtml(monthNames[parseInt(monthFilter, 10)])}`);
+        if (dayFilter) filterDetails.push(`Day: ${escapeHtml(dayFilter)}`);
+        if (dateFrom && dateTo) filterDetails.push(`Date: ${escapeHtml(dateFrom)} to ${escapeHtml(dateTo)}`);
+        else if (dateFrom) filterDetails.push(`From: ${escapeHtml(dateFrom)}`);
+        else if (dateTo) filterDetails.push(`To: ${escapeHtml(dateTo)}`);
+        logsCountEl.innerHTML = `
+        <div style="font-size: 1rem; margin-bottom: 0.5rem;">
+          \u0E41\u0E2A\u0E14\u0E07\u0E1C\u0E25\u0E01\u0E32\u0E23\u0E04\u0E49\u0E19\u0E2B\u0E32: <strong>${totalCount}</strong> logs \u0E08\u0E32\u0E01\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14 <strong>${totalLogs}</strong> logs
+        </div>
+        <div style="font-size: 0.85rem; color: #6b7280; line-height: 1.4;">
+          ${filterDetails.join(" | ")}
+        </div>
+      `;
+      } else {
+        logsCountEl.textContent = `\u0E08\u0E33\u0E19\u0E27\u0E19 Activity Logs \u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14: ${totalCount} logs`;
+      }
+    }
+    const totalPages = Math.ceil(filteredLogs.length / itemsPerPage);
+    const startIndex = (logsPage - 1) * itemsPerPage;
+    const paginatedLogs = filteredLogs.slice(startIndex, startIndex + itemsPerPage);
+    tbody.innerHTML = paginatedLogs.map(([, log]) => {
+      let details = "";
+      if (log.payload) {
+        if (log.payload.employee) {
+          details = `Employee: ${log.payload.employee} (${log.payload.EN || ""})`;
+        } else if (log.payload.username) {
+          details = `User: ${log.payload.username}`;
+        } else {
+          details = JSON.stringify(log.payload);
+        }
+      }
+      let changesHtml = "-";
+      if (log.changes && Object.keys(log.changes).length > 0) {
+        changesHtml = Object.entries(log.changes).map(([field, change]) => {
+          const fieldName = field.charAt(0).toUpperCase() + field.slice(1);
+          return `${escapeHtml(fieldName)}: "${escapeHtml(change.from)}" \u2192 "${escapeHtml(change.to)}"`;
+        }).join("<br>");
+      } else if (log.type === "EDIT") {
+        changesHtml = "No changes detected";
+      }
+      return `
+        <tr>
+          <td>${escapeHtml(formatTimestamp(log.at))}</td>
+          <td>${escapeHtml(log.type)}</td>
+          <td>${escapeHtml(log.by)}</td>
+          <td>${escapeHtml(details)}</td>
+          <td style="font-size: 0.65rem; line-height: 1.3; max-width: 200px; word-wrap: break-word;">${changesHtml}</td>
+        </tr>
+      `;
+    }).join("");
+    renderPagination("logsPagination", logsPage, totalPages, (page) => {
+      logsPage = page;
+      updateLogsTable();
+    });
+  }
+  function updateLogFilters() {
+    const userFilter = el("logUserFilter");
+    const yearFilter = el("logYearFilter");
+    const dayFilter = el("logDayFilter");
+    const currentUserValue = userFilter.value;
+    const currentYearValue = yearFilter.value;
+    const currentDayValue = dayFilter.value;
+    const uniqueUsers = [...new Set(Object.values(logs).map((log) => log.by))].filter(Boolean);
+    userFilter.innerHTML = '<option value="">All Users</option>';
+    uniqueUsers.forEach((user) => {
+      const o = document.createElement("option");
+      o.value = user;
+      o.textContent = user;
+      userFilter.appendChild(o);
+    });
+    if (currentUserValue) userFilter.value = currentUserValue;
+    const uniqueYears = [
+      ...new Set(Object.values(logs).filter((l) => l.at).map((l) => new Date(l.at).getFullYear()))
+    ].sort((a, b) => b - a);
+    yearFilter.innerHTML = '<option value="">All Years</option>';
+    uniqueYears.forEach((year) => {
+      const o = document.createElement("option");
+      o.value = String(year);
+      o.textContent = String(year);
+      yearFilter.appendChild(o);
+    });
+    if (currentYearValue) yearFilter.value = currentYearValue;
+    dayFilter.innerHTML = '<option value="">All Days</option>';
+    for (let day = 1; day <= 31; day++) {
+      const o = document.createElement("option");
+      o.value = String(day);
+      o.textContent = String(day);
+      dayFilter.appendChild(o);
+    }
+    if (currentDayValue) dayFilter.value = currentDayValue;
+  }
+  function updateUsersTable() {
+    const tbody = el("usersTable");
+    tbody.innerHTML = Object.entries(users).map(([username, userData]) => {
+      const photoUrl = sanitizeImageUrl(userData.profilePicture, DEFAULT_AVATAR_SM);
+      const displayName = userData.fullName || username;
+      const details = `Username: ${username} | Role: ${userData.role}`;
+      return `
+        <tr>
+          <td>
+            <img src="${escapeHtml(photoUrl)}"
+                 alt="${escapeHtml(displayName)}"
+                 class="employee-photo"
+                 referrerpolicy="no-referrer"
+                 style="cursor: pointer;"
+                 data-photo-url="${escapeHtml(photoUrl)}"
+                 data-photo-name="${escapeHtml(displayName)}"
+                 data-photo-details="${escapeHtml(details)}">
+          </td>
+          <td>${escapeHtml(username)}</td>
+          <td>${escapeHtml(userData.fullName || "-")}</td>
+          <td>${escapeHtml(userData.role)}</td>
+          <td>${escapeHtml(formatTimestamp(userData.createdAt))}</td>
+          <td>
+            <div class="action-buttons">
+              <button class="btn btn-sm" data-user-action="edit" data-username="${escapeHtml(username)}">Edit</button>
+              ${username !== "admin" ? `<button class="btn btn-danger btn-sm" data-user-action="delete" data-username="${escapeHtml(username)}">Delete</button>` : ""}
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join("");
+    bindPhotoClicks(tbody);
+    tbody.querySelectorAll("button[data-user-action]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const username = btn.dataset.username || "";
+        if (btn.dataset.userAction === "edit") editUser(username);
+        else if (btn.dataset.userAction === "delete") void deleteUser(username);
+      });
+    });
+    updateTableActionButtons();
+  }
+  async function saveUser(userData) {
+    if (!checkPermissionAndShow("manage_users")) return;
+    const action = editingUser ? "\u0E41\u0E01\u0E49\u0E44\u0E02" : "\u0E40\u0E1E\u0E34\u0E48\u0E21";
+    if (!await showModernConfirm(`\u0E04\u0E38\u0E13\u0E41\u0E19\u0E48\u0E43\u0E08\u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48\u0E17\u0E35\u0E48\u0E08\u0E30${action}\u0E1C\u0E39\u0E49\u0E43\u0E0A\u0E49 ${userData.username}?`, action === "\u0E40\u0E1E\u0E34\u0E48\u0E21" ? "\u0E40\u0E1E\u0E34\u0E48\u0E21\u0E1C\u0E39\u0E49\u0E43\u0E0A\u0E49" : "\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E01\u0E32\u0E23\u0E41\u0E01\u0E49\u0E44\u0E02", "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01")) {
+      return;
+    }
+    try {
+      if (editingUser) {
+        await apiRequest(`/api/users/${encodeURIComponent(editingUser)}`, {
+          method: "PUT",
+          body: JSON.stringify(userData)
+        });
+      } else {
+        await apiRequest("/api/users", {
+          method: "POST",
+          body: JSON.stringify(userData)
+        });
+      }
+      await fetchSections(["users", "logs"]);
+      showNotification(`${action}\u0E1C\u0E39\u0E49\u0E43\u0E0A\u0E49 ${userData.username} \u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27`, "success");
+      closeUserModal();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1C\u0E39\u0E49\u0E43\u0E0A\u0E49\u0E44\u0E14\u0E49";
+      showNotification(msg, "error");
+    }
+  }
+  async function deleteUser(username) {
+    if (!checkPermissionAndShow("manage_users")) return;
+    if (!await showModernConfirm(`\u0E04\u0E38\u0E13\u0E41\u0E19\u0E48\u0E43\u0E08\u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48\u0E17\u0E35\u0E48\u0E08\u0E30\u0E25\u0E1A\u0E1C\u0E39\u0E49\u0E43\u0E0A\u0E49 ${username}?`, "\u0E25\u0E1A\u0E1C\u0E39\u0E49\u0E43\u0E0A\u0E49", "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01", "danger")) return;
+    try {
+      await apiRequest(`/api/users/${encodeURIComponent(username)}`, { method: "DELETE" });
+      await fetchSections(["users", "logs"]);
+      showNotification(`\u0E25\u0E1A\u0E1C\u0E39\u0E49\u0E43\u0E0A\u0E49 ${username} \u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27`, "success");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E25\u0E1A\u0E1C\u0E39\u0E49\u0E43\u0E0A\u0E49\u0E44\u0E14\u0E49";
+      showNotification(msg, "error");
+    }
+  }
+  function editUser(username) {
+    if (!checkPermissionAndShow("manage_users")) return;
+    const userData = users[username];
+    if (!userData) return;
+    editingUser = username;
+    el("userModalTitle").textContent = "Edit User";
+    const usernameInput = el("newUsername");
+    usernameInput.value = username;
+    usernameInput.disabled = true;
+    const passwordInput = el("newPassword");
+    const confirmInput = el("confirmPassword");
+    passwordInput.value = "";
+    confirmInput.value = "";
+    passwordInput.required = false;
+    confirmInput.required = false;
+    passwordInput.placeholder = "Leave blank to keep current password";
+    confirmInput.placeholder = "Confirm new password";
+    el("fullName").value = userData.fullName || "";
+    el("profilePicture").value = userData.profilePicture || "";
+    el("newRole").value = userData.role;
+    const preview = el("profilePreview");
+    const previewImage = el("previewProfileImage");
+    if (userData.profilePicture) {
+      previewImage.src = sanitizeImageUrl(userData.profilePicture, "");
+      preview.style.display = "block";
+      previewImage.onerror = () => {
+        preview.style.display = "none";
+      };
+    } else {
+      preview.style.display = "none";
+    }
+    el("userModal").classList.add("active");
+  }
+  function openAddUserModal() {
+    if (!checkPermissionAndShow("manage_users")) return;
+    editingUser = null;
+    el("userModalTitle").textContent = "Add User";
+    el("userForm").reset();
+    el("newUsername").disabled = false;
+    const passwordInput = el("newPassword");
+    const confirmInput = el("confirmPassword");
+    passwordInput.required = true;
+    confirmInput.required = true;
+    passwordInput.placeholder = "Enter password";
+    confirmInput.placeholder = "Confirm password";
+    el("profilePreview").style.display = "none";
+    el("passwordMatch").style.display = "none";
+    el("userModal").classList.add("active");
+  }
+  function closeUserModal() {
+    el("userModal").classList.remove("active");
+    el("profilePreview").style.display = "none";
+    el("passwordMatch").style.display = "none";
+    editingUser = null;
+  }
+  function switchPage(pageName) {
+    var _a, _b;
+    document.querySelectorAll(".nav-tab").forEach((tab) => tab.classList.remove("active"));
+    (_a = document.querySelector(`[data-page="${pageName}"]`)) == null ? void 0 : _a.classList.add("active");
+    document.querySelectorAll(".page").forEach((page) => page.classList.remove("active"));
+    (_b = optEl(pageName)) == null ? void 0 : _b.classList.add("active");
+    if (pageName === "employees") {
+      employeesPage = 1;
+      updateEmployeesTable();
+    } else if (pageName === "expire") {
+      expirePage = 1;
+      updateExpireTable();
+    } else if (pageName === "logs") {
+      logsPage = 1;
+      updateLogsTable();
+    }
+  }
+  function clearAllFilters() {
+    el("searchInput").value = "";
+    el("supervisorFilter").value = "";
+    el("expireYearFilter").value = "";
+    el("expireMonthFilter").value = "";
+    el("lineFilter").value = "";
+    el("siteFilter").value = "";
+    el("recertifyFilter").value = "";
+    el("positionFilter").value = "";
+    el("statusFilter").value = "";
+    el("showDeleted").checked = false;
+    employeesPage = 1;
+    updateEmployeesTable();
+  }
+  function clearExpireFilters() {
+    el("expireSearchInput").value = "";
+    el("expireRangeFilter").value = "all";
+    el("expireSupervisorFilter").selectedIndex = -1;
+    el("expireExpireYearFilter").value = "";
+    el("expireExpireMonthFilter").value = "";
+    el("expireLineFilter").value = "";
+    el("expireSiteFilter").value = "";
+    el("expireRecertifyFilter").selectedIndex = -1;
+    el("expirePositionFilter").value = "";
+    expirePage = 1;
+    updateExpireTable();
+  }
+  function clearLogFilters() {
+    el("logTypeFilter").value = "";
+    el("logUserFilter").value = "";
+    el("logYearFilter").value = "";
+    el("logMonthFilter").value = "";
+    el("logDayFilter").value = "";
+    el("logDateFrom").value = "";
+    el("logDateTo").value = "";
+    logsPage = 1;
+    updateLogsTable();
+  }
+  function openPhotoModal(imageUrl, name, details) {
+    const modalImg = el("photoModalImage");
+    modalImg.onerror = () => {
+      if (modalImg.src !== DEFAULT_AVATAR_LG) {
+        modalImg.src = DEFAULT_AVATAR_LG;
+      }
+    };
+    modalImg.src = sanitizeImageUrl(imageUrl, DEFAULT_AVATAR_LG);
+    el("photoModalName").textContent = name;
+    el("photoModalDetails").textContent = details;
+    el("photoModal").classList.add("active");
+  }
+  function closePhotoModal() {
+    el("photoModal").classList.remove("active");
+  }
+  async function updateDataFromFirebase() {
+    if (!checkPermissionAndShow("update_data")) return;
+    const spinner = el("updateSpinner");
+    const button = el("updateDataBtn");
+    try {
+      spinner.style.display = "inline-block";
+      button.disabled = true;
+      const data = await apiRequest("/api/refresh-log", { method: "POST" });
+      applyAllData(data);
+      showNotification("\u0E2D\u0E31\u0E1B\u0E40\u0E14\u0E15\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E08\u0E32\u0E01\u0E40\u0E0B\u0E34\u0E23\u0E4C\u0E1F\u0E40\u0E27\u0E2D\u0E23\u0E4C\u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27", "success");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Unknown error";
+      showNotification(`\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E2D\u0E31\u0E1B\u0E40\u0E14\u0E15\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E44\u0E14\u0E49: ${msg}`, "error");
+    } finally {
+      spinner.style.display = "none";
+      button.disabled = false;
+    }
+  }
+  function toggleExpireDateMode() {
+    const mode = el("expireDateMode").value;
+    const manualGroup = el("manualExpireGroup");
+    const autoGroup = el("autoExpireGroup");
+    const empExpire = el("empExpire");
+    const empStartDate = el("empStartDate");
+    if (mode === "manual") {
+      manualGroup.style.display = "block";
+      autoGroup.style.display = "none";
+      empExpire.required = true;
+      empStartDate.required = false;
+    } else {
+      manualGroup.style.display = "none";
+      autoGroup.style.display = "block";
+      empExpire.required = false;
+      empStartDate.required = true;
+      calculateExpireDate();
+    }
+  }
+  function calculateExpireDate() {
+    const mode = el("expireDateMode").value;
+    const startDate = el("empStartDate").value;
+    if (!startDate || mode === "manual") {
+      el("calculatedExpire").style.display = "none";
+      return;
+    }
+    const expireDate = new Date(startDate);
+    if (mode === "auto-4m") expireDate.setMonth(expireDate.getMonth() + 4);
+    else if (mode === "auto-6m") expireDate.setMonth(expireDate.getMonth() + 6);
+    else if (mode === "auto-2y") expireDate.setFullYear(expireDate.getFullYear() + 2);
+    const formattedDate = expireDate.toISOString().split("T")[0];
+    el("calculatedExpireDate").textContent = formatDate(formattedDate);
+    el("empExpire").value = formattedDate;
+    el("calculatedExpire").style.display = "block";
+  }
+  function checkExistingEmployee(en) {
+    const notification = el("enNotification");
+    const notificationContent = el("enNotificationContent");
+    const autoFillBtn = el("autoFillBtn");
+    if (!en) {
+      notification.style.display = "none";
+      existingEmployeeData = null;
+      return;
+    }
+    const normalized = en.toUpperCase();
+    const existingEmployee = Object.entries(employees).find(
+      ([, emp]) => (emp.en || "").toUpperCase() === normalized || (emp.EN || "").toUpperCase() === normalized
+    );
+    if (existingEmployee) {
+      const [employeeId, empData] = existingEmployee;
+      existingEmployeeData = { id: employeeId, data: empData };
+      notification.style.display = "block";
+      notification.style.background = "#fef3c7";
+      notification.style.color = "#92400e";
+      notification.style.border = "1px solid #fcd34d";
+      notificationContent.innerHTML = empData.deleted ? `<strong>\u26A0\uFE0F \u0E1E\u0E1A EN \u0E19\u0E35\u0E49\u0E43\u0E19\u0E23\u0E30\u0E1A\u0E1A (\u0E16\u0E39\u0E01\u0E25\u0E1A\u0E41\u0E25\u0E49\u0E27)</strong><br>\u0E0A\u0E37\u0E48\u0E2D: ${escapeHtml(empData.name)}<br>\u0E15\u0E33\u0E41\u0E2B\u0E19\u0E48\u0E07: ${escapeHtml(empData.position)}<br>\u0E41\u0E1C\u0E19\u0E01: ${escapeHtml(empData.group)}` : `<strong>\u26A0\uFE0F EN \u0E19\u0E35\u0E49\u0E21\u0E35\u0E43\u0E19\u0E23\u0E30\u0E1A\u0E1A\u0E2D\u0E22\u0E39\u0E48\u0E41\u0E25\u0E49\u0E27</strong><br>\u0E0A\u0E37\u0E48\u0E2D: ${escapeHtml(empData.name)}<br>\u0E15\u0E33\u0E41\u0E2B\u0E19\u0E48\u0E07: ${escapeHtml(empData.position)}<br>\u0E41\u0E1C\u0E19\u0E01: ${escapeHtml(empData.group)}<br><em>\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E40\u0E1E\u0E34\u0E48\u0E21\u0E0B\u0E49\u0E33\u0E44\u0E14\u0E49 (\u0E23\u0E30\u0E1A\u0E1A\u0E08\u0E30\u0E16\u0E32\u0E21\u0E22\u0E37\u0E19\u0E22\u0E31\u0E19)</em>`;
+      autoFillBtn.style.display = "block";
+    } else {
+      notification.style.display = "block";
+      notification.style.background = "#dcfce7";
+      notification.style.color = "#166534";
+      notification.style.border = "1px solid #bbf7d0";
+      notificationContent.innerHTML = "<strong>\u2705 EN \u0E19\u0E35\u0E49\u0E22\u0E31\u0E07\u0E44\u0E21\u0E48\u0E21\u0E35\u0E43\u0E19\u0E23\u0E30\u0E1A\u0E1A</strong><br>\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E40\u0E1E\u0E34\u0E48\u0E21\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E43\u0E2B\u0E21\u0E48\u0E44\u0E14\u0E49";
+      autoFillBtn.style.display = "none";
+      existingEmployeeData = null;
+    }
+  }
+  function autoFillEmployeeData() {
+    if (!existingEmployeeData) return;
+    const empData = existingEmployeeData.data;
+    el("empName").value = empData.name || "";
+    const pictureUrl = empData.picture || "";
+    const match = pictureUrl.match(/\/(\d{6})\.jpg$/);
+    el("empPicture").value = match ? match[1] : "";
+    el("empGroup").value = empData.group || "";
+    el("empPosition").value = empData.position || "";
+    el("empSupervisor").value = empData.supervisor || "";
+    el("empLine").value = empData.line || empData.Line || "";
+    el("empSite").value = empData.site || "";
+    el("empRecertify").value = empData.recertify || "";
+    el("empDohEmploy").value = empData.doh || empData.dohEmploy || "";
+    el("empPicture").dispatchEvent(new Event("input"));
+    const notification = el("enNotification");
+    notification.style.background = "#dbeafe";
+    notification.style.color = "#1e40af";
+    notification.style.border = "1px solid #93c5fd";
+    el("enNotificationContent").innerHTML = "<strong>\u{1F4CB} \u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E16\u0E39\u0E01\u0E19\u0E33\u0E21\u0E32\u0E43\u0E0A\u0E49\u0E41\u0E25\u0E49\u0E27</strong><br>\u0E01\u0E23\u0E38\u0E13\u0E32\u0E15\u0E23\u0E27\u0E08\u0E2A\u0E2D\u0E1A\u0E41\u0E25\u0E30\u0E1B\u0E23\u0E31\u0E1A\u0E1B\u0E23\u0E38\u0E07\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E15\u0E32\u0E21\u0E15\u0E49\u0E2D\u0E07\u0E01\u0E32\u0E23<br><em>\u0E42\u0E1B\u0E23\u0E14\u0E01\u0E33\u0E2B\u0E19\u0E14\u0E27\u0E31\u0E19\u0E2B\u0E21\u0E14\u0E2D\u0E32\u0E22\u0E38\u0E43\u0E2B\u0E21\u0E48</em>";
+    el("autoFillBtn").style.display = "none";
+    showNotification("\u0E19\u0E33\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E40\u0E14\u0E34\u0E21\u0E21\u0E32\u0E43\u0E0A\u0E49\u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27 \u0E01\u0E23\u0E38\u0E13\u0E32\u0E15\u0E23\u0E27\u0E08\u0E2A\u0E2D\u0E1A\u0E41\u0E25\u0E30\u0E01\u0E33\u0E2B\u0E19\u0E14\u0E27\u0E31\u0E19\u0E2B\u0E21\u0E14\u0E2D\u0E32\u0E22\u0E38\u0E43\u0E2B\u0E21\u0E48", "info");
+  }
+  function searchEmployees() {
+    employeesPage = 1;
+    updateEmployeesTable();
+    showNotification("\u0E04\u0E49\u0E19\u0E2B\u0E32\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27", "info");
+  }
+  function searchExpire() {
+    expirePage = 1;
+    updateExpireTable();
+    showNotification("\u0E04\u0E49\u0E19\u0E2B\u0E32\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E01\u0E32\u0E23\u0E2B\u0E21\u0E14\u0E2D\u0E32\u0E22\u0E38\u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27", "info");
+  }
+  function openDeleteLogsModal() {
+    if (!checkPermissionAndShow("delete_logs")) return;
+    const years = [...new Set(Object.values(logs).filter((l) => l.at).map((l) => new Date(l.at).getFullYear()))].sort(
+      (a, b) => b - a
+    );
+    const yearSelect = el("deleteLogsYear");
+    yearSelect.innerHTML = '<option value="">Select Year</option>';
+    years.forEach((year) => {
+      const o = document.createElement("option");
+      o.value = String(year);
+      o.textContent = String(year);
+      yearSelect.appendChild(o);
+    });
+    el("deleteLogsMonth").value = "";
+    el("deleteLogsPreview").style.display = "none";
+    el("confirmDeleteLogsBtn").disabled = true;
+    el("deleteLogsModal").classList.add("active");
+  }
+  function closeDeleteLogsModal() {
+    el("deleteLogsModal").classList.remove("active");
+  }
+  function updateDeleteLogsPreview() {
+    const year = el("deleteLogsYear").value;
+    const month = el("deleteLogsMonth").value;
+    const preview = el("deleteLogsPreview");
+    const countEl = el("deleteLogsCount");
+    const confirmBtn = el("confirmDeleteLogsBtn");
+    if (!year || !month) {
+      preview.style.display = "none";
+      confirmBtn.disabled = true;
+      return;
+    }
+    const logsToDelete = Object.entries(logs).filter(([, log]) => {
+      if (!log.at) return false;
+      const d = new Date(log.at);
+      return d.getFullYear() === parseInt(year, 10) && d.getMonth() + 1 === parseInt(month, 10);
+    });
+    const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    countEl.innerHTML = `
+    <strong>Found ${logsToDelete.length} logs</strong> in ${escapeHtml(monthNames[parseInt(month, 10)])} ${escapeHtml(year)}<br>
+    ${logsToDelete.length > 0 ? "<small>These logs will be permanently deleted and cannot be recovered.</small>" : "<small>No logs found for this period.</small>"}
+  `;
+    preview.style.display = "block";
+    confirmBtn.disabled = logsToDelete.length === 0;
+  }
+  async function confirmDeleteLogs() {
+    const year = Number(el("deleteLogsYear").value);
+    const month = Number(el("deleteLogsMonth").value);
+    const spinner = el("deleteLogsSpinner");
+    const confirmBtn = el("confirmDeleteLogsBtn");
+    if (!year || !month) return;
+    const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const count = Object.values(logs).filter((log) => {
+      if (!log.at) return false;
+      const d = new Date(log.at);
+      return d.getFullYear() === year && d.getMonth() + 1 === month;
+    }).length;
+    if (count === 0) {
+      showNotification("\u0E44\u0E21\u0E48\u0E1E\u0E1A logs \u0E43\u0E19\u0E0A\u0E48\u0E27\u0E07\u0E40\u0E27\u0E25\u0E32\u0E17\u0E35\u0E48\u0E40\u0E25\u0E37\u0E2D\u0E01", "warning");
+      return;
+    }
+    const confirmed = await showModernConfirm(
+      `\u0E04\u0E38\u0E13\u0E41\u0E19\u0E48\u0E43\u0E08\u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48\u0E17\u0E35\u0E48\u0E08\u0E30\u0E25\u0E1A Activity Logs \u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14 ${count} \u0E23\u0E32\u0E22\u0E01\u0E32\u0E23 \u0E43\u0E19\u0E40\u0E14\u0E37\u0E2D\u0E19 ${monthNames[month]} ${year}?
+
+\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E17\u0E35\u0E48\u0E25\u0E1A\u0E41\u0E25\u0E49\u0E27\u0E08\u0E30\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E01\u0E39\u0E49\u0E04\u0E37\u0E19\u0E44\u0E14\u0E49`,
+      "\u0E25\u0E1A Logs",
+      "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01",
+      "danger"
+    );
+    if (!confirmed) return;
+    try {
+      spinner.style.display = "inline-block";
+      confirmBtn.disabled = true;
+      const res = await apiRequest("/api/logs/delete-by-month", {
+        method: "POST",
+        body: JSON.stringify({ year, month })
+      });
+      await fetchSections(["logs"]);
+      showNotification(`\u0E25\u0E1A Activity Logs ${res.count} \u0E23\u0E32\u0E22\u0E01\u0E32\u0E23 \u0E43\u0E19\u0E40\u0E14\u0E37\u0E2D\u0E19 ${monthNames[month]} ${year} \u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27`, "success");
+      closeDeleteLogsModal();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Unknown error";
+      showNotification(`\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E25\u0E1A Activity Logs \u0E44\u0E14\u0E49: ${msg}`, "error");
+    } finally {
+      spinner.style.display = "none";
+      confirmBtn.disabled = false;
+    }
+  }
+  function openSiteAlertModal(siteName) {
+    const list = siteAlertData[siteName] || [];
+    if (list.length === 0) {
+      showNotification("\u0E44\u0E21\u0E48\u0E1E\u0E1A\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E2A\u0E33\u0E2B\u0E23\u0E31\u0E1A Site \u0E19\u0E35\u0E49", "warning");
+      return;
+    }
+    el("siteAlertModalTitle").textContent = `\u{1F3E2} ${siteName} - Expiration Alerts`;
+    const expired = list.filter((emp) => calculateDaysLeft(emp.expire) < 0).length;
+    const critical = list.filter((emp) => {
+      const d = calculateDaysLeft(emp.expire);
+      return d >= 0 && d <= 10;
+    }).length;
+    const warning = list.filter((emp) => {
+      const d = calculateDaysLeft(emp.expire);
+      return d > 10 && d <= 60;
+    }).length;
+    const summaryIcon = expired > 0 ? "\u{1F6A8}" : critical > 0 ? "\u26A0\uFE0F" : "\u{1F4CB}";
+    const summaryColor = expired > 0 ? "#ef4444" : critical > 0 ? "#f59e0b" : "#10b981";
+    const summaryEl = el("siteAlertSummary");
+    summaryEl.style.borderLeftColor = summaryColor;
+    summaryEl.innerHTML = `
+    <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem;">
+      <span style="font-size: 2rem;">${summaryIcon}</span>
+      <div>
+        <h3 style="margin: 0; color: #1f2937; font-size: 1.25rem;">${escapeHtml(siteName)}</h3>
+        <p style="margin: 0; color: #6b7280; font-size: 0.9rem;">Total employees with upcoming expirations: ${list.length}</p>
+      </div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1rem;">
+      <div style="text-align: center; padding: 0.75rem; background: #fee2e2; border-radius: 8px; border: 1px solid #fecaca;">
+        <div style="font-size: 1.5rem; font-weight: bold; color: #991b1b;">${expired}</div>
+        <div style="font-size: 0.8rem; color: #991b1b;">Expired</div>
+      </div>
+      <div style="text-align: center; padding: 0.75rem; background: #fef3c7; border-radius: 8px; border: 1px solid #fde68a;">
+        <div style="font-size: 1.5rem; font-weight: bold; color: #92400e;">${critical}</div>
+        <div style="font-size: 0.8rem; color: #92400e;">Critical (\u226410 days)</div>
+      </div>
+      <div style="text-align: center; padding: 0.75rem; background: #dbeafe; border-radius: 8px; border: 1px solid #bfdbfe;">
+        <div style="font-size: 1.5rem; font-weight: bold; color: #1e40af;">${warning}</div>
+        <div style="font-size: 0.8rem; color: #1e40af;">Warning (11-60 days)</div>
+      </div>
+    </div>
+  `;
+    const tbody = el("siteAlertEmployeesTable");
+    tbody.innerHTML = list.map((emp) => {
+      const daysLeft = calculateDaysLeft(emp.expire);
+      const status = getStatus(daysLeft);
+      const statusClass = status.toLowerCase().replace(" ", "-");
+      const isUrgent = daysLeft <= 10;
+      const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
+      const enVal = emp.en || emp.EN || "-";
+      const details = `${enVal} | ${emp.position} | ${emp.supervisor || "-"}`;
+      return `
+        <tr class="${isUrgent ? "urgent-expiry" : ""}" style="height: 38px;">
+          <td style="padding: 0.25rem; vertical-align: middle; text-align: center;">
+            <img src="${escapeHtml(photoUrl)}"
+                 alt="${escapeHtml(emp.name)}"
+                 class="employee-photo"
+                 referrerpolicy="no-referrer"
+                 style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover;"
+                 data-photo-url="${escapeHtml(emp.picture ? photoUrl : "")}"
+                 data-photo-name="${escapeHtml(emp.name)}"
+                 data-photo-details="${escapeHtml(details)}">
+          </td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; text-align: center;">${escapeHtml(enVal)}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; color: #1f2937; text-align: left;">${escapeHtml(emp.name)}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.position)}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.supervisor || "-")}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.line || emp.Line || "-")}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; text-align: center;"><span class="${getRecertifyClass(emp.recertify)}" style="font-size: 0.65rem; padding: 0.15rem 0.3rem;">${escapeHtml(emp.recertify)}</span></td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; font-weight: 500; text-align: center;">${escapeHtml(formatDate(emp.expire))}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 700; text-align: center; color: ${daysLeft < 0 ? "#dc2626" : daysLeft <= 10 ? "#ea580c" : "#059669"};">${daysLeft}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; text-align: center;"><span class="status-badge status-${statusClass}" style="font-size: 0.65rem; padding: 0.2rem 0.4rem;">${escapeHtml(status)}</span></td>
+        </tr>
+      `;
+    }).join("");
+    bindPhotoClicks(tbody);
+    el("siteAlertModal").classList.add("active");
+  }
+  function closeSiteAlertModal() {
+    el("siteAlertModal").classList.remove("active");
+  }
+  function openCurrentUserProfile() {
+    if (!currentUser || !users[currentUser]) return;
+    const userData = users[currentUser];
+    const profileImage = sanitizeImageUrl(userData.profilePicture, DEFAULT_AVATAR_SM);
+    const fullName = userData.fullName || currentUser;
+    const role = userData.role || "Unknown";
+    const createdDate = userData.createdAt ? formatTimestamp(userData.createdAt) : "Unknown";
+    openPhotoModal(profileImage, fullName, `Username: ${currentUser} | Role: ${role} | Created: ${createdDate}`);
+  }
+  function clearEmployeeForm() {
+    if (!editingEmployee) {
+      el("employeeForm").reset();
+      el("picturePreview").style.display = "none";
+      el("pictureUrlDisplay").textContent = "";
+      el("calculatedExpire").style.display = "none";
+      el("enNotification").style.display = "none";
+      el("expireDateMode").value = "manual";
+      toggleExpireDateMode();
+      existingEmployeeData = null;
+      showNotification("\u0E25\u0E49\u0E32\u0E07\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1F\u0E2D\u0E23\u0E4C\u0E21\u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27", "info");
+    } else {
+      showNotification("\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E25\u0E49\u0E32\u0E07\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E44\u0E14\u0E49\u0E02\u0E13\u0E30\u0E41\u0E01\u0E49\u0E44\u0E02\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19", "warning");
+    }
+  }
+  function updateStartDateOption() {
+    const isCustom = el("startFromCustom").checked;
+    const customGroup = el("customStartDateGroup");
+    const startDateDisplay = el("startDateDisplay");
+    const today = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
+    if (isCustom) {
+      customGroup.style.display = "block";
+      el("customStartDate").value = today;
+      startDateDisplay.textContent = `Start Date: Custom (${today})`;
+    } else {
+      customGroup.style.display = "none";
+      startDateDisplay.textContent = `Start Date: Today (${today})`;
+    }
+    updateRecertificationButtons();
+  }
+  function updateRecertificationButtons() {
+    const isCustom = el("startFromCustom").checked;
+    const customDate = el("customStartDate").value;
+    const today = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
+    if (isCustom && customDate) {
+      el("startDateDisplay").textContent = `Start Date: Custom (${customDate})`;
+    } else if (!isCustom) {
+      el("startDateDisplay").textContent = `Start Date: Today (${today})`;
+    }
+    const label = isCustom && customDate ? "selected date" : "today";
+    el("autoButtonText").textContent = `+6 months from ${label}`;
+    el("yearButtonText").textContent = `+6 months from ${label}`;
+    el("secureButtonText").textContent = `+2 years from ${label}`;
+  }
+  function updateRecertificationType(type, months) {
+    if (!editingEmployee || !employees[editingEmployee]) {
+      showNotification("\u0E1F\u0E31\u0E07\u0E01\u0E4C\u0E0A\u0E31\u0E19\u0E19\u0E35\u0E49\u0E43\u0E0A\u0E49\u0E44\u0E14\u0E49\u0E40\u0E09\u0E1E\u0E32\u0E30\u0E43\u0E19\u0E42\u0E2B\u0E21\u0E14\u0E41\u0E01\u0E49\u0E44\u0E02\u0E40\u0E17\u0E48\u0E32\u0E19\u0E31\u0E49\u0E19", "warning");
+      return;
+    }
+    const isCustom = el("startFromCustom").checked;
+    let startDate;
+    if (isCustom) {
+      const customDate = el("customStartDate").value;
+      if (!customDate) {
+        showNotification("\u0E01\u0E23\u0E38\u0E13\u0E32\u0E40\u0E25\u0E37\u0E2D\u0E01\u0E27\u0E31\u0E19\u0E17\u0E35\u0E48\u0E40\u0E23\u0E34\u0E48\u0E21\u0E15\u0E49\u0E19", "warning");
+        return;
+      }
+      startDate = new Date(customDate);
+    } else {
+      startDate = /* @__PURE__ */ new Date();
+    }
+    const newExpireDate = new Date(startDate);
+    if (months >= 12) newExpireDate.setFullYear(newExpireDate.getFullYear() + Math.floor(months / 12));
+    else newExpireDate.setMonth(newExpireDate.getMonth() + months);
+    const formattedDate = newExpireDate.toISOString().split("T")[0];
+    el("empRecertify").value = type;
+    el("empExpire").value = formattedDate;
+    const preview = el("recertificationPreview");
+    const currentRecertify = employees[editingEmployee].recertify || "Unknown";
+    const currentExpire = employees[editingEmployee].expire || "Unknown";
+    const startDateText = isCustom ? formatDate(el("customStartDate").value) : formatDate((/* @__PURE__ */ new Date()).toISOString().split("T")[0]);
+    el("recertificationPreviewContent").innerHTML = `
+    <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 1rem; align-items: center;">
+      <div>
+        <div style="font-weight: 600; color: #6b7280;">Current:</div>
+        <div>Type: <span style="color: #dc2626;">${escapeHtml(currentRecertify)}</span></div>
+        <div>Expire: <span style="color: #dc2626;">${escapeHtml(formatDate(currentExpire))}</span></div>
+      </div>
+      <div style="font-size: 1.5rem; color: #059669;">\u2192</div>
+      <div>
+        <div style="font-weight: 600; color: #059669;">New:</div>
+        <div>Type: <span style="color: #059669;">${escapeHtml(type)}</span></div>
+        <div>Expire: <span style="color: #059669;">${escapeHtml(formatDate(formattedDate))}</span></div>
+      </div>
+    </div>
+    <div style="margin-top: 0.75rem; padding: 0.5rem; background: #f0fdf4; border-radius: 6px; border-left: 3px solid #22c55e;">
+      <div style="font-size: 0.8rem; color: #15803d;">
+        \u2705 Calculated from ${isCustom ? "custom date" : "today"} (${escapeHtml(startDateText)}) + ${months >= 12 ? `${Math.floor(months / 12)} years` : `${months} months`}
+      </div>
+    </div>
+  `;
+    preview.style.display = "block";
+    showNotification(`\u0E2D\u0E31\u0E1B\u0E40\u0E14\u0E15 Recertification Type \u0E40\u0E1B\u0E47\u0E19 ${type} \u0E41\u0E25\u0E30\u0E01\u0E33\u0E2B\u0E19\u0E14\u0E27\u0E31\u0E19\u0E2B\u0E21\u0E14\u0E2D\u0E32\u0E22\u0E38\u0E43\u0E2B\u0E21\u0E48\u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27`, "success");
+  }
+  function initRecertifyApp() {
+    Object.assign(window, {
+      closeEmployeeModal,
+      clearEmployeeForm,
+      updateRecertificationType,
+      updateStartDateOption,
+      updateRecertificationButtons,
+      closeUserModal,
+      clearAllFilters,
+      clearExpireFilters,
+      clearDashboardFilters,
+      closePhotoModal,
+      toggleExpireDateMode,
+      calculateExpireDate,
+      autoFillEmployeeData,
+      searchEmployees,
+      searchExpire,
+      closeDeleteLogsModal,
+      updateDeleteLogsPreview,
+      confirmDeleteLogs,
+      clearLogFilters,
+      closeSiteAlertModal,
+      openCurrentUserProfile
+    });
+    void checkAuthStatus();
+    const setupForm = optEl("setupForm");
+    setupForm == null ? void 0 : setupForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const spinner = el("setupSpinner");
+      const fullName = el("setupFullName").value.trim();
+      const password = el("setupPassword").value;
+      const confirmPassword = el("setupConfirmPassword").value;
+      if (password !== confirmPassword) {
+        showError("Passwords do not match");
+        return;
+      }
+      spinner.style.display = "inline-block";
+      try {
+        const res = await apiRequest("/api/auth/setup", {
+          method: "POST",
+          body: JSON.stringify({ fullName, password })
+        });
+        enterApp("admin", res.user, res.token);
+        showNotification("\u0E15\u0E31\u0E49\u0E07\u0E04\u0E48\u0E32\u0E1A\u0E31\u0E0D\u0E0A\u0E35\u0E1C\u0E39\u0E49\u0E14\u0E39\u0E41\u0E25\u0E23\u0E30\u0E1A\u0E1A\u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27", "success");
+      } catch (err) {
+        showError(err instanceof Error ? err.message : "Setup failed");
+      } finally {
+        spinner.style.display = "none";
+      }
+    });
+    el("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const spinner = el("loginSpinner");
+      const username = el("username").value.trim();
+      const password = el("password").value;
+      spinner.style.display = "inline-block";
+      try {
+        const res = await apiRequest("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ username, password })
+        });
+        enterApp(res.user.username || username, res.user, res.token);
+        showNotification(`\u0E40\u0E02\u0E49\u0E32\u0E2A\u0E39\u0E48\u0E23\u0E30\u0E1A\u0E1A\u0E2A\u0E33\u0E40\u0E23\u0E47\u0E08 \u0E22\u0E34\u0E19\u0E14\u0E35\u0E15\u0E49\u0E2D\u0E19\u0E23\u0E31\u0E1A ${username}`, "success");
+      } catch (err) {
+        showError(err instanceof Error ? err.message : "Invalid username or password");
+      } finally {
+        spinner.style.display = "none";
+      }
+    });
+    el("logoutBtn").addEventListener("click", () => {
+      void logout();
+    });
+    document.querySelectorAll(".nav-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        if (tab.dataset.page) switchPage(tab.dataset.page);
+      });
+    });
+    el("employeeForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const spinner = el("employeeFormSpinner");
+      spinner.style.display = "inline-block";
+      const pictureDigits = el("empPicture").value;
+      const pictureUrl = pictureDigits && pictureDigits.length === 6 ? `https://th1srhrweb01.th.utacgroup.com/hrci/personpicture/${pictureDigits}.jpg` : "";
+      const employeeData = {
+        en: el("empEN").value.toUpperCase(),
+        name: el("empName").value.toUpperCase(),
+        picture: pictureUrl,
+        group: el("empGroup").value.toUpperCase(),
+        position: el("empPosition").value.toUpperCase(),
+        supervisor: el("empSupervisor").value.toUpperCase(),
+        line: el("empLine").value.toUpperCase(),
+        site: el("empSite").value.toUpperCase(),
+        recertify: el("empRecertify").value.toUpperCase(),
+        doh: el("empDohEmploy").value,
+        expire: el("empExpire").value
+      };
+      try {
+        await saveEmployee(employeeData);
+      } finally {
+        spinner.style.display = "none";
+      }
+    });
+    el("userForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const password = el("newPassword").value;
+      const confirmPassword = el("confirmPassword").value;
+      if (!editingUser || password.length > 0 || confirmPassword.length > 0) {
+        if (password !== confirmPassword) {
+          showNotification("Passwords do not match!", "error");
+          return;
+        }
+      }
+      const spinner = el("userFormSpinner");
+      spinner.style.display = "inline-block";
+      try {
+        await saveUser({
+          username: el("newUsername").value.trim(),
+          password,
+          fullName: el("fullName").value.trim(),
+          profilePicture: el("profilePicture").value.trim(),
+          role: el("newRole").value
+        });
+      } finally {
+        spinner.style.display = "none";
+      }
+    });
+    el("addEmployeeBtn").addEventListener("click", openAddEmployeeModal);
+    el("addUserBtn").addEventListener("click", openAddUserModal);
+    el("updateDataBtn").addEventListener("click", () => void updateDataFromFirebase());
+    el("deleteLogsBtn").addEventListener("click", openDeleteLogsModal);
+    el("empEN").addEventListener("input", function() {
+      checkExistingEmployee(this.value.trim());
+    });
+    el("deleteLogsYear").addEventListener("change", updateDeleteLogsPreview);
+    el("deleteLogsMonth").addEventListener("change", updateDeleteLogsPreview);
+    el("empPicture").addEventListener("input", function() {
+      this.value = this.value.replace(/[^0-9]/g, "");
+      const digits = this.value.trim();
+      const preview = el("picturePreview");
+      const previewImage = el("previewImage");
+      const urlDisplay = el("pictureUrlDisplay");
+      if (digits && digits.length === 6) {
+        const fullUrl = `https://th1srhrweb01.th.utacgroup.com/hrci/personpicture/${digits}.jpg`;
+        urlDisplay.textContent = `Full URL: ${fullUrl}`;
+        previewImage.src = fullUrl;
+        preview.style.display = "block";
+        previewImage.onerror = () => {
+          preview.style.display = "none";
+          urlDisplay.textContent = `Full URL: ${fullUrl} (Image not found)`;
+        };
+      } else {
+        preview.style.display = "none";
+        urlDisplay.textContent = digits ? `Enter 6 digits (current: ${digits.length}/6)` : "";
+      }
+    });
+    const setupAutoSearch = (elementId, updateFn) => {
+      const element = optEl(elementId);
+      if (!element) return;
+      const handleFilterChange = () => {
+        if (updateFn === updateEmployeesTable) employeesPage = 1;
+        if (updateFn === updateExpireTable) expirePage = 1;
+        if (updateFn === updateLogsTable) logsPage = 1;
+        updateFn();
+      };
+      element.addEventListener("input", handleFilterChange);
+      element.addEventListener("change", handleFilterChange);
+      element.addEventListener("keyup", handleFilterChange);
+      if (element.tagName === "SELECT") {
+        element.addEventListener("click", () => window.setTimeout(handleFilterChange, 50));
+        element.addEventListener("mouseup", () => window.setTimeout(handleFilterChange, 50));
+      }
+      if (element.type === "checkbox") {
+        element.addEventListener("click", handleFilterChange);
+      }
+    };
+    [
+      "searchInput",
+      "statusFilter",
+      "supervisorFilter",
+      "expireYearFilter",
+      "expireMonthFilter",
+      "lineFilter",
+      "siteFilter",
+      "recertifyFilter",
+      "positionFilter",
+      "showDeleted"
+    ].forEach((id) => setupAutoSearch(id, updateEmployeesTable));
+    [
+      "expireSearchInput",
+      "expireRangeFilter",
+      "expireSupervisorFilter",
+      "expireExpireYearFilter",
+      "expireExpireMonthFilter",
+      "expireLineFilter",
+      "expireSiteFilter",
+      "expireRecertifyFilter",
+      "expirePositionFilter"
+    ].forEach((id) => setupAutoSearch(id, updateExpireTable));
+    ["logTypeFilter", "logUserFilter", "logYearFilter", "logMonthFilter", "logDayFilter", "logDateFrom", "logDateTo"].forEach(
+      (id) => setupAutoSearch(id, updateLogsTable)
+    );
+    [
+      "dashSupervisorFilter",
+      "dashExpireYearFilter",
+      "dashExpireMonthFilter",
+      "dashLineFilter",
+      "dashSiteFilter",
+      "dashRecertifyFilter",
+      "dashPositionFilter"
+    ].forEach((id) => setupAutoSearch(id, updateDashboard));
+    el("confirmPassword").addEventListener("input", function() {
+      const password = el("newPassword").value;
+      const matchDiv = el("passwordMatch");
+      if (this.value) {
+        matchDiv.style.display = "block";
+        if (password === this.value) {
+          matchDiv.textContent = "\u2705 Passwords match";
+          matchDiv.style.color = "#059669";
+        } else {
+          matchDiv.textContent = "\u274C Passwords do not match";
+          matchDiv.style.color = "#dc2626";
+        }
+      } else {
+        matchDiv.style.display = "none";
+      }
+    });
+    el("profilePicture").addEventListener("input", function() {
+      const url = this.value.trim();
+      const preview = el("profilePreview");
+      const previewImage = el("previewProfileImage");
+      const safeUrl = sanitizeImageUrl(url, "");
+      if (safeUrl) {
+        previewImage.src = safeUrl;
+        preview.style.display = "block";
+        previewImage.onerror = () => {
+          preview.style.display = "none";
+        };
+      } else {
+        preview.style.display = "none";
+      }
+    });
+    document.querySelectorAll(".modal").forEach((modal) => {
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) modal.classList.remove("active");
+      });
+    });
+    el("photoModal").addEventListener("click", closePhotoModal);
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initRecertifyApp);
+  } else {
+    initRecertifyApp();
+  }
+})();

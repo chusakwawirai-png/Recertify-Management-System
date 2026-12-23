@@ -1,0 +1,6 @@
+{
+  "name": "Recertify Management System",
+  "description": "Local-server employee certification and expiration tracking system (Certification System 2.0).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

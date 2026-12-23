@@ -1,0 +1,12 @@
+# Apache 2.0 protection rules
+Options -Indexes
+
+<FilesMatch "^(sha256_compat|json_compat)\.php$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+<FilesMatch "\.(json|md|bak|tmp)$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
