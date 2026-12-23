@@ -1722,9 +1722,54 @@
             background: #fef2f2;
         }
 
+        .hidden-row {
+            opacity: 0.7;
+            background: #f1f5f9;
+        }
+
+        .hidden-badge {
+            display: inline-block;
+            margin-left: 0.35rem;
+            padding: 0.1rem 0.4rem;
+            border-radius: 6px;
+            font-size: 0.62rem;
+            font-weight: 600;
+            background: #fef3c7;
+            color: #92400e;
+            vertical-align: middle;
+        }
+
         .action-buttons {
             display: flex;
             gap: 0.25rem;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #employees .btn.btn-hide {
+            background: #f59e0b;
+            color: white;
+            padding: 0.3rem 0.45rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #employees .btn.btn-hide:hover {
+            background: #d97706;
+        }
+
+        #employees .btn.btn-unhide {
+            background: #0ea5e9;
+            color: white;
+            padding: 0.3rem 0.45rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #employees .btn.btn-unhide:hover {
+            background: #0284c7;
         }
 
         .btn-sm {

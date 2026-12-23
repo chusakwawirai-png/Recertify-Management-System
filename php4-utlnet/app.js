@@ -79,6 +79,8 @@
     if (url === "/api/users" && method === "POST") return postWith("user_add");
     let m = url.match(/^\/api\/employees\/([^/]+)\/delete$/);
     if (m) return postWith("employee_delete", { id: decodeURIComponent(m[1]) });
+    m = url.match(/^\/api\/employees\/([^/]+)\/hide$/);
+    if (m) return postWith("employee_hide", { id: decodeURIComponent(m[1]) });
     m = url.match(/^\/api\/employees\/([^/]+)\/restore$/);
     if (m) return postWith("employee_restore", { id: decodeURIComponent(m[1]) });
     m = url.match(/^\/api\/employees\/([^/]+)$/);
@@ -172,6 +174,7 @@
     const elementsToCheck = [
       { id: "addEmployeeBtn", permission: "add_employee" },
       { id: "updateDataBtn", permission: "update_data" },
+      { id: "showHiddenGroup", permission: "edit_employee" },
       { selector: '[data-page="users"]', permission: "manage_users" },
       { id: "addUserBtn", permission: "manage_users" },
       { id: "deleteLogsBtn", permission: "delete_logs" }
@@ -182,6 +185,10 @@
         element.style.display = hasPermission(permission) ? "" : "none";
       }
     });
+    if (!hasPermission("edit_employee")) {
+      const showHiddenCb = optEl("showHidden");
+      if (showHiddenCb) showHiddenCb.checked = false;
+    }
     updateTableActionButtons();
   }
   function updateTableActionButtons() {
@@ -404,7 +411,7 @@
     const recertifyFilter = ((_f = optEl("dashRecertifyFilter")) == null ? void 0 : _f.value) || "";
     const positionFilter = ((_g = optEl("dashPositionFilter")) == null ? void 0 : _g.value) || "";
     return Object.values(employees).filter((emp) => {
-      if (emp.deleted) return false;
+      if (emp.deleted || emp.hidden) return false;
       const expireDate = new Date(emp.expire);
       return (!supervisorFilter || emp.supervisor === supervisorFilter) && (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) && (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) && (!lineFilter || (emp.line || emp.Line) === lineFilter) && (!siteFilter || emp.site === siteFilter) && (!recertifyFilter || emp.recertify === recertifyFilter) && (!positionFilter || emp.position === positionFilter);
     });
@@ -657,9 +664,16 @@
     const recertifyFilter = el("recertifyFilter").value;
     const positionFilter = el("positionFilter").value;
     const showDeleted = el("showDeleted").checked;
+    const showHiddenEl = optEl("showHidden");
+    const showHidden = Boolean(showHiddenEl && showHiddenEl.checked && hasPermission("edit_employee"));
     const filteredEmployees = Object.entries(employees).filter(([, emp]) => {
-      if (!showDeleted && emp.deleted) return false;
-      if (showDeleted && !emp.deleted) return false;
+      if (showDeleted) {
+        if (!emp.deleted) return false;
+      } else if (showHidden) {
+        if (emp.deleted || !emp.hidden) return false;
+      } else {
+        if (emp.deleted || emp.hidden) return false;
+      }
       const daysLeft = calculateDaysLeft(emp.expire);
       const status = getStatus(daysLeft);
       const expireDate = new Date(emp.expire);
@@ -668,7 +682,11 @@
     }).sort(([, a], [, b]) => new Date(a.expire).getTime() - new Date(b.expire).getTime());
     const countEl = el("employeeCount");
     const totalCount = filteredEmployees.length;
-    const totalEmployees = Object.values(employees).filter((emp) => !showDeleted ? !emp.deleted : emp.deleted).length;
+    const totalEmployees = Object.values(employees).filter((emp) => {
+      if (showDeleted) return Boolean(emp.deleted);
+      if (showHidden) return !emp.deleted && Boolean(emp.hidden);
+      return !emp.deleted && !emp.hidden;
+    }).length;
     const monthNames = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     if (searchTerm || statusFilter || supervisorFilter || expireYearFilter || expireMonthFilter || lineFilter || siteFilter || recertifyFilter || positionFilter) {
       const filterDetails = [];
@@ -683,28 +701,31 @@
       if (positionFilter) filterDetails.push(`Position: ${escapeHtml(positionFilter)}`);
       countEl.innerHTML = `
       <div style="font-size: 1rem; margin-bottom: 0.5rem;">
-        \u0E41\u0E2A\u0E14\u0E07\u0E1C\u0E25\u0E01\u0E32\u0E23\u0E04\u0E49\u0E19\u0E2B\u0E32: <strong>${totalCount}</strong> \u0E04\u0E19 \u0E08\u0E32\u0E01\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14 <strong>${totalEmployees}</strong> \u0E04\u0E19
+        \u0E41\u0E2A\u0E14\u0E07\u0E1C\u0E25\u0E01\u0E32\u0E23\u0E04\u0E49\u0E19\u0E2B\u0E32: <strong>${totalCount}</strong> \u0E04\u0E19 \u0E08\u0E32\u0E01\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14 <strong>${totalEmployees}</strong> \u0E04\u0E19${showHidden ? " (\u0E17\u0E35\u0E48\u0E0B\u0E48\u0E2D\u0E19\u0E44\u0E27\u0E49)" : ""}
       </div>
       <div style="font-size: 0.85rem; color: #6b7280; line-height: 1.4;">
         ${filterDetails.join(" | ")}
       </div>
     `;
     } else {
-      countEl.textContent = `\u0E08\u0E33\u0E19\u0E27\u0E19\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14: ${totalCount} \u0E04\u0E19`;
+      countEl.textContent = showHidden ? `\u0E08\u0E33\u0E19\u0E27\u0E19\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E17\u0E35\u0E48\u0E0B\u0E48\u0E2D\u0E19\u0E44\u0E27\u0E49: ${totalCount} \u0E04\u0E19` : `\u0E08\u0E33\u0E19\u0E27\u0E19\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14: ${totalCount} \u0E04\u0E19`;
     }
     const totalPages = Math.ceil(filteredEmployees.length / itemsPerPage);
     const startIndex = (employeesPage - 1) * itemsPerPage;
     const paginatedEmployees = filteredEmployees.slice(startIndex, startIndex + itemsPerPage);
+    const hideIconSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+    const unhideIconSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
     tbody.innerHTML = paginatedEmployees.map(([id, emp]) => {
       const daysLeft = calculateDaysLeft(emp.expire);
       const status = getStatus(daysLeft);
       const statusClass = status.toLowerCase().replace(" ", "-");
       const isUrgent = daysLeft <= 10;
+      const isHidden = Boolean(emp.hidden) && !emp.deleted;
       const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
       const enVal = emp.en || emp.EN || "-";
       const details = `${enVal} | ${emp.position} | ${emp.supervisor || "-"}`;
       return `
-        <tr class="${emp.deleted ? "deleted-row" : ""} ${isUrgent ? "urgent-expiry" : ""}">
+        <tr class="${emp.deleted ? "deleted-row" : isHidden ? "hidden-row" : ""} ${isUrgent ? "urgent-expiry" : ""}">
           <td>
             <img src="${escapeHtml(photoUrl)}"
                  alt="${escapeHtml(emp.name)}"
@@ -715,7 +736,7 @@
                  data-photo-details="${escapeHtml(details)}">
           </td>
           <td>${escapeHtml(enVal)}</td>
-          <td>${escapeHtml(emp.name)}</td>
+          <td>${escapeHtml(emp.name)}${isHidden ? '<span class="hidden-badge">Hidden</span>' : ""}</td>
           <td>${escapeHtml(emp.group)}</td>
           <td>${escapeHtml(emp.position)}</td>
           <td>${escapeHtml(formatDate(emp.doh || emp.dohEmploy))}</td>
@@ -730,7 +751,8 @@
             <div class="action-buttons">
               ${emp.deleted ? `<button class="btn btn-success btn-sm" data-action="restore" data-id="${escapeHtml(id)}">Restore</button>
                      <button class="btn btn-danger btn-sm" data-action="perm-delete" data-id="${escapeHtml(id)}" style="background: #7f1d1d;">Delete</button>` : `<button class="btn btn-sm" data-action="edit" data-id="${escapeHtml(id)}">Edit</button>
-                     <button class="btn btn-danger btn-sm" data-action="delete" data-id="${escapeHtml(id)}">Delete</button>`}
+                     <button class="btn btn-danger btn-sm" data-action="delete" data-id="${escapeHtml(id)}">Delete</button>
+                     ${isHidden ? `<button type="button" class="btn btn-sm btn-unhide" data-action="unhide" data-id="${escapeHtml(id)}" title="\u0E41\u0E2A\u0E14\u0E07\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19" aria-label="\u0E41\u0E2A\u0E14\u0E07\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19">${unhideIconSvg}</button>` : `<button type="button" class="btn btn-sm btn-hide" data-action="hide" data-id="${escapeHtml(id)}" title="\u0E0B\u0E48\u0E2D\u0E19\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19" aria-label="\u0E0B\u0E48\u0E2D\u0E19\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19">${hideIconSvg}</button>`}`}
             </div>
           </td>
         </tr>
@@ -743,6 +765,8 @@
         const action = btn.dataset.action;
         if (action === "edit") editEmployee(id);
         else if (action === "delete") void deleteEmployee(id);
+        else if (action === "hide") void toggleHideEmployee(id, true);
+        else if (action === "unhide") void toggleHideEmployee(id, false);
         else if (action === "restore") void restoreEmployee(id);
         else if (action === "perm-delete") void permanentDeleteEmployee(id);
       });
@@ -777,7 +801,7 @@
     });
   }
   function populateDropdowns() {
-    const activeEmps = Object.values(employees).filter((emp) => !emp.deleted);
+    const activeEmps = Object.values(employees).filter((emp) => !emp.deleted && !emp.hidden);
     const uniqueSorted = (values) => [...new Set(values.filter((v) => Boolean(v)))].sort();
     const supervisors = uniqueSorted(activeEmps.map((emp) => emp.supervisor));
     const groupsFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.group));
@@ -899,6 +923,26 @@
       showNotification("\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E25\u0E1A\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E44\u0E14\u0E49", "error");
     }
   }
+  async function toggleHideEmployee(id, hide) {
+    if (!checkPermissionAndShow("edit_employee")) return;
+    const emp = employees[id];
+    if (!emp) return;
+    const verb = hide ? "\u0E0B\u0E48\u0E2D\u0E19" : "\u0E41\u0E2A\u0E14\u0E07";
+    const msg = hide ? `\u0E04\u0E38\u0E13\u0E15\u0E49\u0E2D\u0E07\u0E01\u0E32\u0E23\u0E0B\u0E48\u0E2D\u0E19\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${emp.name} \u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48?
+(\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E08\u0E30\u0E44\u0E21\u0E48\u0E41\u0E2A\u0E14\u0E07\u0E43\u0E19\u0E2B\u0E19\u0E49\u0E32\u0E2B\u0E25\u0E31\u0E01, Dashboard \u0E41\u0E25\u0E30\u0E2B\u0E19\u0E49\u0E32 Expire)` : `\u0E04\u0E38\u0E13\u0E15\u0E49\u0E2D\u0E07\u0E01\u0E32\u0E23\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01\u0E01\u0E32\u0E23\u0E0B\u0E48\u0E2D\u0E19\u0E41\u0E25\u0E30\u0E41\u0E2A\u0E14\u0E07\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${emp.name} \u0E2D\u0E35\u0E01\u0E04\u0E23\u0E31\u0E49\u0E07\u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48?`;
+    if (!await showModernConfirm(msg, `${verb}\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19`, "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01", hide ? "warning" : "success")) return;
+    try {
+      await apiRequest(`/api/employees/${encodeURIComponent(id)}/hide`, {
+        method: "POST",
+        body: JSON.stringify({ hidden: hide })
+      });
+      await fetchSections(["employees", "logs"]);
+      showNotification(`${verb}\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${emp.name} \u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27`, "success");
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : `\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16${verb}\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E44\u0E14\u0E49`;
+      showNotification(errMsg, "error");
+    }
+  }
   async function restoreEmployee(id) {
     if (!checkPermissionAndShow("restore_employee")) return;
     const emp = employees[id];
@@ -1012,7 +1056,7 @@
     const recertifyFilter = Array.from(el("expireRecertifyFilter").selectedOptions).map((o) => o.value).filter((v) => v !== "");
     const positionFilter = el("expirePositionFilter").value;
     const filteredEmployees = Object.entries(employees).filter(([, emp]) => {
-      if (emp.deleted) return false;
+      if (emp.deleted || emp.hidden) return false;
       const daysLeft = calculateDaysLeft(emp.expire);
       const expireDate = new Date(emp.expire);
       let matchesRange = true;
@@ -1025,7 +1069,7 @@
     }).sort(([, a], [, b]) => calculateDaysLeft(a.expire) - calculateDaysLeft(b.expire));
     const expireCountEl = el("expireCount");
     const totalCount = filteredEmployees.length;
-    const totalExpiring = Object.values(employees).filter((emp) => !emp.deleted).length;
+    const totalExpiring = Object.values(employees).filter((emp) => !emp.deleted && !emp.hidden).length;
     const monthNames = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     if (searchTerm || rangeFilter !== "all" || supervisorFilter.length > 0 || expireYearFilter || expireMonthFilter || lineFilter || siteFilter || recertifyFilter.length > 0 || positionFilter) {
       const filterDetails = [];
@@ -1378,6 +1422,8 @@
     el("positionFilter").value = "";
     el("statusFilter").value = "";
     el("showDeleted").checked = false;
+    const showHiddenCb = optEl("showHidden");
+    if (showHiddenCb) showHiddenCb.checked = false;
     employeesPage = 1;
     updateEmployeesTable();
   }
@@ -1996,8 +2042,19 @@
       "siteFilter",
       "recertifyFilter",
       "positionFilter",
-      "showDeleted"
+      "showDeleted",
+      "showHidden"
     ].forEach((id) => setupAutoSearch(id, updateEmployeesTable));
+    const showDeletedCb = optEl("showDeleted");
+    const showHiddenCb = optEl("showHidden");
+    if (showDeletedCb && showHiddenCb) {
+      showDeletedCb.addEventListener("change", () => {
+        if (showDeletedCb.checked) showHiddenCb.checked = false;
+      });
+      showHiddenCb.addEventListener("change", () => {
+        if (showHiddenCb.checked) showDeletedCb.checked = false;
+      });
+    }
     [
       "expireSearchInput",
       "expireRangeFilter",

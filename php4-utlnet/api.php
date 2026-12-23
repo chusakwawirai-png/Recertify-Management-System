@@ -416,13 +416,28 @@ function api_clean_employee($body) {
         'doh' => $doh,
         'expire' => $expire,
         'deleted' => false,
+        'hidden' => false,
         'updatedAt' => api_get_now_ms()
     );
 }
 
-function api_output_full_data(&$db) {
+function api_filter_employees_for_role($employees, $role) {
+    if ($role === 'admin' || $role === 'editor') {
+        return $employees;
+    }
+    $out = array();
+    foreach ($employees as $id => $emp) {
+        if (!is_array($emp)) continue;
+        if (isset($emp['hidden']) && $emp['hidden']) continue;
+        $out[$id] = $emp;
+    }
+    return $out;
+}
+
+function api_output_full_data(&$db, $role) {
+    $visible_employees = api_filter_employees_for_role($db['employees'], $role);
     echo '{"version":' . php4_json_encode($db['version'])
-        . ',"employees":' . php4_json_encode_object($db['employees'])
+        . ',"employees":' . php4_json_encode_object($visible_employees)
         . ',"lists":' . php4_json_encode($db['lists'])
         . ',"logs":' . php4_json_encode_object($db['logs'])
         . ',"users":' . php4_json_encode_object(api_sanitize_users_map($db['users']))
@@ -473,7 +488,7 @@ if ($action === 'public_expire') {
     }
     $public_employees = array();
     foreach ($db['employees'] as $id => $emp) {
-        if (!is_array($emp) || (isset($emp['deleted']) && $emp['deleted'])) {
+        if (!is_array($emp) || (isset($emp['deleted']) && $emp['deleted']) || (isset($emp['hidden']) && $emp['hidden'])) {
             continue;
         }
         $en = isset($emp['en']) ? (string)$emp['en'] : (isset($emp['EN']) ? (string)$emp['EN'] : '');
@@ -578,8 +593,8 @@ if ($action === 'version') {
 }
 
 if ($action === 'data') {
-    api_require_auth($db);
-    api_output_full_data($db);
+    $session = api_require_auth($db);
+    api_output_full_data($db, $session['role']);
 }
 
 if ($action === 'refresh_log' && $method === 'POST') {
@@ -587,7 +602,7 @@ if ($action === 'refresh_log' && $method === 'POST') {
     api_require_role($session, array('admin', 'editor'));
     api_add_log($db, 'DATA_UPDATE', $session['username'], array('action' => 'Manual data refresh'), null);
     api_save_db($db);
-    api_output_full_data($db);
+    api_output_full_data($db, $session['role']);
 }
 
 if ($action === 'employee_add' && $method === 'POST') {
@@ -629,10 +644,29 @@ if ($action === 'employee_edit' && $method === 'POST') {
         }
     }
     $emp['deleted'] = isset($old['deleted']) ? (bool)$old['deleted'] : false;
+    $emp['hidden'] = isset($old['hidden']) ? (bool)$old['hidden'] : false;
     $db['employees'][$id] = $emp;
     api_add_log($db, 'EDIT', $session['username'], array('employee' => $emp['name'], 'EN' => $emp['en']), $changes);
     api_save_db($db);
     api_send_json(array('ok' => true, 'id' => $id, 'employee' => $emp), 200, 'OK');
+}
+
+if ($action === 'employee_hide' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin', 'editor'));
+    $body = api_read_json_body();
+    $id = isset($body['id']) && is_string($body['id']) ? $body['id'] : '';
+    if (!api_is_safe_key($id) || !isset($db['employees'][$id])) {
+        api_send_error(404, 'Not Found', 'Employee not found');
+    }
+    $current_hidden = isset($db['employees'][$id]['hidden']) ? (bool)$db['employees'][$id]['hidden'] : false;
+    $next_hidden = isset($body['hidden']) ? (bool)$body['hidden'] : (!$current_hidden);
+    $db['employees'][$id]['hidden'] = $next_hidden;
+    $db['employees'][$id]['updatedAt'] = api_get_now_ms();
+    $emp = $db['employees'][$id];
+    api_add_log($db, $next_hidden ? 'HIDE' : 'UNHIDE', $session['username'], array('employee' => $emp['name'], 'EN' => isset($emp['en']) ? $emp['en'] : ''), null);
+    api_save_db($db);
+    api_send_json(array('ok' => true, 'id' => $id, 'hidden' => $next_hidden), 200, 'OK');
 }
 
 if ($action === 'employee_delete' && $method === 'POST') {

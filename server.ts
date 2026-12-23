@@ -41,6 +41,7 @@ interface EmployeeRecord {
   dohEmploy?: string;
   expire: string;
   deleted: boolean;
+  hidden?: boolean;
   updatedAt: number;
 }
 
@@ -356,6 +357,7 @@ function cleanEmployeeInput(body: Record<string, unknown>): EmployeeRecord | nul
     doh,
     expire,
     deleted: false,
+    hidden: false,
     updatedAt: Date.now(),
   };
 }
@@ -483,9 +485,22 @@ function requireRole(...roles: UserRole[]) {
   };
 }
 
-function getAllDataPayload() {
+function getEmployeesForRole(role?: UserRole): Record<string, EmployeeRecord> {
+  if (role === 'admin' || role === 'editor') {
+    return db.employees;
+  }
+  const visible: Record<string, EmployeeRecord> = {};
+  for (const [id, emp] of Object.entries(db.employees)) {
+    if (emp && !emp.hidden) {
+      visible[id] = emp;
+    }
+  }
+  return visible;
+}
+
+function getAllDataPayload(role?: UserRole) {
   return {
-    employees: db.employees,
+    employees: getEmployeesForRole(role),
     lists: db.lists,
     logs: db.logs,
     users: getSanitizedUsersMap(db.users),
@@ -514,7 +529,7 @@ app.get('/api/auth/status', (_req, res) => {
 // Public read-only expire check endpoint (active employees only, minimal fields)
 app.get('/api/public/expire', (_req, res) => {
   const publicEmployees = Object.values(db.employees)
-    .filter((emp) => emp && !emp.deleted)
+    .filter((emp) => emp && !emp.deleted && !emp.hidden)
     .map((emp) => ({
       en: String(emp.en ?? emp.EN ?? ''),
       name: String(emp.name ?? ''),
@@ -685,12 +700,12 @@ app.get('/api/events', requireAuth, (req: AuthenticatedRequest, res) => {
 });
 
 // Fetch all data
-app.get('/api/data', requireAuth, (_req, res) => {
-  res.json(getAllDataPayload());
+app.get('/api/data', requireAuth, (req: AuthenticatedRequest, res) => {
+  res.json(getAllDataPayload(req.session?.role));
 });
 
-app.get('/api/employees', requireAuth, (_req, res) => {
-  res.json(db.employees);
+app.get('/api/employees', requireAuth, (req: AuthenticatedRequest, res) => {
+  res.json(getEmployeesForRole(req.session?.role));
 });
 
 app.get('/api/lists', requireAuth, (_req, res) => {
@@ -710,7 +725,7 @@ app.post('/api/refresh-log', requireAuth, requireRole('admin', 'editor'), async 
   addLog('DATA_UPDATE', req.session!.username, { action: 'Manual data refresh' });
   await persistDatabase();
   broadcastChange(['logs']);
-  res.json({ ok: true, ...getAllDataPayload() });
+  res.json({ ok: true, ...getAllDataPayload(req.session?.role) });
 });
 
 // Add employee
@@ -763,6 +778,7 @@ app.put('/api/employees/:id', requireAuth, requireRole('admin', 'editor'), async
   }
 
   employee.deleted = Boolean(oldData.deleted);
+  employee.hidden = Boolean(oldData.hidden);
   db.employees[id] = employee;
   addLog(
     'EDIT',
@@ -774,6 +790,26 @@ app.put('/api/employees/:id', requireAuth, requireRole('admin', 'editor'), async
   await persistDatabase();
   broadcastChange(['employees', 'logs']);
   res.json({ id, employee });
+});
+
+// Hide / unhide employee (editor/admin only)
+app.post('/api/employees/:id/hide', requireAuth, requireRole('admin', 'editor'), async (req: AuthenticatedRequest, res) => {
+  const id = String(req.params.id || '');
+  const emp = isSafeKey(id) ? db.employees[id] : undefined;
+  if (!emp) {
+    res.status(404).json({ error: 'Employee not found' });
+    return;
+  }
+
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  const nextHidden = typeof body.hidden === 'boolean' ? body.hidden : !Boolean(emp.hidden);
+  emp.hidden = nextHidden;
+  emp.updatedAt = Date.now();
+  addLog(nextHidden ? 'HIDE' : 'UNHIDE', req.session!.username, { employee: emp.name, EN: emp.en || emp.EN });
+
+  await persistDatabase();
+  broadcastChange(['employees', 'logs']);
+  res.json({ ok: true, id, hidden: nextHidden });
 });
 
 // Soft delete employee
@@ -1007,6 +1043,7 @@ app.post('/api/admin/import', requireAuth, requireRole('admin'), async (req: Aut
         doh: String(e.doh ?? e.dohEmploy ?? ''),
         expire: String(e.expire ?? ''),
         deleted: Boolean(e.deleted),
+        hidden: Boolean(e.hidden),
         updatedAt: typeof e.updatedAt === 'number' ? e.updatedAt : Date.now(),
       };
       employeesCount += 1;

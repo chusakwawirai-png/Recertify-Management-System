@@ -1733,9 +1733,54 @@ header('Cache-Control: no-cache, no-store, must-revalidate');
             background: #fef2f2;
         }
 
+        .hidden-row {
+            opacity: 0.7;
+            background: #f1f5f9;
+        }
+
+        .hidden-badge {
+            display: inline-block;
+            margin-left: 0.35rem;
+            padding: 0.1rem 0.4rem;
+            border-radius: 6px;
+            font-size: 0.62rem;
+            font-weight: 600;
+            background: #fef3c7;
+            color: #92400e;
+            vertical-align: middle;
+        }
+
         .action-buttons {
             display: flex;
             gap: 0.25rem;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #employees .btn.btn-hide {
+            background: #f59e0b;
+            color: white;
+            padding: 0.3rem 0.45rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #employees .btn.btn-hide:hover {
+            background: #d97706;
+        }
+
+        #employees .btn.btn-unhide {
+            background: #0ea5e9;
+            color: white;
+            padding: 0.3rem 0.45rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #employees .btn.btn-unhide:hover {
+            background: #0284c7;
         }
 
         .btn-sm {
@@ -2092,6 +2137,10 @@ header('Cache-Control: no-cache, no-store, must-revalidate');
                                 <label>Show Deleted</label>
                                 <input type="checkbox" id="showDeleted">
                             </div>
+                            <div class="filter-group" id="showHiddenGroup" style="display: none;">
+                                <label>Show Hidden</label>
+                                <input type="checkbox" id="showHidden">
+                            </div>
                         </div>
 
                         <div id="employeeCount" style="margin-bottom: 1rem; padding: 1rem 1.25rem; background: linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 50%, #ddd6fe 100%); border-radius: 12px; border-left: 4px solid #7c3aed; font-weight: 500; color: #7c3aed; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.15); position: relative; overflow: hidden;">
@@ -2273,6 +2322,8 @@ header('Cache-Control: no-cache, no-store, must-revalidate');
                                     <option value="EDIT">Edit</option>
                                     <option value="DELETE">Delete</option>
                                     <option value="RESTORE">Restore</option>
+                                    <option value="HIDE">Hide</option>
+                                    <option value="UNHIDE">Unhide</option>
                                     <option value="LOGIN">Login</option>
                                     <option value="LOGOUT">Logout</option>
                                 </select>
