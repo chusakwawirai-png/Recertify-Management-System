@@ -77,6 +77,8 @@
     if (url === "/api/logs/delete-by-month") return postWith("logs_delete_month");
     if (url === "/api/employees" && method === "POST") return postWith("employee_add");
     if (url === "/api/users" && method === "POST") return postWith("user_add");
+    if (url === "/api/logo/upload" && method === "POST") return postWith("logo_upload");
+    if (url === "/api/logo/reset" && method === "POST") return postWith("logo_reset");
     let m = url.match(/^\/api\/employees\/([^/]+)\/delete$/);
     if (m) return postWith("employee_delete", { id: decodeURIComponent(m[1]) });
     m = url.match(/^\/api\/employees\/([^/]+)\/hide$/);
@@ -177,6 +179,7 @@
       { id: "showHiddenGroup", permission: "edit_employee" },
       { selector: '[data-page="users"]', permission: "manage_users" },
       { id: "addUserBtn", permission: "manage_users" },
+      { id: "uploadLogoBtn", permission: "manage_users" },
       { id: "deleteLogsBtn", permission: "delete_logs" }
     ];
     elementsToCheck.forEach(({ id, selector, permission }) => {
@@ -1627,6 +1630,133 @@
   function closeDeleteLogsModal() {
     el("deleteLogsModal").classList.remove("active");
   }
+  let pendingLogoDataUrl = "";
+  function getDefaultLogoUrl() {
+    const img = optEl("headerLogoImg");
+    return (img && img.getAttribute("data-default-logo")) || "";
+  }
+  function applyLogoUrlToDom(url) {
+    document.querySelectorAll(".app-logo-img").forEach((img) => {
+      img.setAttribute("src", url);
+    });
+    const preview = optEl("logoPreviewImg");
+    if (preview) preview.setAttribute("src", url);
+  }
+  function openLogoModal() {
+    if (!checkPermissionAndShow("manage_users")) return;
+    pendingLogoDataUrl = "";
+    const input = optEl("logoFileInput");
+    if (input) input.value = "";
+    const saveBtn = optEl("saveLogoBtn");
+    if (saveBtn) saveBtn.disabled = true;
+    const headerImg = optEl("headerLogoImg");
+    const preview = optEl("logoPreviewImg");
+    if (preview && headerImg) preview.setAttribute("src", headerImg.getAttribute("src") || "");
+    const info = optEl("logoFileInfo");
+    if (info) info.textContent = "\u0E23\u0E30\u0E1A\u0E1A\u0E08\u0E30\u0E22\u0E48\u0E2D\u0E02\u0E19\u0E32\u0E14\u0E23\u0E39\u0E1B\u0E43\u0E2B\u0E49\u0E2D\u0E31\u0E15\u0E42\u0E19\u0E21\u0E31\u0E15\u0E34 (\u0E2A\u0E39\u0E07\u0E2A\u0E38\u0E14 256\u00D7256 px) \u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E43\u0E2B\u0E49\u0E17\u0E38\u0E01\u0E40\u0E04\u0E23\u0E37\u0E48\u0E2D\u0E07\u0E42\u0E2B\u0E25\u0E14\u0E40\u0E23\u0E47\u0E27";
+    const modal = optEl("logoModal");
+    if (modal) modal.classList.add("active");
+  }
+  function closeLogoModal() {
+    const modal = optEl("logoModal");
+    if (modal) modal.classList.remove("active");
+  }
+  function handleLogoFileSelect(e) {
+    const file = e.target && e.target.files ? e.target.files[0] : null;
+    const saveBtn = optEl("saveLogoBtn");
+    const info = optEl("logoFileInfo");
+    const preview = optEl("logoPreviewImg");
+    pendingLogoDataUrl = "";
+    if (saveBtn) saveBtn.disabled = true;
+    if (!file) return;
+    if (!/^image\/(png|jpeg|gif|webp)$/i.test(file.type)) {
+      showNotification("\u0E23\u0E2D\u0E07\u0E23\u0E31\u0E1A\u0E40\u0E09\u0E1E\u0E32\u0E30\u0E44\u0E1F\u0E25\u0E4C PNG, JPG, GIF \u0E2B\u0E23\u0E37\u0E2D WebP \u0E40\u0E17\u0E48\u0E32\u0E19\u0E31\u0E49\u0E19", "error");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function() {
+      const img = new Image();
+      img.onload = function() {
+        const maxSize = 256;
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (w > maxSize || h > maxSize) {
+          const ratio = Math.min(maxSize / w, maxSize / h);
+          w = Math.max(1, Math.round(w * ratio));
+          h = Math.max(1, Math.round(h * ratio));
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          showNotification("\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E1B\u0E23\u0E30\u0E21\u0E27\u0E25\u0E1C\u0E25\u0E23\u0E39\u0E1B\u0E20\u0E32\u0E1E\u0E44\u0E14\u0E49", "error");
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        const outMime = /^image\/(png|webp)$/i.test(file.type) ? "image/png" : "image/jpeg";
+        let dataUrl = outMime === "image/png" ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.86);
+        if (dataUrl.length > 650000) {
+          dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+        }
+        const approxKB = Math.max(1, Math.round((dataUrl.length * 3) / 4 / 1024));
+        pendingLogoDataUrl = dataUrl;
+        if (preview) preview.setAttribute("src", dataUrl);
+        if (info) info.textContent = `\u0E1E\u0E23\u0E49\u0E2D\u0E21\u0E2D\u0E31\u0E1B\u0E42\u0E2B\u0E25\u0E14: ${w}\u00D7${h} px (\u0E1B\u0E23\u0E30\u0E21\u0E32\u0E13 ${approxKB} KB)`;
+        if (saveBtn) saveBtn.disabled = false;
+      };
+      img.onerror = function() {
+        showNotification("\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E2D\u0E48\u0E32\u0E19\u0E44\u0E1F\u0E25\u0E4C\u0E23\u0E39\u0E1B\u0E20\u0E32\u0E1E\u0E44\u0E14\u0E49", "error");
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  }
+  async function saveUploadedLogo() {
+    if (!checkPermissionAndShow("manage_users")) return;
+    if (!pendingLogoDataUrl) return;
+    const saveBtn = optEl("saveLogoBtn");
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      const res = await apiRequest("/api/logo/upload", {
+        method: "POST",
+        body: JSON.stringify({ dataUrl: pendingLogoDataUrl })
+      });
+      if (res && res.url) {
+        applyLogoUrlToDom(res.url);
+      }
+      if (res && res.log && res.log.id && res.log.entry) {
+        logs[res.log.id] = res.log.entry;
+        updateLogsTable();
+        updateLogFilters();
+      }
+      showNotification("\u0E2D\u0E31\u0E1B\u0E42\u0E2B\u0E25\u0E14\u0E42\u0E25\u0E42\u0E01\u0E49\u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27", "success");
+      closeLogoModal();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E2D\u0E31\u0E1B\u0E42\u0E2B\u0E25\u0E14\u0E42\u0E25\u0E42\u0E01\u0E49\u0E44\u0E14\u0E49";
+      showNotification(msg, "error");
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  }
+  async function resetDefaultLogo() {
+    if (!checkPermissionAndShow("manage_users")) return;
+    if (!await showModernConfirm("\u0E15\u0E49\u0E2D\u0E07\u0E01\u0E32\u0E23\u0E23\u0E35\u0E40\u0E0B\u0E47\u0E15\u0E42\u0E25\u0E42\u0E01\u0E49\u0E01\u0E25\u0E31\u0E1A\u0E40\u0E1B\u0E47\u0E19\u0E04\u0E48\u0E32\u0E40\u0E23\u0E34\u0E48\u0E21\u0E15\u0E49\u0E19\u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48?", "\u0E23\u0E35\u0E40\u0E0B\u0E47\u0E15\u0E42\u0E25\u0E42\u0E01\u0E49", "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01", "warning")) return;
+    try {
+      const res = await apiRequest("/api/logo/reset", { method: "POST" });
+      const def = getDefaultLogoUrl();
+      if (def) applyLogoUrlToDom(def);
+      if (res && res.log && res.log.id && res.log.entry) {
+        logs[res.log.id] = res.log.entry;
+        updateLogsTable();
+        updateLogFilters();
+      }
+      showNotification("\u0E23\u0E35\u0E40\u0E0B\u0E47\u0E15\u0E42\u0E25\u0E42\u0E01\u0E49\u0E01\u0E25\u0E31\u0E1A\u0E40\u0E1B\u0E47\u0E19\u0E04\u0E48\u0E32\u0E40\u0E23\u0E34\u0E48\u0E21\u0E15\u0E49\u0E19\u0E41\u0E25\u0E49\u0E27", "success");
+      closeLogoModal();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E23\u0E35\u0E40\u0E0B\u0E47\u0E15\u0E42\u0E25\u0E42\u0E01\u0E49\u0E44\u0E14\u0E49";
+      showNotification(msg, "error");
+    }
+  }
   function updateDeleteLogsPreview() {
     const year = el("deleteLogsYear").value;
     const month = el("deleteLogsMonth").value;
@@ -1897,6 +2027,7 @@
       searchEmployees,
       searchExpire,
       closeDeleteLogsModal,
+      closeLogoModal,
       updateDeleteLogsPreview,
       confirmDeleteLogs,
       clearLogFilters,
@@ -2007,6 +2138,14 @@
     });
     el("addEmployeeBtn").addEventListener("click", openAddEmployeeModal);
     el("addUserBtn").addEventListener("click", openAddUserModal);
+    const uploadLogoBtn = optEl("uploadLogoBtn");
+    if (uploadLogoBtn) uploadLogoBtn.addEventListener("click", openLogoModal);
+    const logoFileInput = optEl("logoFileInput");
+    if (logoFileInput) logoFileInput.addEventListener("change", handleLogoFileSelect);
+    const saveLogoBtn = optEl("saveLogoBtn");
+    if (saveLogoBtn) saveLogoBtn.addEventListener("click", () => void saveUploadedLogo());
+    const resetLogoBtn = optEl("resetLogoBtn");
+    if (resetLogoBtn) resetLogoBtn.addEventListener("click", () => void resetDefaultLogo());
     el("updateDataBtn").addEventListener("click", () => void updateDataFromFirebase());
     el("deleteLogsBtn").addEventListener("click", openDeleteLogsModal);
     el("empEN").addEventListener("input", function() {

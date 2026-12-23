@@ -88,6 +88,8 @@ const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_FILE = path.resolve(DATA_DIR, 'db.json');
+const LOGO_FILE = path.resolve(DATA_DIR, 'logo.json');
+const DEFAULT_LOGO_URL = 'https://i.pinimg.com/1200x/aa/0f/2b/aa0f2bd873a441d87e92e4c408031307.jpg';
 const DIST_DIR = path.resolve(process.cwd(), 'dist');
 const IS_PROD = process.env.NODE_ENV === 'production' || process.argv.includes('--prod');
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -546,6 +548,132 @@ app.get('/api/public/expire', (_req, res) => {
     version: Date.now(),
     employees: publicEmployees,
   });
+});
+
+interface StoredLogo {
+  mime: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp';
+  data: string;
+  version: number;
+}
+
+function readStoredLogo(): StoredLogo | null {
+  try {
+    if (!fs.existsSync(LOGO_FILE)) return null;
+    const raw = fs.readFileSync(LOGO_FILE, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<StoredLogo>;
+    const allowed = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+    if (!parsed || typeof parsed.data !== 'string' || typeof parsed.mime !== 'string' || !allowed.has(parsed.mime)) {
+      return null;
+    }
+    return {
+      mime: parsed.mime as StoredLogo['mime'],
+      data: parsed.data,
+      version: typeof parsed.version === 'number' ? parsed.version : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+app.get('/api/logo/info', (_req, res) => {
+  const logo = readStoredLogo();
+  if (!logo) {
+    res.json({ custom: false, url: DEFAULT_LOGO_URL });
+    return;
+  }
+  res.json({ custom: true, url: `/api/logo?v=${logo.version}`, version: logo.version });
+});
+
+app.get('/api/logo', (req, res) => {
+  const logo = readStoredLogo();
+  if (!logo) {
+    res.redirect(302, DEFAULT_LOGO_URL);
+    return;
+  }
+  const etag = `"${crypto.createHash('md5').update(logo.data).digest('hex')}"`;
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.setHeader('ETag', etag);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (req.headers['if-none-match'] === etag) {
+    res.status(304).end();
+    return;
+  }
+  const bin = Buffer.from(logo.data, 'base64');
+  res.setHeader('Content-Type', logo.mime);
+  res.setHeader('Content-Length', String(bin.length));
+  res.send(bin);
+});
+
+app.post('/api/logo/upload', requireAuth, requireRole('admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const dataUrl = typeof body.dataUrl === 'string' ? body.dataUrl.trim() : '';
+    const match = dataUrl.match(/^data:image\/(png|jpeg|jpg|gif|webp);base64,(.+)$/is);
+    if (!match) {
+      res.status(400).json({ error: 'รองรับเฉพาะไฟล์ภาพ PNG, JPG, GIF หรือ WebP เท่านั้น' });
+      return;
+    }
+    const b64 = match[2].replace(/\s+/g, '');
+    if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64)) {
+      res.status(400).json({ error: 'ข้อมูลรูปภาพไม่ถูกต้อง' });
+      return;
+    }
+    const bin = Buffer.from(b64, 'base64');
+    if (bin.length < 16) {
+      res.status(400).json({ error: 'ข้อมูลรูปภาพไม่ถูกต้อง' });
+      return;
+    }
+    if (bin.length > 524288) {
+      res.status(400).json({ error: 'ขนาดรูปภาพต้องไม่เกิน 512 KB' });
+      return;
+    }
+    let detectedMime: StoredLogo['mime'] | null = null;
+    if (bin.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+      detectedMime = 'image/png';
+    } else if (bin[0] === 0xff && bin[1] === 0xd8 && bin[2] === 0xff) {
+      detectedMime = 'image/jpeg';
+    } else if (bin.subarray(0, 6).toString('ascii') === 'GIF87a' || bin.subarray(0, 6).toString('ascii') === 'GIF89a') {
+      detectedMime = 'image/gif';
+    } else if (bin.length >= 12 && bin.subarray(0, 4).toString('ascii') === 'RIFF' && bin.subarray(8, 12).toString('ascii') === 'WEBP') {
+      detectedMime = 'image/webp';
+    }
+    if (!detectedMime) {
+      res.status(400).json({ error: 'ไฟล์ที่อัปโหลดไม่ใช่รูปภาพ PNG, JPG, GIF หรือ WebP ที่ถูกต้อง' });
+      return;
+    }
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    const version = Date.now();
+    const record: StoredLogo = {
+      mime: detectedMime,
+      data: bin.toString('base64'),
+      version,
+    };
+    fs.writeFileSync(LOGO_FILE, JSON.stringify(record), 'utf8');
+    addLog('LOGO_UPDATE', req.session!.username, { mime: detectedMime, sizeKB: Math.ceil(bin.length / 1024) });
+    await persistDatabase();
+    broadcastChange(['logs']);
+    res.json({ ok: true, url: `/api/logo?v=${version}`, version });
+  } catch (err) {
+    console.error('Logo upload error:', err);
+    res.status(500).json({ error: 'ไม่สามารถบันทึกไฟล์โลโก้ได้' });
+  }
+});
+
+app.post('/api/logo/reset', requireAuth, requireRole('admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    if (fs.existsSync(LOGO_FILE)) {
+      fs.unlinkSync(LOGO_FILE);
+    }
+    addLog('LOGO_RESET', req.session!.username, { action: 'Reset logo to default' });
+    await persistDatabase();
+    broadcastChange(['logs']);
+    res.json({ ok: true, url: DEFAULT_LOGO_URL });
+  } catch (err) {
+    console.error('Logo reset error:', err);
+    res.status(500).json({ error: 'ไม่สามารถรีเซ็ตโลโก้ได้' });
+  }
 });
 
 // One-time first-run admin setup

@@ -3,6 +3,9 @@ header('Content-Type: text/html; charset=UTF-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-cache, no-store, must-revalidate');
 header('Pragma: no-cache');
+$default_logo_url = 'https://i.pinimg.com/1200x/aa/0f/2b/aa0f2bd873a441d87e92e4c408031307.jpg';
+$logo_file_path = dirname(__FILE__) . '/../data/logo.php';
+$logo_url = file_exists($logo_file_path) ? ('../api.php?action=logo&v=' . @filemtime($logo_file_path)) : $default_logo_url;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -566,7 +569,7 @@ header('Pragma: no-cache');
 <body>
     <header class="header">
         <div class="header-left">
-            <img src="https://i.pinimg.com/1200x/aa/0f/2b/aa0f2bd873a441d87e92e4c408031307.jpg"
+            <img src="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>"
                  alt="Logo"
                  style="width: 55px; height: 55px; border-radius: 50%; object-fit: cover; box-shadow: 0 8px 8px rgba(0,0,0,0.2);">
             <div>

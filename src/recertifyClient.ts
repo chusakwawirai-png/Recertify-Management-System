@@ -219,6 +219,7 @@ function updateUIBasedOnRole(): void {
     { id: 'showHiddenGroup', permission: 'edit_employee' },
     { selector: '[data-page="users"]', permission: 'manage_users' },
     { id: 'addUserBtn', permission: 'manage_users' },
+    { id: 'uploadLogoBtn', permission: 'manage_users' },
     { id: 'deleteLogsBtn', permission: 'delete_logs' },
   ];
 
@@ -2040,6 +2041,129 @@ function closeDeleteLogsModal(): void {
   el<HTMLElement>('deleteLogsModal').classList.remove('active');
 }
 
+let pendingLogoDataUrl = '';
+
+function getDefaultLogoUrl(): string {
+  const img = optEl<HTMLImageElement>('headerLogoImg');
+  return img?.getAttribute('data-default-logo') || '';
+}
+
+function applyLogoUrlToDom(url: string): void {
+  document.querySelectorAll<HTMLImageElement>('.app-logo-img').forEach((img) => {
+    img.setAttribute('src', url);
+  });
+  const preview = optEl<HTMLImageElement>('logoPreviewImg');
+  if (preview) preview.setAttribute('src', url);
+}
+
+function openLogoModal(): void {
+  if (!checkPermissionAndShow('manage_users')) return;
+  pendingLogoDataUrl = '';
+  const input = optEl<HTMLInputElement>('logoFileInput');
+  if (input) input.value = '';
+  const saveBtn = optEl<HTMLButtonElement>('saveLogoBtn');
+  if (saveBtn) saveBtn.disabled = true;
+  const headerImg = optEl<HTMLImageElement>('headerLogoImg');
+  const preview = optEl<HTMLImageElement>('logoPreviewImg');
+  if (preview && headerImg) preview.setAttribute('src', headerImg.getAttribute('src') || '/api/logo');
+  const info = optEl<HTMLElement>('logoFileInfo');
+  if (info) info.textContent = 'ระบบจะย่อขนาดรูปให้อัตโนมัติ (สูงสุด 256×256 px) เพื่อให้ทุกเครื่องโหลดเร็ว';
+  const modal = optEl<HTMLElement>('logoModal');
+  if (modal) modal.classList.add('active');
+}
+
+function closeLogoModal(): void {
+  const modal = optEl<HTMLElement>('logoModal');
+  if (modal) modal.classList.remove('active');
+}
+
+function handleLogoFileSelect(e: Event): void {
+  const target = e.target as HTMLInputElement | null;
+  const file = target?.files ? target.files[0] : null;
+  const saveBtn = optEl<HTMLButtonElement>('saveLogoBtn');
+  const info = optEl<HTMLElement>('logoFileInfo');
+  const preview = optEl<HTMLImageElement>('logoPreviewImg');
+  pendingLogoDataUrl = '';
+  if (saveBtn) saveBtn.disabled = true;
+  if (!file) return;
+  if (!/^image\/(png|jpeg|gif|webp)$/i.test(file.type)) {
+    showNotification('รองรับเฉพาะไฟล์ PNG, JPG, GIF หรือ WebP เท่านั้น', 'error');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const maxSize = 256;
+      let w = img.naturalWidth || img.width;
+      let h = img.naturalHeight || img.height;
+      if (w > maxSize || h > maxSize) {
+        const ratio = Math.min(maxSize / w, maxSize / h);
+        w = Math.max(1, Math.round(w * ratio));
+        h = Math.max(1, Math.round(h * ratio));
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        showNotification('ไม่สามารถประมวลผลรูปภาพได้', 'error');
+        return;
+      }
+      ctx.drawImage(img, 0, 0, w, h);
+      const outMime = /^image\/(png|webp)$/i.test(file.type) ? 'image/png' : 'image/jpeg';
+      let dataUrl = outMime === 'image/png' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.86);
+      if (dataUrl.length > 650000) {
+        dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+      }
+      const approxKB = Math.max(1, Math.round((dataUrl.length * 3) / 4 / 1024));
+      pendingLogoDataUrl = dataUrl;
+      if (preview) preview.setAttribute('src', dataUrl);
+      if (info) info.textContent = `พร้อมอัปโหลด: ${w}×${h} px (ประมาณ ${approxKB} KB)`;
+      if (saveBtn) saveBtn.disabled = false;
+    };
+    img.onerror = () => {
+      showNotification('ไม่สามารถอ่านไฟล์รูปภาพได้', 'error');
+    };
+    img.src = String(reader.result || '');
+  };
+  reader.readAsDataURL(file);
+}
+
+async function saveUploadedLogo(): Promise<void> {
+  if (!checkPermissionAndShow('manage_users')) return;
+  if (!pendingLogoDataUrl) return;
+  const saveBtn = optEl<HTMLButtonElement>('saveLogoBtn');
+  if (saveBtn) saveBtn.disabled = true;
+  try {
+    const res = await apiRequest<{ ok: boolean; url?: string }>('/api/logo/upload', {
+      method: 'POST',
+      body: JSON.stringify({ dataUrl: pendingLogoDataUrl }),
+    });
+    if (res?.url) applyLogoUrlToDom(res.url);
+    showNotification('อัปโหลดโลโก้เรียบร้อยแล้ว', 'success');
+    closeLogoModal();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'ไม่สามารถอัปโหลดโลโก้ได้';
+    showNotification(msg, 'error');
+    if (saveBtn) saveBtn.disabled = false;
+  }
+}
+
+async function resetDefaultLogo(): Promise<void> {
+  if (!checkPermissionAndShow('manage_users')) return;
+  if (!(await showModernConfirm('ต้องการรีเซ็ตโลโก้กลับเป็นค่าเริ่มต้นหรือไม่?', 'รีเซ็ตโลโก้', 'ยกเลิก', 'warning'))) return;
+  try {
+    const res = await apiRequest<{ ok: boolean; url?: string }>('/api/logo/reset', { method: 'POST' });
+    applyLogoUrlToDom(res?.url || getDefaultLogoUrl());
+    showNotification('รีเซ็ตโลโก้กลับเป็นค่าเริ่มต้นแล้ว', 'success');
+    closeLogoModal();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'ไม่สามารถรีเซ็ตโลโก้ได้';
+    showNotification(msg, 'error');
+  }
+}
+
 function updateDeleteLogsPreview(): void {
   const year = el<HTMLSelectElement>('deleteLogsYear').value;
   const month = el<HTMLSelectElement>('deleteLogsMonth').value;
@@ -2348,6 +2472,7 @@ export function initRecertifyApp(): void {
     searchEmployees,
     searchExpire,
     closeDeleteLogsModal,
+    closeLogoModal,
     updateDeleteLogsPreview,
     confirmDeleteLogs,
     clearLogFilters,
@@ -2484,6 +2609,14 @@ export function initRecertifyApp(): void {
   // Main action buttons
   el<HTMLButtonElement>('addEmployeeBtn').addEventListener('click', openAddEmployeeModal);
   el<HTMLButtonElement>('addUserBtn').addEventListener('click', openAddUserModal);
+  const uploadLogoBtn = optEl<HTMLButtonElement>('uploadLogoBtn');
+  if (uploadLogoBtn) uploadLogoBtn.addEventListener('click', openLogoModal);
+  const logoFileInput = optEl<HTMLInputElement>('logoFileInput');
+  if (logoFileInput) logoFileInput.addEventListener('change', handleLogoFileSelect);
+  const saveLogoBtn = optEl<HTMLButtonElement>('saveLogoBtn');
+  if (saveLogoBtn) saveLogoBtn.addEventListener('click', () => void saveUploadedLogo());
+  const resetLogoBtn = optEl<HTMLButtonElement>('resetLogoBtn');
+  if (resetLogoBtn) resetLogoBtn.addEventListener('click', () => void resetDefaultLogo());
   el<HTMLButtonElement>('updateDataBtn').addEventListener('click', () => void updateDataFromFirebase());
   el<HTMLButtonElement>('deleteLogsBtn').addEventListener('click', openDeleteLogsModal);
 

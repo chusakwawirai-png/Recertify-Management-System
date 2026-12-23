@@ -15,7 +15,10 @@
     <div id="loginContainer" class="login-container">
         <div class="login-card">
             <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 2rem;">
-                <img src="https://i.pinimg.com/1200x/aa/0f/2b/aa0f2bd873a441d87e92e4c408031307.jpg" 
+                <img id="loginLogoImg"
+                     class="app-logo-img"
+                     src="/api/logo"
+                     data-default-logo="https://i.pinimg.com/1200x/aa/0f/2b/aa0f2bd873a441d87e92e4c408031307.jpg"
                      alt="Logo" 
                      style="width: 210px; height: 210px; border-radius: 50%; object-fit: cover; box-shadow: 0 12px 30px rgba(161, 107, 107, 0.4); margin-bottom: 1rem; border: 3px solid rgba(170, 60, 60, 0.9);">
                 <h1 style="
@@ -72,7 +75,10 @@
         <!-- Header -->
         <header class="header">
             <div style="display: flex; align-items: center; gap: 1rem;">
-                <img src="https://i.pinimg.com/1200x/aa/0f/2b/aa0f2bd873a441d87e92e4c408031307.jpg" 
+                <img id="headerLogoImg"
+                     class="app-logo-img"
+                     src="/api/logo"
+                     data-default-logo="https://i.pinimg.com/1200x/aa/0f/2b/aa0f2bd873a441d87e92e4c408031307.jpg"
                      alt="Logo" 
                      style="width: 55px; height: 55px; border-radius: 50%; object-fit: cover; box-shadow: 0 8px 8px rgba(0,0,0,0.2);">
                 <h1>Certification System 2.0</h1>
@@ -598,7 +604,10 @@
                 <div class="card">
                     <div class="card-header">
                         <h2 class="card-title">User Management</h2>
-                        <button id="addUserBtn" class="btn">Add User</button>
+                        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                            <button id="uploadLogoBtn" type="button" class="btn btn-secondary">🖼️ Upload Logo</button>
+                            <button id="addUserBtn" class="btn">Add User</button>
+                        </div>
                     </div>
                     <div class="card-content">
                         <div id="usersCount" style="margin-bottom: 1rem; padding: 1rem 1.25rem; background: linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 50%, #ddd6fe 100%); border-radius: 12px; border-left: 4px solid #7c3aed; font-weight: 500; color: #7c3aed; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.15); position: relative; overflow: hidden;">
@@ -1006,6 +1015,38 @@
             </div>
         </div>
     </div>
+    <!-- Upload Logo Modal -->
+    <div id="logoModal" class="modal">
+        <div class="modal-content" style="max-width: 480px;">
+            <div class="modal-header">
+                <h3 class="modal-title">🖼️ Upload System Logo</h3>
+                <button class="close-btn" type="button" onclick="closeLogoModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="text-align: center; margin-bottom: 1.25rem;">
+                    <img id="logoPreviewImg"
+                         src="/api/logo"
+                         alt="Logo Preview"
+                         style="width: 130px; height: 130px; border-radius: 50%; object-fit: cover; border: 3px solid #cbd5e1; box-shadow: 0 8px 20px rgba(0,0,0,0.12);">
+                    <div id="logoFileInfo" style="margin-top: 0.65rem; font-size: 0.85rem; color: #64748b;">
+                        ระบบจะย่อขนาดรูปให้อัตโนมัติ (สูงสุด 256×256 px) เพื่อให้ทุกเครื่องโหลดเร็ว
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="logoFileInput">เลือกไฟล์รูปภาพ (PNG, JPG, GIF, WebP)</label>
+                    <input type="file" id="logoFileInput" accept="image/png,image/jpeg,image/gif,image/webp">
+                </div>
+                <div style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid #e2e8f0; display: flex; gap: 0.75rem; justify-content: space-between; flex-wrap: wrap;">
+                    <button type="button" id="resetLogoBtn" class="btn btn-secondary btn-sm">↩ Reset Default</button>
+                    <div style="display: flex; gap: 0.75rem;">
+                        <button type="button" class="btn btn-secondary" onclick="closeLogoModal()">ยกเลิก</button>
+                        <button type="button" id="saveLogoBtn" class="btn" disabled>💾 บันทึกโลโก้</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

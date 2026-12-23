@@ -16,6 +16,7 @@ define('DATA_DIR', dirname(__FILE__) . '/data');
 define('DB_FILE', DATA_DIR . '/db.php');
 define('SESSIONS_FILE', DATA_DIR . '/sessions.php');
 define('VERSION_FILE', DATA_DIR . '/version.php');
+define('LOGO_FILE', DATA_DIR . '/logo.php');
 define('PHP_DATA_GUARD', "<?php header('HTTP/1.0 403 Forbidden'); exit; ?>\n");
 define('SESSION_TTL', 86400);
 define('SALTED_ROUNDS', 5);
@@ -508,6 +509,35 @@ function api_output_full_data(&$db, $role) {
 $action = isset($_GET['action']) ? trim($_GET['action']) : '';
 $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
 
+if ($action === 'logo') {
+    if (!file_exists(LOGO_FILE)) {
+        api_send_error(404, 'Not Found', 'Logo not uploaded');
+    }
+    $logo = api_read_guarded_data(LOGO_FILE, null);
+    if (!is_array($logo) || !isset($logo['mime']) || !isset($logo['data'])) {
+        api_send_error(404, 'Not Found', 'Logo not found');
+    }
+    $allowed_mimes = array('image/png', 'image/jpeg', 'image/gif', 'image/webp');
+    if (!in_array($logo['mime'], $allowed_mimes, true)) {
+        api_send_error(404, 'Not Found', 'Invalid logo');
+    }
+    $etag = '"' . md5($logo['data']) . '"';
+    $inm = isset($_SERVER['HTTP_IF_NONE_MATCH']) ? trim($_SERVER['HTTP_IF_NONE_MATCH']) : '';
+    header('Cache-Control: public, max-age=86400');
+    header('Pragma: public');
+    header('ETag: ' . $etag);
+    header('X-Content-Type-Options: nosniff');
+    if ($inm === $etag) {
+        api_send_status(304, 'Not Modified');
+        exit;
+    }
+    $bin = base64_decode($logo['data']);
+    header('Content-Type: ' . $logo['mime']);
+    header('Content-Length: ' . strlen($bin));
+    echo $bin;
+    exit;
+}
+
 if ($action === 'version') {
     api_require_session_only();
     $fast_ver = api_read_version_fast();
@@ -909,6 +939,62 @@ if ($action === 'export') {
         . ',"users":' . php4_json_encode_object(api_sanitize_users_map($db['users']))
         . '}';
     exit;
+}
+
+if ($action === 'logo_upload' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin'));
+    $body = api_read_json_body();
+    $data_url = isset($body['dataUrl']) && is_string($body['dataUrl']) ? trim($body['dataUrl']) : '';
+    if (!preg_match('/^data:image\/(png|jpeg|jpg|gif|webp);base64,(.+)$/is', $data_url, $matches)) {
+        api_send_error(400, 'Bad Request', 'รองรับเฉพาะไฟล์ภาพ PNG, JPG, GIF หรือ WebP เท่านั้น');
+    }
+    $b64 = preg_replace('/\s+/', '', $matches[2]);
+    if ($b64 === '' || !preg_match('/^[A-Za-z0-9+\/=]+$/', $b64)) {
+        api_send_error(400, 'Bad Request', 'ข้อมูลรูปภาพไม่ถูกต้อง');
+    }
+    $bin = base64_decode($b64);
+    if ($bin === false || strlen($bin) < 16) {
+        api_send_error(400, 'Bad Request', 'ข้อมูลรูปภาพไม่ถูกต้อง');
+    }
+    if (strlen($bin) > 524288) {
+        api_send_error(400, 'Bad Request', 'ขนาดรูปภาพต้องไม่เกิน 512 KB');
+    }
+    $detected_mime = '';
+    if (substr($bin, 0, 8) === "\x89PNG\r\n\x1a\n") {
+        $detected_mime = 'image/png';
+    } else if (substr($bin, 0, 3) === "\xFF\xD8\xFF") {
+        $detected_mime = 'image/jpeg';
+    } else if (substr($bin, 0, 6) === 'GIF87a' || substr($bin, 0, 6) === 'GIF89a') {
+        $detected_mime = 'image/gif';
+    } else if (strlen($bin) >= 12 && substr($bin, 0, 4) === 'RIFF' && substr($bin, 8, 4) === 'WEBP') {
+        $detected_mime = 'image/webp';
+    } else {
+        api_send_error(400, 'Bad Request', 'ไฟล์ที่อัปโหลดไม่ใช่รูปภาพ PNG, JPG, GIF หรือ WebP ที่ถูกต้อง');
+    }
+    $ver = (int)time();
+    $payload = array(
+        'mime' => $detected_mime,
+        'data' => base64_encode($bin),
+        'version' => $ver
+    );
+    if (!api_write_guarded_data(LOGO_FILE, $payload)) {
+        api_send_error(500, 'Internal Server Error', 'ไม่สามารถบันทึกไฟล์โลโก้ได้ กรุณาตรวจสอบสิทธิ์เขียนโฟลเดอร์ data/');
+    }
+    $log = api_add_log($db, 'LOGO_UPDATE', $session['username'], array('mime' => $detected_mime, 'sizeKB' => (int)ceil(strlen($bin) / 1024)), null);
+    api_save_db($db);
+    api_send_json(array('ok' => true, 'url' => 'api.php?action=logo&v=' . $ver, 'version' => $ver, 'log' => $log), 200, 'OK');
+}
+
+if ($action === 'logo_reset' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin'));
+    if (file_exists(LOGO_FILE)) {
+        @unlink(LOGO_FILE);
+    }
+    $log = api_add_log($db, 'LOGO_RESET', $session['username'], array('action' => 'Reset logo to default'), null);
+    api_save_db($db);
+    api_send_json(array('ok' => true, 'version' => $db['version'], 'log' => $log), 200, 'OK');
 }
 
 api_send_error(404, 'Not Found', 'Unknown API action');
