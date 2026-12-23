@@ -323,7 +323,7 @@ function api_require_role($session, $allowed_roles) {
 function api_sanitize_user($username, $u) {
     $role = (isset($u['role']) && api_is_valid_role($u['role'])) ? $u['role'] : 'viewer';
     return array(
-        'username' => $username,
+        'username' => (string)$username,
         'role' => $role,
         'fullName' => isset($u['fullName']) ? (string)$u['fullName'] : '',
         'profilePicture' => api_sanitize_url(isset($u['profilePicture']) ? $u['profilePicture'] : ''),
@@ -347,6 +347,9 @@ function api_verify_password($password, $user) {
         return array('valid' => false, 'needsUpgrade' => false);
     }
     $algo = isset($user['algo']) ? $user['algo'] : 'legacy-sha256';
+    if ($algo === 'scrypt') {
+        return array('valid' => false, 'needsUpgrade' => false, 'unsupportedAlgo' => true);
+    }
     if ($algo === 'salted-sha256-v1' && isset($user['salt']) && $user['salt'] !== '') {
         $calc = php4_hash_salted($password, $user['salt'], SALTED_ROUNDS);
         return array('valid' => php4_str_equals($calc, $user['hash']), 'needsUpgrade' => false);
@@ -507,6 +510,9 @@ if ($action === 'login' && $method === 'POST') {
         api_send_error(401, 'Unauthorized', 'Invalid username or password');
     }
     $check = api_verify_password($password, $db['users'][$username]);
+    if (isset($check['unsupportedAlgo']) && $check['unsupportedAlgo']) {
+        api_send_error(401, 'Unauthorized', 'บัญชีนี้ถูกเข้ารหัสแบบ Node.js (scrypt) กรุณาล็อกอินด้วย admin / 222633 / 269100 แล้วตั้งรหัสผ่านใหม่ให้บัญชีนี้ในหน้า User Management');
+    }
     if (!$check['valid']) {
         api_send_error(401, 'Unauthorized', 'Invalid username or password');
     }

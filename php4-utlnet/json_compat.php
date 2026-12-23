@@ -15,15 +15,15 @@ function php4_json_escape_string($str) {
             $out .= '\\"';
         } else if ($ch === '\\') {
             $out .= '\\\\';
-        } else if ($ch === "\b") {
+        } else if ($ord === 8) {
             $out .= '\\b';
-        } else if ($ch === "\f") {
+        } else if ($ord === 12) {
             $out .= '\\f';
-        } else if ($ch === "\n") {
+        } else if ($ord === 10) {
             $out .= '\\n';
-        } else if ($ch === "\r") {
+        } else if ($ord === 13) {
             $out .= '\\r';
-        } else if ($ch === "\t") {
+        } else if ($ord === 9) {
             $out .= '\\t';
         } else if ($ord < 0x20) {
             $out .= sprintf('\\u%04x', $ord);
@@ -56,10 +56,17 @@ function php4_json_encode($value) {
         return (string)$value;
     }
     if (is_float($value)) {
-        if (is_nan($value) || is_infinite($value)) {
+        if ($value != $value) {
             return '0';
         }
-        return rtrim(sprintf('%.14G', $value));
+        $s = (string)$value;
+        if (strpos($s, 'INF') !== false || strpos($s, 'NAN') !== false || strpos($s, 'inf') !== false || strpos($s, 'nan') !== false) {
+            return '0';
+        }
+        if (floor($value) == $value) {
+            return sprintf('%.0f', $value);
+        }
+        return str_replace(',', '.', $s);
     }
     if (is_string($value)) {
         return php4_json_escape_string($value);
@@ -148,9 +155,9 @@ function php4_json_parse_string($str, &$pos, $len) {
             } else if ($esc === '/') {
                 $out .= '/';
             } else if ($esc === 'b') {
-                $out .= "\b";
+                $out .= chr(8);
             } else if ($esc === 'f') {
-                $out .= "\f";
+                $out .= chr(12);
             } else if ($esc === 'n') {
                 $out .= "\n";
             } else if ($esc === 'r') {

@@ -104,10 +104,12 @@
     const response = await fetch(url, { ...options, headers });
     const text = await response.text();
     let data = {};
+    let parseFailed = false;
     if (text) {
       try {
         data = JSON.parse(text);
       } catch (e) {
+        parseFailed = true;
         data = {};
       }
     }
@@ -117,6 +119,10 @@
       }
       const message = typeof data.error === "string" ? data.error : `Request failed (${response.status})`;
       throw new Error(message);
+    }
+    if (parseFailed || !text) {
+      const snippet = text ? text.slice(0, 180) : "(empty response)";
+      throw new Error(`Invalid JSON from server: ${snippet}`);
     }
     return data;
   }
