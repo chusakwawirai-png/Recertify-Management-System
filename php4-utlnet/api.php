@@ -15,6 +15,7 @@ require_once dirname(__FILE__) . '/json_compat.php';
 define('DATA_DIR', dirname(__FILE__) . '/data');
 define('DB_FILE', DATA_DIR . '/db.php');
 define('SESSIONS_FILE', DATA_DIR . '/sessions.php');
+define('VERSION_FILE', DATA_DIR . '/version.php');
 define('PHP_DATA_GUARD', "<?php header('HTTP/1.0 403 Forbidden'); exit; ?>\n");
 define('SESSION_TTL', 86400);
 define('SALTED_ROUNDS', 5);
@@ -62,7 +63,7 @@ function api_read_guarded_data($file_path, $default_data) {
     @flock($fp, LOCK_SH);
     $raw = '';
     while (!feof($fp)) {
-        $chunk = fread($fp, 8192);
+        $chunk = fread($fp, 65536);
         if ($chunk === false) {
             break;
         }
@@ -137,11 +138,56 @@ function api_load_db() {
     return $db;
 }
 
+function api_write_version_file($version) {
+    $v = (int)$version;
+    $tmp = VERSION_FILE . '.tmp.' . getmypid() . '.' . mt_rand(1000, 9999);
+    $fp = @fopen($tmp, 'wb');
+    if (!$fp) {
+        return false;
+    }
+    @fwrite($fp, PHP_DATA_GUARD . $v);
+    @fclose($fp);
+    if (!@rename($tmp, VERSION_FILE)) {
+        $fp2 = @fopen(VERSION_FILE, 'wb');
+        if ($fp2) {
+            @fwrite($fp2, PHP_DATA_GUARD . $v);
+            @fclose($fp2);
+        }
+        @unlink($tmp);
+    }
+    return true;
+}
+
+function api_read_version_fast() {
+    if (!file_exists(VERSION_FILE)) {
+        return null;
+    }
+    $fp = @fopen(VERSION_FILE, 'rb');
+    if (!$fp) {
+        return null;
+    }
+    $raw = @fread($fp, 256);
+    @fclose($fp);
+    if ($raw === false) {
+        return null;
+    }
+    $nl = strpos($raw, "\n");
+    if ($nl === false) {
+        return null;
+    }
+    $v = trim(substr($raw, $nl + 1));
+    if ($v === '' || !preg_match('/^\d+$/', $v)) {
+        return null;
+    }
+    return (int)$v;
+}
+
 function api_save_db(&$db) {
     $db['version'] = (int)time();
     if (!api_write_guarded_data(DB_FILE, $db)) {
         api_send_error(500, 'Internal Server Error', 'ไม่สามารถเขียนไฟล์ data/db.php ได้ กรุณาตั้งสิทธิ์เขียนโฟลเดอร์ data/ (chmod 775 data && chmod 664 data/db.php data/sessions.php หรือแจ้ง IT)');
     }
+    api_write_version_file($db['version']);
 }
 
 function api_get_now_ms() {
@@ -294,6 +340,18 @@ function api_create_session($username, $role) {
     return $token;
 }
 
+function api_require_session_only() {
+    $token = api_get_token();
+    if ($token === '') {
+        api_send_error(401, 'Unauthorized', 'Unauthorized');
+    }
+    $sessions = api_load_sessions();
+    if (!isset($sessions[$token])) {
+        api_send_error(401, 'Unauthorized', 'Session expired');
+    }
+    return $sessions[$token];
+}
+
 function api_require_auth(&$db) {
     $token = api_get_token();
     if ($token === '') {
@@ -374,6 +432,7 @@ function api_add_log(&$db, $type, $by, $payload, $changes) {
         $entry['changes'] = $changes;
     }
     $db['logs'][$id] = $entry;
+    return array('id' => $id, 'entry' => $entry);
 }
 
 function api_str_field($body, $key, $fallback_key, $upper) {
@@ -448,6 +507,18 @@ function api_output_full_data(&$db, $role) {
 /* Route dispatch */
 $action = isset($_GET['action']) ? trim($_GET['action']) : '';
 $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
+
+if ($action === 'version') {
+    api_require_session_only();
+    $fast_ver = api_read_version_fast();
+    if ($fast_ver !== null) {
+        api_send_json(array('version' => $fast_ver), 200, 'OK');
+    }
+    $db = api_load_db();
+    api_write_version_file($db['version']);
+    api_send_json(array('version' => $db['version']), 200, 'OK');
+}
+
 $db = api_load_db();
 
 if ($action === 'auth_status') {
@@ -587,11 +658,6 @@ if ($action === 'logout' && $method === 'POST') {
     api_send_json(array('ok' => true), 200, 'OK');
 }
 
-if ($action === 'version') {
-    api_require_auth($db);
-    api_send_json(array('version' => $db['version']), 200, 'OK');
-}
-
 if ($action === 'data') {
     $session = api_require_auth($db);
     api_output_full_data($db, $session['role']);
@@ -615,9 +681,9 @@ if ($action === 'employee_add' && $method === 'POST') {
     }
     $id = api_generate_id('emp');
     $db['employees'][$id] = $emp;
-    api_add_log($db, 'ADD', $session['username'], array('employee' => $emp['name'], 'EN' => $emp['en']), null);
+    $log = api_add_log($db, 'ADD', $session['username'], array('employee' => $emp['name'], 'EN' => $emp['en']), null);
     api_save_db($db);
-    api_send_json(array('ok' => true, 'id' => $id, 'employee' => $emp), 200, 'OK');
+    api_send_json(array('ok' => true, 'id' => $id, 'employee' => $emp, 'log' => $log, 'version' => $db['version']), 200, 'OK');
 }
 
 if ($action === 'employee_edit' && $method === 'POST') {
@@ -646,9 +712,9 @@ if ($action === 'employee_edit' && $method === 'POST') {
     $emp['deleted'] = isset($old['deleted']) ? (bool)$old['deleted'] : false;
     $emp['hidden'] = isset($old['hidden']) ? (bool)$old['hidden'] : false;
     $db['employees'][$id] = $emp;
-    api_add_log($db, 'EDIT', $session['username'], array('employee' => $emp['name'], 'EN' => $emp['en']), $changes);
+    $log = api_add_log($db, 'EDIT', $session['username'], array('employee' => $emp['name'], 'EN' => $emp['en']), $changes);
     api_save_db($db);
-    api_send_json(array('ok' => true, 'id' => $id, 'employee' => $emp), 200, 'OK');
+    api_send_json(array('ok' => true, 'id' => $id, 'employee' => $emp, 'log' => $log, 'version' => $db['version']), 200, 'OK');
 }
 
 if ($action === 'employee_hide' && $method === 'POST') {
@@ -664,9 +730,9 @@ if ($action === 'employee_hide' && $method === 'POST') {
     $db['employees'][$id]['hidden'] = $next_hidden;
     $db['employees'][$id]['updatedAt'] = api_get_now_ms();
     $emp = $db['employees'][$id];
-    api_add_log($db, $next_hidden ? 'HIDE' : 'UNHIDE', $session['username'], array('employee' => $emp['name'], 'EN' => isset($emp['en']) ? $emp['en'] : ''), null);
+    $log = api_add_log($db, $next_hidden ? 'HIDE' : 'UNHIDE', $session['username'], array('employee' => $emp['name'], 'EN' => isset($emp['en']) ? $emp['en'] : ''), null);
     api_save_db($db);
-    api_send_json(array('ok' => true, 'id' => $id, 'hidden' => $next_hidden), 200, 'OK');
+    api_send_json(array('ok' => true, 'id' => $id, 'hidden' => $next_hidden, 'employee' => $emp, 'log' => $log, 'version' => $db['version']), 200, 'OK');
 }
 
 if ($action === 'employee_delete' && $method === 'POST') {
@@ -680,9 +746,9 @@ if ($action === 'employee_delete' && $method === 'POST') {
     $db['employees'][$id]['deleted'] = true;
     $db['employees'][$id]['updatedAt'] = api_get_now_ms();
     $emp = $db['employees'][$id];
-    api_add_log($db, 'DELETE', $session['username'], array('employee' => $emp['name'], 'EN' => isset($emp['en']) ? $emp['en'] : ''), null);
+    $log = api_add_log($db, 'DELETE', $session['username'], array('employee' => $emp['name'], 'EN' => isset($emp['en']) ? $emp['en'] : ''), null);
     api_save_db($db);
-    api_send_json(array('ok' => true), 200, 'OK');
+    api_send_json(array('ok' => true, 'id' => $id, 'employee' => $emp, 'log' => $log, 'version' => $db['version']), 200, 'OK');
 }
 
 if ($action === 'employee_restore' && $method === 'POST') {
@@ -696,9 +762,9 @@ if ($action === 'employee_restore' && $method === 'POST') {
     $db['employees'][$id]['deleted'] = false;
     $db['employees'][$id]['updatedAt'] = api_get_now_ms();
     $emp = $db['employees'][$id];
-    api_add_log($db, 'RESTORE', $session['username'], array('employee' => $emp['name'], 'EN' => isset($emp['en']) ? $emp['en'] : ''), null);
+    $log = api_add_log($db, 'RESTORE', $session['username'], array('employee' => $emp['name'], 'EN' => isset($emp['en']) ? $emp['en'] : ''), null);
     api_save_db($db);
-    api_send_json(array('ok' => true), 200, 'OK');
+    api_send_json(array('ok' => true, 'id' => $id, 'employee' => $emp, 'log' => $log, 'version' => $db['version']), 200, 'OK');
 }
 
 if ($action === 'employee_perm_delete' && $method === 'POST') {
@@ -711,9 +777,9 @@ if ($action === 'employee_perm_delete' && $method === 'POST') {
     }
     $emp = $db['employees'][$id];
     unset($db['employees'][$id]);
-    api_add_log($db, 'PERMANENT_DELETE', $session['username'], array('employee' => $emp['name'], 'EN' => isset($emp['en']) ? $emp['en'] : ''), null);
+    $log = api_add_log($db, 'PERMANENT_DELETE', $session['username'], array('employee' => $emp['name'], 'EN' => isset($emp['en']) ? $emp['en'] : ''), null);
     api_save_db($db);
-    api_send_json(array('ok' => true), 200, 'OK');
+    api_send_json(array('ok' => true, 'id' => $id, 'log' => $log, 'version' => $db['version']), 200, 'OK');
 }
 
 if ($action === 'logs_delete_month' && $method === 'POST') {

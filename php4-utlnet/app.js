@@ -865,6 +865,27 @@
     fillDatalist("supervisorList", supervisors);
     fillDatalist("recertifyList", allRecertifyTypes);
   }
+  function applyEmployeeMutation(res, removeId) {
+    if (!res || typeof res.version !== "number" || (!removeId && (!res.id || !res.employee))) {
+      return fetchSections(["employees", "logs"]);
+    }
+    lastKnownVersion = res.version;
+    if (removeId) {
+      delete employees[removeId];
+    } else if (res.id && res.employee) {
+      employees[res.id] = res.employee;
+    }
+    if (res.log && res.log.id && res.log.entry) {
+      logs[res.log.id] = res.log.entry;
+    }
+    populateDropdowns();
+    updateDashboard();
+    updateEmployeesTable();
+    updateExpireTable();
+    updateLogsTable();
+    updateLogFilters();
+    return Promise.resolve();
+  }
   async function saveEmployee(employeeData) {
     const permissionAction = editingEmployee ? "edit_employee" : "add_employee";
     if (!checkPermissionAndShow(permissionAction)) return;
@@ -891,18 +912,19 @@
     );
     if (!confirmed) return;
     try {
+      let res;
       if (editingEmployee) {
-        await apiRequest(`/api/employees/${encodeURIComponent(editingEmployee)}`, {
+        res = await apiRequest(`/api/employees/${encodeURIComponent(editingEmployee)}`, {
           method: "PUT",
           body: JSON.stringify(employeeData)
         });
       } else {
-        await apiRequest("/api/employees", {
+        res = await apiRequest("/api/employees", {
           method: "POST",
           body: JSON.stringify(employeeData)
         });
       }
-      await fetchSections(["employees", "logs"]);
+      await applyEmployeeMutation(res, null);
       showNotification(`${action}\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${employeeData.name} \u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27`, "success");
       closeEmployeeModal();
     } catch (err) {
@@ -916,8 +938,8 @@
     if (!emp) return;
     if (!await showModernConfirm(`\u0E04\u0E38\u0E13\u0E41\u0E19\u0E48\u0E43\u0E08\u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48\u0E17\u0E35\u0E48\u0E08\u0E30\u0E25\u0E1A\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${emp.name}?`, "\u0E25\u0E1A\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25", "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01", "danger")) return;
     try {
-      await apiRequest(`/api/employees/${encodeURIComponent(id)}/delete`, { method: "POST" });
-      await fetchSections(["employees", "logs"]);
+      const res = await apiRequest(`/api/employees/${encodeURIComponent(id)}/delete`, { method: "POST" });
+      await applyEmployeeMutation(res, null);
       showNotification(`\u0E25\u0E1A\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${emp.name} \u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27`, "success");
     } catch (e) {
       showNotification("\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E25\u0E1A\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E44\u0E14\u0E49", "error");
@@ -932,11 +954,11 @@
 (\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E08\u0E30\u0E44\u0E21\u0E48\u0E41\u0E2A\u0E14\u0E07\u0E43\u0E19\u0E2B\u0E19\u0E49\u0E32\u0E2B\u0E25\u0E31\u0E01, Dashboard \u0E41\u0E25\u0E30\u0E2B\u0E19\u0E49\u0E32 Expire)` : `\u0E04\u0E38\u0E13\u0E15\u0E49\u0E2D\u0E07\u0E01\u0E32\u0E23\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01\u0E01\u0E32\u0E23\u0E0B\u0E48\u0E2D\u0E19\u0E41\u0E25\u0E30\u0E41\u0E2A\u0E14\u0E07\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${emp.name} \u0E2D\u0E35\u0E01\u0E04\u0E23\u0E31\u0E49\u0E07\u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48?`;
     if (!await showModernConfirm(msg, `${verb}\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19`, "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01", hide ? "warning" : "success")) return;
     try {
-      await apiRequest(`/api/employees/${encodeURIComponent(id)}/hide`, {
+      const res = await apiRequest(`/api/employees/${encodeURIComponent(id)}/hide`, {
         method: "POST",
         body: JSON.stringify({ hidden: hide })
       });
-      await fetchSections(["employees", "logs"]);
+      await applyEmployeeMutation(res, null);
       showNotification(`${verb}\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${emp.name} \u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27`, "success");
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : `\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16${verb}\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E44\u0E14\u0E49`;
@@ -949,8 +971,8 @@
     if (!emp) return;
     if (!await showModernConfirm(`\u0E04\u0E38\u0E13\u0E15\u0E49\u0E2D\u0E07\u0E01\u0E32\u0E23\u0E01\u0E39\u0E49\u0E04\u0E37\u0E19\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${emp.name} \u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48?`, "\u0E01\u0E39\u0E49\u0E04\u0E37\u0E19\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25", "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01", "success")) return;
     try {
-      await apiRequest(`/api/employees/${encodeURIComponent(id)}/restore`, { method: "POST" });
-      await fetchSections(["employees", "logs"]);
+      const res = await apiRequest(`/api/employees/${encodeURIComponent(id)}/restore`, { method: "POST" });
+      await applyEmployeeMutation(res, null);
       showNotification(`\u0E01\u0E39\u0E49\u0E04\u0E37\u0E19\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${emp.name} \u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27`, "success");
     } catch (e) {
       showNotification("\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E01\u0E39\u0E49\u0E04\u0E37\u0E19\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E44\u0E14\u0E49", "error");
@@ -967,8 +989,8 @@
 \u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E17\u0E35\u0E48\u0E25\u0E1A\u0E41\u0E25\u0E49\u0E27\u0E08\u0E30\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E01\u0E39\u0E49\u0E04\u0E37\u0E19\u0E44\u0E14\u0E49\u0E2D\u0E35\u0E01`;
     if (!await showModernConfirm(confirmMessage, "\u0E25\u0E1A\u0E16\u0E32\u0E27\u0E23", "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01", "danger")) return;
     try {
-      await apiRequest(`/api/employees/${encodeURIComponent(id)}`, { method: "DELETE" });
-      await fetchSections(["employees", "logs"]);
+      const res = await apiRequest(`/api/employees/${encodeURIComponent(id)}`, { method: "DELETE" });
+      await applyEmployeeMutation(res, id);
       showNotification(`\u0E25\u0E1A\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19 ${employee.name} \u0E2D\u0E2D\u0E01\u0E08\u0E32\u0E01\u0E23\u0E30\u0E1A\u0E1A\u0E16\u0E32\u0E27\u0E23\u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27`, "success");
     } catch (e) {
       showNotification("\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E25\u0E1A\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E16\u0E32\u0E27\u0E23\u0E44\u0E14\u0E49", "error");

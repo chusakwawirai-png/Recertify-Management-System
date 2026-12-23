@@ -5,33 +5,25 @@
  */
 
 function php4_json_escape_string($str) {
-    $str = (string)$str;
-    $out = '';
-    $len = strlen($str);
-    for ($i = 0; $i < $len; $i++) {
-        $ch = $str[$i];
-        $ord = ord($ch);
-        if ($ch === '"') {
-            $out .= '\\"';
-        } else if ($ch === '\\') {
-            $out .= '\\\\';
-        } else if ($ord === 8) {
-            $out .= '\\b';
-        } else if ($ord === 12) {
-            $out .= '\\f';
-        } else if ($ord === 10) {
-            $out .= '\\n';
-        } else if ($ord === 13) {
-            $out .= '\\r';
-        } else if ($ord === 9) {
-            $out .= '\\t';
-        } else if ($ord < 0x20) {
-            $out .= sprintf('\\u%04x', $ord);
-        } else {
-            $out .= $ch;
+    static $map = null;
+    if ($map === null) {
+        $map = array(
+            '"'  => '\\"',
+            '\\' => '\\\\',
+            "\x08" => '\\b',
+            "\x0c" => '\\f',
+            "\n" => '\\n',
+            "\r" => '\\r',
+            "\t" => '\\t'
+        );
+        for ($c = 0; $c < 0x20; $c++) {
+            $ch = chr($c);
+            if (!isset($map[$ch])) {
+                $map[$ch] = sprintf('\\u%04x', $c);
+            }
         }
     }
-    return '"' . $out . '"';
+    return '"' . strtr((string)$str, $map) . '"';
 }
 
 function php4_json_is_list($arr) {
