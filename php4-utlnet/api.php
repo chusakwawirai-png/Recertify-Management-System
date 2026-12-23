@@ -17,7 +17,7 @@ define('DB_FILE', DATA_DIR . '/db.php');
 define('SESSIONS_FILE', DATA_DIR . '/sessions.php');
 define('PHP_DATA_GUARD', "<?php header('HTTP/1.0 403 Forbidden'); exit; ?>\n");
 define('SESSION_TTL', 86400);
-define('SALTED_ROUNDS', 50);
+define('SALTED_ROUNDS', 5);
 
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-cache, no-store, must-revalidate');
@@ -140,7 +140,7 @@ function api_load_db() {
 function api_save_db(&$db) {
     $db['version'] = (int)time();
     if (!api_write_guarded_data(DB_FILE, $db)) {
-        api_send_error(500, 'Internal Server Error', 'Cannot write database file. Check write permission on data/ folder.');
+        api_send_error(500, 'Internal Server Error', 'ไม่สามารถเขียนไฟล์ data/db.php ได้ กรุณาตั้งสิทธิ์เขียนโฟลเดอร์ data/ (chmod 775 data && chmod 664 data/db.php data/sessions.php หรือแจ้ง IT)');
     }
 }
 
@@ -167,9 +167,10 @@ function api_is_safe_key($key) {
 }
 
 function api_is_safe_username($username) {
-    if (!is_string($username)) {
+    if (!is_string($username) && !is_int($username)) {
         return false;
     }
+    $username = (string)$username;
     if ($username === '__proto__' || $username === 'constructor' || $username === 'prototype') {
         return false;
     }
@@ -283,11 +284,13 @@ function api_create_session($username, $role) {
     $sessions = api_load_sessions();
     $token = php4_random_hex(2);
     $sessions[$token] = array(
-        'username' => $username,
+        'username' => (string)$username,
         'role' => $role,
         'expiresAt' => time() + SESSION_TTL
     );
-    api_write_guarded_data(SESSIONS_FILE, $sessions);
+    if (!api_write_guarded_data(SESSIONS_FILE, $sessions)) {
+        api_send_error(500, 'Internal Server Error', 'ไม่สามารถเขียนไฟล์ data/sessions.php ได้ กรุณาตั้งสิทธิ์เขียนให้โฟลเดอร์ data/ และ data/sessions.php');
+    }
     return $token;
 }
 
@@ -331,8 +334,9 @@ function api_sanitize_user($username, $u) {
 function api_sanitize_users_map($users) {
     $out = array();
     foreach ($users as $uname => $u) {
-        if (is_array($u) && api_is_safe_username($uname)) {
-            $out[$uname] = api_sanitize_user($uname, $u);
+        $uname_str = (string)$uname;
+        if (is_array($u) && api_is_safe_username($uname_str)) {
+            $out[$uname_str] = api_sanitize_user($uname_str, $u);
         }
     }
     return $out;
@@ -442,13 +446,20 @@ if ($action === 'auth_status') {
     } else if ($db_size > 100 && $user_count === 0) {
         $db_error = 'พบไฟล์ data/db.php แต่ไม่สามารถอ่านข้อมูลภายในได้ (อาจเกิดจากอัปโหลดโหมด Text หรือ memory_limit ไม่พอ)';
     }
+    $sha256_ok = (php4_sha256('abc') === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+    $db_writable = $db_exists && is_writable(DB_FILE);
+    $sessions_writable = file_exists(SESSIONS_FILE) ? is_writable(SESSIONS_FILE) : $dir_writable;
     api_send_json(array(
         'needsSetup' => (!$db_exists && $user_count === 0),
         'dbExists' => $db_exists,
         'dbReadable' => $db_readable,
+        'dbWritable' => $db_writable,
+        'sessionsWritable' => $sessions_writable,
         'dbSize' => $db_size,
         'userCount' => $user_count,
         'dataDirWritable' => $dir_writable,
+        'sha256Ok' => $sha256_ok,
+        'phpVersion' => phpversion(),
         'dbError' => $db_error
     ), 200, 'OK');
 }

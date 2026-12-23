@@ -1,17 +1,14 @@
 <?php
 /*
  * Pure PHP 4.4.4 SHA-256 (FIPS 180-2) compatibility library.
- * Uses 16-bit split addition so results are identical on 32-bit and 64-bit PHP 4/5/7/8.
+ * Uses strictly signed 32-bit integer literals and arithmetic so it never
+ * overflows to float or clamps to 0x7FFFFFFF on 32-bit Unix PHP 4.4.4.
  */
 
 function php4_sha256_add($a, $b) {
-    $lsw = ($a & 0xFFFF) + ($b & 0xFFFF);
-    $msw = (($a >> 16) & 0xFFFF) + (($b >> 16) & 0xFFFF) + (($lsw >> 16) & 0xFFFF);
-    return (($msw & 0xFFFF) << 16) | ($lsw & 0xFFFF);
-}
-
-function php4_sha256_add3($a, $b, $c) {
-    return php4_sha256_add(php4_sha256_add($a, $b), $c);
+    $lsw = ($a & 65535) + ($b & 65535);
+    $msw = (($a >> 16) & 65535) + (($b >> 16) & 65535) + (($lsw >> 16) & 65535);
+    return (($msw & 65535) << 16) | ($lsw & 65535);
 }
 
 function php4_sha256_add4($a, $b, $c, $d) {
@@ -24,59 +21,72 @@ function php4_sha256_add5($a, $b, $c, $d, $e) {
 
 function php4_sha256_zfill($a, $b) {
     if ($b == 0) {
-        return $a & 0xFFFFFFFF;
+        return $a;
     }
-    $a = $a & 0xFFFFFFFF;
-    return ($a >> $b) & (0x7FFFFFFF >> ($b - 1));
+    return ($a >> $b) & (2147483647 >> ($b - 1));
 }
 
 function php4_sha256_rotr($x, $n) {
-    return (($x << (32 - $n)) | php4_sha256_zfill($x, $n)) & 0xFFFFFFFF;
+    return ($x << (32 - $n)) | php4_sha256_zfill($x, $n);
 }
 
-function php4_sha256($str) {
+function php4_sha256_hex32($v) {
+    $digits = '0123456789abcdef';
+    $out = '';
+    for ($i = 28; $i >= 0; $i -= 4) {
+        $nibble = php4_sha256_zfill($v, $i) & 15;
+        $out .= $digits[$nibble];
+    }
+    return $out;
+}
+
+function php4_sha256_pure($str) {
     $str = (string)$str;
     $k = array(
-        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+        1116352408, 1899447441, -1245643825, -373957723, 961987163, 1508970993, -1841331548, -1424204075,
+        -670586216, 310598401, 607225278, 1426881987, 1925078388, -2132889090, -1680079193, -1046744716,
+        -459576895, -272742522, 264347078, 604807628, 770255983, 1249150122, 1555081692, 1996064986,
+        -1740746414, -1473132947, -1341970488, -1084653625, -958395405, -710438585, 113926993, 338241895,
+        666307205, 773529912, 1294757372, 1396182291, 1695183700, 1986661051, -2117940946, -1838011259,
+        -1564481375, -1474664885, -1035236496, -949202525, -778901479, -694614492, -200395387, 275423344,
+        430227734, 506948616, 659060556, 883997877, 958139571, 1322822218, 1537002063, 1747873779,
+        1955562222, 2024104815, -2067236844, -1933114872, -1866530822, -1538233109, -1090935817, -965641998
     );
 
-    $h0 = 0x6a09e667;
-    $h1 = 0xbb67ae85;
-    $h2 = 0x3c6ef372;
-    $h3 = 0xa54ff53a;
-    $h4 = 0x510e527f;
-    $h5 = 0x9b05688c;
-    $h6 = 0x1f83d9ab;
-    $h7 = 0x5be0cd19;
+    $h0 = 1779033703;
+    $h1 = -1150833019;
+    $h2 = 1013904242;
+    $h3 = -1521486534;
+    $h4 = 1359893119;
+    $h5 = -1694144372;
+    $h6 = 528734635;
+    $h7 = 1541459225;
 
     $len = strlen($str);
-    $bit_len = $len * 8;
-    $str .= chr(0x80);
+    $bit_low = ($len << 3);
+    $bit_high = php4_sha256_zfill($len, 29);
+
+    $str .= chr(128);
     while ((strlen($str) % 64) != 56) {
-        $str .= chr(0x00);
+        $str .= chr(0);
     }
-    $high = 0;
-    if ($bit_len > 0xFFFFFFFF) {
-        $high = (int)floor($bit_len / 4294967296);
-    }
-    $low = $bit_len & 0xFFFFFFFF;
-    $str .= pack('NN', $high, $low);
+    /* Append 64-bit big-endian bit length using pure byte operations */
+    $str .= chr(php4_sha256_zfill($bit_high, 24) & 255);
+    $str .= chr(php4_sha256_zfill($bit_high, 16) & 255);
+    $str .= chr(php4_sha256_zfill($bit_high, 8) & 255);
+    $str .= chr($bit_high & 255);
+    $str .= chr(php4_sha256_zfill($bit_low, 24) & 255);
+    $str .= chr(php4_sha256_zfill($bit_low, 16) & 255);
+    $str .= chr(php4_sha256_zfill($bit_low, 8) & 255);
+    $str .= chr($bit_low & 255);
 
     $total = strlen($str);
     $w = array();
 
     for ($offset = 0; $offset < $total; $offset += 64) {
-        $chunk = substr($str, $offset, 64);
         for ($i = 0; $i < 16; $i++) {
-            $b = unpack('Nval', substr($chunk, $i * 4, 4));
-            $w[$i] = $b['val'];
+            $j = $offset + ($i * 4);
+            $w[$i] = (ord($str[$j]) << 24) | (ord($str[$j + 1]) << 16) | (ord($str[$j + 2]) << 8) | ord($str[$j + 3]);
         }
         for ($i = 16; $i < 64; $i++) {
             $s0 = php4_sha256_rotr($w[$i - 15], 7) ^ php4_sha256_rotr($w[$i - 15], 18) ^ php4_sha256_zfill($w[$i - 15], 3);
@@ -121,7 +131,21 @@ function php4_sha256($str) {
         $h7 = php4_sha256_add($h7, $h);
     }
 
-    return sprintf('%08x%08x%08x%08x%08x%08x%08x%08x', $h0, $h1, $h2, $h3, $h4, $h5, $h6, $h7);
+    return php4_sha256_hex32($h0) . php4_sha256_hex32($h1) . php4_sha256_hex32($h2) . php4_sha256_hex32($h3)
+         . php4_sha256_hex32($h4) . php4_sha256_hex32($h5) . php4_sha256_hex32($h6) . php4_sha256_hex32($h7);
+}
+
+function php4_sha256($str) {
+    if (function_exists('hash')) {
+        $algos = @hash_algos();
+        if (is_array($algos) && in_array('sha256', $algos)) {
+            return hash('sha256', (string)$str);
+        }
+    }
+    if (function_exists('mhash') && defined('MHASH_SHA256')) {
+        return bin2hex(mhash(MHASH_SHA256, (string)$str));
+    }
+    return php4_sha256_pure($str);
 }
 
 function php4_str_equals($a, $b) {
