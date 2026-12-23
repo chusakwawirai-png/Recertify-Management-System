@@ -467,6 +467,36 @@ if ($action === 'auth_status') {
     ), 200, 'OK');
 }
 
+if ($action === 'public_expire') {
+    if ($method !== 'GET') {
+        api_send_error(405, 'Method Not Allowed', 'Method not allowed');
+    }
+    $public_employees = array();
+    foreach ($db['employees'] as $id => $emp) {
+        if (!is_array($emp) || (isset($emp['deleted']) && $emp['deleted'])) {
+            continue;
+        }
+        $en = isset($emp['en']) ? (string)$emp['en'] : (isset($emp['EN']) ? (string)$emp['EN'] : '');
+        $line = isset($emp['line']) ? (string)$emp['line'] : (isset($emp['Line']) ? (string)$emp['Line'] : '');
+        $public_employees[] = array(
+            'en' => $en,
+            'name' => isset($emp['name']) ? (string)$emp['name'] : '',
+            'picture' => api_sanitize_url(isset($emp['picture']) ? $emp['picture'] : ''),
+            'group' => isset($emp['group']) ? (string)$emp['group'] : '',
+            'position' => isset($emp['position']) ? (string)$emp['position'] : '',
+            'supervisor' => isset($emp['supervisor']) ? (string)$emp['supervisor'] : '',
+            'line' => $line,
+            'site' => isset($emp['site']) ? (string)$emp['site'] : '',
+            'recertify' => isset($emp['recertify']) ? (string)$emp['recertify'] : '',
+            'expire' => isset($emp['expire']) ? (string)$emp['expire'] : ''
+        );
+    }
+    api_send_json(array(
+        'version' => (int)$db['version'],
+        'employees' => $public_employees
+    ), 200, 'OK');
+}
+
 if ($action === 'setup' && $method === 'POST') {
     if (file_exists(DB_FILE) && @filesize(DB_FILE) > 100) {
         api_send_error(403, 'Forbidden', 'พบไฟล์ data/db.php อยู่แล้ว ระบบไม่อนุญาตให้สร้างทับข้อมูลเดิม');

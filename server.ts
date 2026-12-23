@@ -511,6 +511,28 @@ app.get('/api/auth/status', (_req, res) => {
   });
 });
 
+// Public read-only expire check endpoint (active employees only, minimal fields)
+app.get('/api/public/expire', (_req, res) => {
+  const publicEmployees = Object.values(db.employees)
+    .filter((emp) => emp && !emp.deleted)
+    .map((emp) => ({
+      en: String(emp.en ?? emp.EN ?? ''),
+      name: String(emp.name ?? ''),
+      picture: sanitizeUrl(emp.picture),
+      group: String(emp.group ?? ''),
+      position: String(emp.position ?? ''),
+      supervisor: String(emp.supervisor ?? ''),
+      line: String(emp.line ?? emp.Line ?? ''),
+      site: String(emp.site ?? ''),
+      recertify: String(emp.recertify ?? ''),
+      expire: String(emp.expire ?? ''),
+    }));
+  res.json({
+    version: Date.now(),
+    employees: publicEmployees,
+  });
+});
+
 // One-time first-run admin setup
 let setupLocked = false;
 app.post('/api/auth/setup', async (req, res) => {
