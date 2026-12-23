@@ -343,13 +343,16 @@ header('Cache-Control: no-cache, no-store, must-revalidate');
         }
 
         .main-content {
-            padding: 2rem;
-            max-width: 1400px;
-            margin: 0 auto;
+            padding: 0;
+            width: 100%;
+            max-width: 100%;
+            margin: 0;
         }
 
         .page {
             display: none;
+            width: 100%;
+            padding: 2rem;
         }
 
         .page.active {
@@ -1742,6 +1745,10 @@ header('Cache-Control: no-cache, no-store, must-revalidate');
 
         @media (max-width: 768px) {
             .main-content {
+                padding: 0;
+            }
+
+            .page {
                 padding: 1rem;
             }
 
