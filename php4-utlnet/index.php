@@ -3051,6 +3051,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         </div>
     </div>
 
-    <script src="app.js"></script>
+    <?php $appJsVer = @filemtime(dirname(__FILE__) . '/app.js'); if (!$appJsVer) { $appJsVer = 1; } ?>
+    <script src="app.js?v=<?php echo $appJsVer; ?>"></script>
 </body>
 </html>
