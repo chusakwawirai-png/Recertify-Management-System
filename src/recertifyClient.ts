@@ -1067,6 +1067,127 @@ function renderPagination(containerId: string, current: number, totalPages: numb
   });
 }
 
+function closeAllMultiDropdowns(): void {
+  document.querySelectorAll('.multi-dropdown.open').forEach((elWrap) => {
+    elWrap.classList.remove('open');
+    const bt = elWrap.querySelector('.multi-dropdown-toggle');
+    if (bt) bt.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function updateMultiDropdownLabel(wrapper: Element): void {
+  const selectId = wrapper.getAttribute('data-multi-id');
+  const select = selectId ? optEl<HTMLSelectElement>(selectId) : null;
+  const labelEl = wrapper.querySelector('.multi-dropdown-label');
+  if (!select || !labelEl) return;
+  const placeholder = wrapper.getAttribute('data-placeholder') || 'All';
+  const selected = Array.from(select.options)
+    .filter((o) => o.selected && o.value !== '')
+    .map((o) => o.textContent || o.value);
+  if (selected.length === 0) {
+    labelEl.textContent = placeholder;
+    labelEl.classList.remove('has-selection');
+  } else if (selected.length === 1) {
+    labelEl.textContent = selected[0];
+    labelEl.classList.add('has-selection');
+  } else {
+    labelEl.textContent = `เลือก ${selected.length} รายการ`;
+    labelEl.classList.add('has-selection');
+  }
+}
+
+function syncMultiDropdown(id: string): void {
+  const wrapper = document.querySelector(`.multi-dropdown[data-multi-id="${id}"]`);
+  const select = optEl<HTMLSelectElement>(id);
+  if (!wrapper || !select) return;
+  const listEl = wrapper.querySelector('.multi-dropdown-list');
+  const searchInput = wrapper.querySelector<HTMLInputElement>('.multi-dropdown-search');
+  const keyword = searchInput ? searchInput.value.trim().toLowerCase() : '';
+  if (!listEl) return;
+  listEl.innerHTML = '';
+  let shown = 0;
+  Array.from(select.options).forEach((opt) => {
+    if (!opt.value) return;
+    const text = opt.textContent || opt.value;
+    if (keyword && !text.toLowerCase().includes(keyword)) return;
+    shown++;
+    const item = document.createElement('label');
+    item.className = 'multi-dropdown-item';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = opt.selected;
+    cb.addEventListener('change', () => {
+      opt.selected = cb.checked;
+      updateMultiDropdownLabel(wrapper);
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const span = document.createElement('span');
+    span.textContent = text;
+    span.title = text;
+    item.appendChild(cb);
+    item.appendChild(span);
+    listEl.appendChild(item);
+  });
+  if (shown === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'multi-dropdown-empty';
+    empty.textContent = 'ไม่พบรายการ';
+    listEl.appendChild(empty);
+  }
+  updateMultiDropdownLabel(wrapper);
+}
+
+function initMultiDropdowns(): void {
+  document.querySelectorAll('.multi-dropdown').forEach((wrapper) => {
+    const toggle = wrapper.querySelector<HTMLButtonElement>('.multi-dropdown-toggle');
+    const menu = wrapper.querySelector<HTMLElement>('.multi-dropdown-menu');
+    const searchInput = wrapper.querySelector<HTMLInputElement>('.multi-dropdown-search');
+    const selectId = wrapper.getAttribute('data-multi-id');
+    const select = selectId ? optEl<HTMLSelectElement>(selectId) : null;
+    if (toggle) {
+      toggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = wrapper.classList.contains('open');
+        closeAllMultiDropdowns();
+        if (!isOpen) {
+          wrapper.classList.add('open');
+          toggle.setAttribute('aria-expanded', 'true');
+          if (searchInput) searchInput.focus();
+        }
+      });
+    }
+    if (menu) {
+      menu.addEventListener('click', (e) => e.stopPropagation());
+    }
+    if (searchInput && selectId) {
+      searchInput.addEventListener('input', () => syncMultiDropdown(selectId));
+    }
+    wrapper.querySelectorAll<HTMLButtonElement>('.multi-dropdown-action').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!select || !selectId) return;
+        const act = btn.getAttribute('data-md-action');
+        const kw = searchInput ? searchInput.value.trim().toLowerCase() : '';
+        Array.from(select.options).forEach((opt) => {
+          if (!opt.value) return;
+          if (act === 'all') {
+            if (!kw || (opt.textContent || opt.value).toLowerCase().includes(kw)) {
+              opt.selected = true;
+            }
+          } else {
+            opt.selected = false;
+          }
+        });
+        syncMultiDropdown(selectId);
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    });
+  });
+  document.addEventListener('click', closeAllMultiDropdowns);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllMultiDropdowns();
+  });
+}
+
 function populateDropdowns(): void {
   const activeEmps = Object.values(employees).filter((emp) => !emp.deleted && !emp.hidden);
   const uniqueSorted = (values: Array<string | undefined>): string[] =>
@@ -1104,6 +1225,7 @@ function populateDropdowns(): void {
       if (currentValues.includes(opt)) optionEl.selected = true;
       select.appendChild(optionEl);
     });
+    syncMultiDropdown(id);
   };
 
   fillSelect('supervisorFilter', supervisors, 'Supervisors');
@@ -1835,11 +1957,13 @@ function clearExpireFilters(): void {
   el<HTMLInputElement>('expireSearchInput').value = '';
   el<HTMLSelectElement>('expireRangeFilter').value = 'all';
   el<HTMLSelectElement>('expireSupervisorFilter').selectedIndex = -1;
+  syncMultiDropdown('expireSupervisorFilter');
   el<HTMLSelectElement>('expireExpireYearFilter').value = '';
   el<HTMLSelectElement>('expireExpireMonthFilter').value = '';
   el<HTMLSelectElement>('expireLineFilter').value = '';
   el<HTMLSelectElement>('expireSiteFilter').value = '';
   el<HTMLSelectElement>('expireRecertifyFilter').selectedIndex = -1;
+  syncMultiDropdown('expireRecertifyFilter');
   el<HTMLSelectElement>('expirePositionFilter').value = '';
   expirePage = 1;
   updateExpireTable();
@@ -2707,6 +2831,7 @@ export function initRecertifyApp(): void {
     'expireRecertifyFilter',
     'expirePositionFilter',
   ].forEach((id) => setupAutoSearch(id, updateExpireTable));
+  initMultiDropdowns();
 
   ['logTypeFilter', 'logUserFilter', 'logYearFilter', 'logMonthFilter', 'logDayFilter', 'logDateFrom', 'logDateTo'].forEach((id) =>
     setupAutoSearch(id, updateLogsTable),

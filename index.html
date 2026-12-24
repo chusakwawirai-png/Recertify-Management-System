@@ -401,10 +401,23 @@
                             </div>
                             <div class="filter-group">
                                 <label>Supervisor</label>
-                                <select id="expireSupervisorFilter" multiple size="4" style="min-height: 80px;">
-                                    <option value="">All Supervisors</option>
-                                </select>
-                                <div style="font-size: 0.7rem; color: #6b7280; margin-top: 0.25rem;">Hold Ctrl/Cmd to select multiple</div>
+                                <div class="multi-dropdown" data-multi-id="expireSupervisorFilter" data-placeholder="All Supervisors" data-searchable="true">
+                                    <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                        <span class="multi-dropdown-label">All Supervisors</span>
+                                        <span class="multi-dropdown-arrow">&#9662;</span>
+                                    </button>
+                                    <div class="multi-dropdown-menu">
+                                        <div class="multi-dropdown-search-wrap">
+                                            <input type="text" class="multi-dropdown-search" placeholder="Search supervisor...">
+                                        </div>
+                                        <div class="multi-dropdown-actions">
+                                            <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                            <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                        </div>
+                                        <div class="multi-dropdown-list"></div>
+                                    </div>
+                                    <select id="expireSupervisorFilter" multiple style="display: none;"></select>
+                                </div>
                             </div>
                             <div class="filter-group">
                                 <label>Expire Year</label>
@@ -444,10 +457,20 @@
                             </div>
                             <div class="filter-group">
                                 <label>Recertify</label>
-                                <select id="expireRecertifyFilter" multiple size="3" style="min-height: 60px;">
-                                    <option value="">All Types</option>
-                                </select>
-                                <div style="font-size: 0.7rem; color: #6b7280; margin-top: 0.25rem;">Hold Ctrl/Cmd to select multiple</div>
+                                <div class="multi-dropdown multi-dropdown-compact" data-multi-id="expireRecertifyFilter" data-placeholder="All Types">
+                                    <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                        <span class="multi-dropdown-label">All Types</span>
+                                        <span class="multi-dropdown-arrow">&#9662;</span>
+                                    </button>
+                                    <div class="multi-dropdown-menu">
+                                        <div class="multi-dropdown-actions">
+                                            <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                            <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                        </div>
+                                        <div class="multi-dropdown-list"></div>
+                                    </div>
+                                    <select id="expireRecertifyFilter" multiple style="display: none;"></select>
+                                </div>
                             </div>
                             <div class="filter-group">
                                 <label>Position</label>

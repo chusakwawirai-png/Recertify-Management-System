@@ -1827,6 +1827,159 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 grid-template-columns: 1fr;
             }
         }
+        #expire .card {
+            overflow: visible;
+        }
+        #expire .card-header {
+            border-radius: 12px 12px 0 0;
+        }
+        #expire .filters {
+            align-items: flex-end;
+        }
+        .multi-dropdown {
+            position: relative;
+            min-width: 170px;
+        }
+        .multi-dropdown.multi-dropdown-compact {
+            min-width: 140px;
+        }
+        .multi-dropdown-toggle {
+            width: 100%;
+            height: 33px;
+            padding: 0.4rem 0.6rem;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            background: #ffffff;
+            color: #334155;
+            font-size: 0.8rem;
+            font-family: inherit;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            cursor: pointer;
+            text-align: left;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .multi-dropdown-toggle:hover {
+            border-color: #ea580c;
+        }
+        .multi-dropdown.open .multi-dropdown-toggle {
+            border-color: #ea580c;
+            box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.15);
+        }
+        .multi-dropdown-label {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+        }
+        .multi-dropdown-label.has-selection {
+            color: #c2410c;
+            font-weight: 600;
+        }
+        .multi-dropdown-arrow {
+            font-size: 0.7rem;
+            color: #64748b;
+            flex-shrink: 0;
+            transition: transform 0.15s ease;
+        }
+        .multi-dropdown.open .multi-dropdown-arrow {
+            transform: rotate(180deg);
+        }
+        .multi-dropdown-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            min-width: 220px;
+            max-width: 300px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+            z-index: 600;
+            overflow: hidden;
+        }
+        .multi-dropdown.open .multi-dropdown-menu {
+            display: block;
+        }
+        .multi-dropdown-search-wrap {
+            padding: 0.45rem;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .multi-dropdown-search-wrap input {
+            width: 100%;
+            min-width: 0;
+            padding: 0.35rem 0.5rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            font-size: 0.78rem;
+        }
+        .multi-dropdown-search-wrap input:focus {
+            outline: none;
+            border-color: #ea580c;
+        }
+        .multi-dropdown-actions {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.3rem 0.6rem;
+            background: #fff7ed;
+            border-bottom: 1px solid #fed7aa;
+        }
+        .multi-dropdown-action {
+            border: none;
+            background: transparent;
+            color: #c2410c;
+            font-size: 0.73rem;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 0.15rem 0.25rem;
+        }
+        .multi-dropdown-action:hover {
+            text-decoration: underline;
+        }
+        .multi-dropdown-list {
+            max-height: 230px;
+            overflow-y: auto;
+            padding: 0.25rem 0;
+        }
+        .filter-group label.multi-dropdown-item {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.4rem 0.65rem;
+            font-size: 0.8rem;
+            font-weight: 400;
+            color: #334155;
+            cursor: pointer;
+            user-select: none;
+            margin: 0;
+        }
+        .filter-group label.multi-dropdown-item:hover {
+            background: #fff7ed;
+        }
+        .filter-group .multi-dropdown-item input[type="checkbox"] {
+            width: 14px;
+            height: 14px;
+            min-width: 14px;
+            margin: 0;
+            padding: 0;
+            accent-color: #ea580c;
+            cursor: pointer;
+        }
+        .multi-dropdown-item span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .multi-dropdown-empty {
+            padding: 0.6rem 0.75rem;
+            font-size: 0.78rem;
+            color: #94a3b8;
+            text-align: center;
+        }
     </style>
 </head>
 <body>
@@ -2220,10 +2373,23 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             </div>
                             <div class="filter-group">
                                 <label>Supervisor</label>
-                                <select id="expireSupervisorFilter" multiple size="4" style="min-height: 80px;">
-                                    <option value="">All Supervisors</option>
-                                </select>
-                                <div style="font-size: 0.7rem; color: #6b7280; margin-top: 0.25rem;">Hold Ctrl/Cmd to select multiple</div>
+                                <div class="multi-dropdown" data-multi-id="expireSupervisorFilter" data-placeholder="All Supervisors" data-searchable="true">
+                                    <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                        <span class="multi-dropdown-label">All Supervisors</span>
+                                        <span class="multi-dropdown-arrow">&#9662;</span>
+                                    </button>
+                                    <div class="multi-dropdown-menu">
+                                        <div class="multi-dropdown-search-wrap">
+                                            <input type="text" class="multi-dropdown-search" placeholder="Search supervisor...">
+                                        </div>
+                                        <div class="multi-dropdown-actions">
+                                            <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                            <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                        </div>
+                                        <div class="multi-dropdown-list"></div>
+                                    </div>
+                                    <select id="expireSupervisorFilter" multiple style="display: none;"></select>
+                                </div>
                             </div>
                             <div class="filter-group">
                                 <label>Expire Year</label>
@@ -2263,10 +2429,20 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             </div>
                             <div class="filter-group">
                                 <label>Recertify</label>
-                                <select id="expireRecertifyFilter" multiple size="3" style="min-height: 60px;">
-                                    <option value="">All Types</option>
-                                </select>
-                                <div style="font-size: 0.7rem; color: #6b7280; margin-top: 0.25rem;">Hold Ctrl/Cmd to select multiple</div>
+                                <div class="multi-dropdown multi-dropdown-compact" data-multi-id="expireRecertifyFilter" data-placeholder="All Types">
+                                    <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                        <span class="multi-dropdown-label">All Types</span>
+                                        <span class="multi-dropdown-arrow">&#9662;</span>
+                                    </button>
+                                    <div class="multi-dropdown-menu">
+                                        <div class="multi-dropdown-actions">
+                                            <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                            <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                        </div>
+                                        <div class="multi-dropdown-list"></div>
+                                    </div>
+                                    <select id="expireRecertifyFilter" multiple style="display: none;"></select>
+                                </div>
                             </div>
                             <div class="filter-group">
                                 <label>Position</label>

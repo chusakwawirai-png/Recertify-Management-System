@@ -171,13 +171,14 @@ $logo_url = file_exists($logo_file_path) ? ('../api.php?action=logo&v=' . @filem
             background: white;
             border-radius: 12px;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-            overflow: hidden;
+            overflow: visible;
             position: relative;
             z-index: 1;
         }
 
         .card-header {
             padding: 1.5rem;
+            border-radius: 12px 12px 0 0;
             border-bottom: 1px solid #e2e8f0;
             display: flex;
             justify-content: space-between;
@@ -564,6 +565,143 @@ $logo_url = file_exists($logo_file_path) ? ('../api.php?action=logo&v=' . @filem
                 flex-wrap: wrap;
             }
         }
+        .multi-dropdown {
+            position: relative;
+            min-width: 170px;
+        }
+        .multi-dropdown.multi-dropdown-compact {
+            min-width: 140px;
+        }
+        .multi-dropdown-toggle {
+            width: 100%;
+            height: 33px;
+            padding: 0.4rem 0.6rem;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            background: #ffffff;
+            color: #334155;
+            font-size: 0.8rem;
+            font-family: inherit;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            cursor: pointer;
+            text-align: left;
+        }
+        .multi-dropdown-toggle:hover,
+        .multi-dropdown.open .multi-dropdown-toggle {
+            border-color: #ea580c;
+        }
+        .multi-dropdown.open .multi-dropdown-toggle {
+            box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.15);
+        }
+        .multi-dropdown-label {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+        }
+        .multi-dropdown-label.has-selection {
+            color: #c2410c;
+            font-weight: 600;
+        }
+        .multi-dropdown-arrow {
+            font-size: 0.7rem;
+            color: #64748b;
+            flex-shrink: 0;
+        }
+        .multi-dropdown.open .multi-dropdown-arrow {
+            transform: rotate(180deg);
+        }
+        .multi-dropdown-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            min-width: 220px;
+            max-width: 300px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+            z-index: 600;
+            overflow: hidden;
+        }
+        .multi-dropdown.open .multi-dropdown-menu {
+            display: block;
+        }
+        .multi-dropdown-search-wrap {
+            padding: 0.45rem;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .multi-dropdown-search-wrap input {
+            width: 100%;
+            min-width: 0;
+            padding: 0.35rem 0.5rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            font-size: 0.78rem;
+        }
+        .multi-dropdown-actions {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.3rem 0.6rem;
+            background: #fff7ed;
+            border-bottom: 1px solid #fed7aa;
+        }
+        .multi-dropdown-action {
+            border: none;
+            background: transparent;
+            color: #c2410c;
+            font-size: 0.73rem;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 0.15rem 0.25rem;
+        }
+        .multi-dropdown-action:hover {
+            text-decoration: underline;
+        }
+        .multi-dropdown-list {
+            max-height: 230px;
+            overflow-y: auto;
+            padding: 0.25rem 0;
+        }
+        .filter-group label.multi-dropdown-item {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.4rem 0.65rem;
+            font-size: 0.8rem;
+            font-weight: 400;
+            color: #334155;
+            cursor: pointer;
+            margin: 0;
+        }
+        .filter-group label.multi-dropdown-item:hover {
+            background: #fff7ed;
+        }
+        .filter-group .multi-dropdown-item input[type="checkbox"] {
+            width: 14px;
+            height: 14px;
+            min-width: 14px;
+            margin: 0;
+            padding: 0;
+            accent-color: #ea580c;
+            cursor: pointer;
+        }
+        .multi-dropdown-item span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .multi-dropdown-empty {
+            padding: 0.6rem 0.75rem;
+            font-size: 0.78rem;
+            color: #94a3b8;
+            text-align: center;
+        }
     </style>
 </head>
 <body>
@@ -618,11 +756,24 @@ $logo_url = file_exists($logo_file_path) ? ('../api.php?action=logo&v=' . @filem
                             </select>
                         </div>
                         <div class="filter-group">
-                            <label for="expireSupervisorFilter">Supervisor</label>
-                            <select id="expireSupervisorFilter" multiple size="4" style="min-height: 80px;">
-                                <option value="">All Supervisors</option>
-                            </select>
-                            <div class="filter-hint">Hold Ctrl/Cmd to select multiple</div>
+                            <label>Supervisor</label>
+                            <div class="multi-dropdown" data-multi-id="expireSupervisorFilter" data-placeholder="All Supervisors">
+                                <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                    <span class="multi-dropdown-label">All Supervisors</span>
+                                    <span class="multi-dropdown-arrow">&#9662;</span>
+                                </button>
+                                <div class="multi-dropdown-menu">
+                                    <div class="multi-dropdown-search-wrap">
+                                        <input type="text" class="multi-dropdown-search" placeholder="Search supervisor...">
+                                    </div>
+                                    <div class="multi-dropdown-actions">
+                                        <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                        <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                    </div>
+                                    <div class="multi-dropdown-list"></div>
+                                </div>
+                                <select id="expireSupervisorFilter" multiple style="display: none;"></select>
+                            </div>
                         </div>
                         <div class="filter-group">
                             <label for="expireExpireYearFilter">Expire Year</label>
@@ -661,11 +812,21 @@ $logo_url = file_exists($logo_file_path) ? ('../api.php?action=logo&v=' . @filem
                             </select>
                         </div>
                         <div class="filter-group">
-                            <label for="expireRecertifyFilter">Recertify</label>
-                            <select id="expireRecertifyFilter" multiple size="3" style="min-height: 60px;">
-                                <option value="">All Types</option>
-                            </select>
-                            <div class="filter-hint">Hold Ctrl/Cmd to select multiple</div>
+                            <label>Recertify</label>
+                            <div class="multi-dropdown multi-dropdown-compact" data-multi-id="expireRecertifyFilter" data-placeholder="All Types">
+                                <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                    <span class="multi-dropdown-label">All Types</span>
+                                    <span class="multi-dropdown-arrow">&#9662;</span>
+                                </button>
+                                <div class="multi-dropdown-menu">
+                                    <div class="multi-dropdown-actions">
+                                        <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                        <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                    </div>
+                                    <div class="multi-dropdown-list"></div>
+                                </div>
+                                <select id="expireRecertifyFilter" multiple style="display: none;"></select>
+                            </div>
                         </div>
                         <div class="filter-group">
                             <label for="expirePositionFilter">Position</label>
@@ -841,6 +1002,154 @@ $logo_url = file_exists($logo_file_path) ? ('../api.php?action=logo&v=' . @filem
                 }
                 select.appendChild(opt);
             }
+            syncMultiDropdown(id);
+        }
+
+        function updateMultiDropdownLabel(wrapper) {
+            var selectId = wrapper.getAttribute('data-multi-id');
+            var select = el(selectId);
+            var labelEl = wrapper.querySelector('.multi-dropdown-label');
+            if (!select || !labelEl) return;
+            var placeholder = wrapper.getAttribute('data-placeholder') || 'All';
+            var selected = [];
+            for (var i = 0; i < select.options.length; i++) {
+                if (select.options[i].selected && select.options[i].value !== '') {
+                    selected.push(select.options[i].textContent || select.options[i].value);
+                }
+            }
+            if (selected.length === 0) {
+                labelEl.textContent = placeholder;
+                labelEl.className = 'multi-dropdown-label';
+            } else if (selected.length === 1) {
+                labelEl.textContent = selected[0];
+                labelEl.className = 'multi-dropdown-label has-selection';
+            } else {
+                labelEl.textContent = 'เลือก ' + selected.length + ' รายการ';
+                labelEl.className = 'multi-dropdown-label has-selection';
+            }
+        }
+
+        function syncMultiDropdown(id) {
+            var wrapper = document.querySelector('.multi-dropdown[data-multi-id="' + id + '"]');
+            var select = el(id);
+            if (!wrapper || !select) return;
+            var listEl = wrapper.querySelector('.multi-dropdown-list');
+            var searchInput = wrapper.querySelector('.multi-dropdown-search');
+            var keyword = searchInput ? searchInput.value.trim().toLowerCase() : '';
+            if (!listEl) return;
+            listEl.innerHTML = '';
+            var shown = 0;
+            for (var i = 0; i < select.options.length; i++) {
+                (function (opt) {
+                    if (!opt.value) return;
+                    var text = opt.textContent || opt.value;
+                    if (keyword && text.toLowerCase().indexOf(keyword) === -1) return;
+                    shown++;
+                    var item = document.createElement('label');
+                    item.className = 'multi-dropdown-item';
+                    var cb = document.createElement('input');
+                    cb.type = 'checkbox';
+                    cb.checked = opt.selected;
+                    cb.addEventListener('change', function () {
+                        opt.selected = cb.checked;
+                        updateMultiDropdownLabel(wrapper);
+                        onFilterChange();
+                    });
+                    var span = document.createElement('span');
+                    span.textContent = text;
+                    span.title = text;
+                    item.appendChild(cb);
+                    item.appendChild(span);
+                    listEl.appendChild(item);
+                })(select.options[i]);
+            }
+            if (shown === 0) {
+                var empty = document.createElement('div');
+                empty.className = 'multi-dropdown-empty';
+                empty.textContent = 'ไม่พบรายการ';
+                listEl.appendChild(empty);
+            }
+            updateMultiDropdownLabel(wrapper);
+        }
+
+        function initMultiDropdowns() {
+            var wrappers = document.querySelectorAll('.multi-dropdown');
+            for (var i = 0; i < wrappers.length; i++) {
+                (function (wrapper) {
+                    var toggle = wrapper.querySelector('.multi-dropdown-toggle');
+                    var menu = wrapper.querySelector('.multi-dropdown-menu');
+                    var searchInput = wrapper.querySelector('.multi-dropdown-search');
+                    var actionBtns = wrapper.querySelectorAll('.multi-dropdown-action');
+                    var selectId = wrapper.getAttribute('data-multi-id');
+                    var select = el(selectId);
+
+                    if (toggle) {
+                        toggle.addEventListener('click', function (e) {
+                            e.stopPropagation();
+                            var isOpen = wrapper.classList.contains('open');
+                            var all = document.querySelectorAll('.multi-dropdown.open');
+                            for (var a = 0; a < all.length; a++) {
+                                all[a].classList.remove('open');
+                                var bt = all[a].querySelector('.multi-dropdown-toggle');
+                                if (bt) bt.setAttribute('aria-expanded', 'false');
+                            }
+                            if (!isOpen) {
+                                wrapper.classList.add('open');
+                                toggle.setAttribute('aria-expanded', 'true');
+                                if (searchInput) searchInput.focus();
+                            }
+                        });
+                    }
+                    if (menu) {
+                        menu.addEventListener('click', function (e) { e.stopPropagation(); });
+                    }
+                    if (searchInput) {
+                        searchInput.addEventListener('input', function () {
+                            syncMultiDropdown(selectId);
+                        });
+                    }
+                    for (var b = 0; b < actionBtns.length; b++) {
+                        (function (btn) {
+                            btn.addEventListener('click', function () {
+                                if (!select) return;
+                                var act = btn.getAttribute('data-md-action');
+                                var kw = searchInput ? searchInput.value.trim().toLowerCase() : '';
+                                for (var o = 0; o < select.options.length; o++) {
+                                    var opt = select.options[o];
+                                    if (!opt.value) continue;
+                                    if (act === 'all') {
+                                        if (!kw || (opt.textContent || opt.value).toLowerCase().indexOf(kw) !== -1) {
+                                            opt.selected = true;
+                                        }
+                                    } else {
+                                        opt.selected = false;
+                                    }
+                                }
+                                syncMultiDropdown(selectId);
+                                onFilterChange();
+                            });
+                        })(actionBtns[b]);
+                    }
+                })(wrappers[i]);
+            }
+            document.addEventListener('click', function () {
+                var all = document.querySelectorAll('.multi-dropdown.open');
+                for (var a = 0; a < all.length; a++) {
+                    all[a].classList.remove('open');
+                    var bt = all[a].querySelector('.multi-dropdown-toggle');
+                    if (bt) bt.setAttribute('aria-expanded', 'false');
+                }
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') {
+                    var all = document.querySelectorAll('.multi-dropdown.open');
+                    for (var a = 0; a < all.length; a++) {
+                        all[a].classList.remove('open');
+                        var bt = all[a].querySelector('.multi-dropdown-toggle');
+                        if (bt) bt.setAttribute('aria-expanded', 'false');
+                    }
+                }
+            });
         }
 
         function populateDropdowns() {
@@ -1137,8 +1446,10 @@ $logo_url = file_exists($logo_file_path) ? ('../api.php?action=logo&v=' . @filem
 
             var sup = el('expireSupervisorFilter');
             for (var i = 0; i < sup.options.length; i++) sup.options[i].selected = false;
+            syncMultiDropdown('expireSupervisorFilter');
             var rec = el('expireRecertifyFilter');
             for (var j = 0; j < rec.options.length; j++) rec.options[j].selected = false;
+            syncMultiDropdown('expireRecertifyFilter');
 
             currentPage = 1;
             renderTable();
@@ -1178,6 +1489,7 @@ $logo_url = file_exists($logo_file_path) ? ('../api.php?action=logo&v=' . @filem
             if (e.key === 'Escape') closePhotoModal();
         });
 
+        initMultiDropdowns();
         loadData();
         setInterval(loadData, 60000);
     })();
