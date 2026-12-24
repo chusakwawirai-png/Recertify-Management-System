@@ -1243,11 +1243,12 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         /* Pie Chart Styles */
         .pie-chart {
-            width: 200px;
-            height: 200px;
+            width: 310px;
+            height: 310px;
             border-radius: 50%;
             position: relative;
             margin: 0;
+            flex-shrink: 0;
             box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
             transition: all 0.3s ease;
         }
@@ -1258,12 +1259,11 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         }
 
         .pie-legend {
-            position: absolute;
-            bottom: -80px;
-            left: 50%;
-            transform: translateX(-50%);
+            position: relative;
             display: flex;
             flex-direction: row;
+            flex-wrap: wrap;
+            justify-content: center;
             gap: 1rem;
             background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
             padding: 0.75rem 1rem;
@@ -1271,6 +1271,13 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
             border: 1px solid rgba(226, 232, 240, 0.5);
             white-space: nowrap;
+        }
+
+        @media (max-width: 1100px) {
+            .pie-chart {
+                width: 240px;
+                height: 240px;
+            }
         }
 
         .legend-item {
@@ -2193,7 +2200,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             <h2 class="card-title">🥧 Status Overview</h2>
                         </div>
                         <div class="card-content">
-                            <div id="statusPieChart" style="height: 320px; display: flex; align-items: center; justify-content: center; position: relative;">
+                            <div id="statusPieChart" style="min-height: 360px; padding: 0.5rem 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; position: relative;">
                             </div>
                         </div>
                     </div>

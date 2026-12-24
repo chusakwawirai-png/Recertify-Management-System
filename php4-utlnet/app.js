@@ -463,9 +463,9 @@
     const activePercent = active / total * 100;
     const expiringPercent = expiring / total * 100;
     const expiredPercent = expired / total * 100;
-    const radius = 85;
-    const centerX = 100;
-    const centerY = 100;
+    const radius = 148;
+    const centerX = 155;
+    const centerY = 155;
     const polarToCartesian = (cx, cy, r, angleInDegrees) => {
       const angleInRadians = (angleInDegrees - 90) * Math.PI / 180;
       return {
@@ -498,7 +498,7 @@
     }
     chartContainer.innerHTML = `
     <div class="pie-chart">
-      <svg width="300" height="300" style="position: absolute; top: 0; left: 0; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.08));">
+      <svg width="310" height="310" viewBox="0 0 310 310" style="width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.08));">
         <defs>
           <linearGradient id="activeGradient" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" style="stop-color:#34d399;stop-opacity:1" />
@@ -515,22 +515,22 @@
         </defs>
         ${svgPaths}
       </svg>
-      <div class="pie-legend">
-        <div class="legend-item">
-          <div class="legend-color" style="background: linear-gradient(135deg, #34d399 0%, #10b981 100%);"></div>
-          <div class="legend-text">Active</div>
-          <div class="legend-value">${active} (${activePercent.toFixed(1)}%)</div>
-        </div>
-        <div class="legend-item">
-          <div class="legend-color" style="background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);"></div>
-          <div class="legend-text">Expiring</div>
-          <div class="legend-value">${expiring} (${expiringPercent.toFixed(1)}%)</div>
-        </div>
-        <div class="legend-item">
-          <div class="legend-color" style="background: linear-gradient(135deg, #f87171 0%, #ef4444 100%);"></div>
-          <div class="legend-text">Expired</div>
-          <div class="legend-value">${expired} (${expiredPercent.toFixed(1)}%)</div>
-        </div>
+    </div>
+    <div class="pie-legend">
+      <div class="legend-item">
+        <div class="legend-color" style="background: linear-gradient(135deg, #34d399 0%, #10b981 100%);"></div>
+        <div class="legend-text">Active</div>
+        <div class="legend-value">${active} (${activePercent.toFixed(1)}%)</div>
+      </div>
+      <div class="legend-item">
+        <div class="legend-color" style="background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);"></div>
+        <div class="legend-text">Expiring</div>
+        <div class="legend-value">${expiring} (${expiringPercent.toFixed(1)}%)</div>
+      </div>
+      <div class="legend-item">
+        <div class="legend-color" style="background: linear-gradient(135deg, #f87171 0%, #ef4444 100%);"></div>
+        <div class="legend-text">Expired</div>
+        <div class="legend-value">${expired} (${expiredPercent.toFixed(1)}%)</div>
       </div>
     </div>
   `;
