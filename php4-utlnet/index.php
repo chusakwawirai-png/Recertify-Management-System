@@ -13,6 +13,9 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Recertify Management System</title>
     <meta name="description" content="Local-server employee certification and expiration tracking system (Certification System 2.0)." />
+    <link id="appFavicon" rel="icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" />
+    <link id="appShortcutIcon" rel="shortcut icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" />
+    <link rel="apple-touch-icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" />
     <style>
 * {
             margin: 0;

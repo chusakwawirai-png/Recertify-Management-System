@@ -131,9 +131,19 @@
     return data;
   }
   function calculateDaysLeft(expireDate) {
-    const today = /* @__PURE__ */ new Date();
-    const expire = new Date(expireDate);
-    return Math.ceil((expire.getTime() - today.getTime()) / (1e3 * 60 * 60 * 24));
+    if (!expireDate) return NaN;
+    const now = /* @__PURE__ */ new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const str = String(expireDate).trim();
+    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(str);
+    let expireStart;
+    if (isoMatch) {
+      expireStart = new Date(parseInt(isoMatch[1], 10), parseInt(isoMatch[2], 10) - 1, parseInt(isoMatch[3], 10));
+    } else {
+      const parsed = new Date(str);
+      expireStart = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+    }
+    return Math.round((expireStart.getTime() - todayStart.getTime()) / (1e3 * 60 * 60 * 24));
   }
   function getStatus(daysLeft) {
     if (daysLeft < 0) return "Expired";
@@ -1823,6 +1833,15 @@
     });
     const preview = optEl("logoPreviewImg");
     if (preview) preview.setAttribute("src", url);
+    if (url && document.head) {
+      document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]').forEach((link) => {
+        const clone = link.cloneNode(false);
+        clone.setAttribute("href", url);
+        if (link.parentNode) {
+          link.parentNode.replaceChild(clone, link);
+        }
+      });
+    }
   }
   function openLogoModal() {
     if (!checkPermissionAndShow("manage_users")) return;

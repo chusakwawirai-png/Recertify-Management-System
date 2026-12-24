@@ -14,6 +14,9 @@ $logo_url = file_exists($logo_file_path) ? ('../api.php?action=logo&v=' . @filem
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Expiring Certifications Check - Certification System 2.0</title>
     <meta name="description" content="Read-only employee certification expiration check page (no login required)." />
+    <link id="appFavicon" rel="icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" />
+    <link id="appShortcutIcon" rel="shortcut icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" />
+    <link rel="apple-touch-icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" />
     <style>
         * {
             margin: 0;
@@ -925,9 +928,19 @@ $logo_url = file_exists($logo_file_path) ? ('../api.php?action=logo&v=' . @filem
         }
 
         function calculateDaysLeft(expireDate) {
-            var today = new Date();
-            var expire = new Date(expireDate);
-            return Math.ceil((expire.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+            if (!expireDate) return NaN;
+            var now = new Date();
+            var todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            var str = String(expireDate).replace(/^\s+|\s+$/g, '');
+            var isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(str);
+            var expireStart;
+            if (isoMatch) {
+                expireStart = new Date(parseInt(isoMatch[1], 10), parseInt(isoMatch[2], 10) - 1, parseInt(isoMatch[3], 10));
+            } else {
+                var parsed = new Date(str);
+                expireStart = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+            }
+            return Math.round((expireStart.getTime() - todayStart.getTime()) / (1000 * 60 * 60 * 24));
         }
 
         function getStatus(daysLeft) {

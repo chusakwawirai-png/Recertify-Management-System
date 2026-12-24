@@ -165,9 +165,19 @@ async function apiRequest<T = unknown>(url: string, options: RequestInit = {}): 
 }
 
 function calculateDaysLeft(expireDate: string): number {
-  const today = new Date();
-  const expire = new Date(expireDate);
-  return Math.ceil((expire.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  if (!expireDate) return NaN;
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const str = String(expireDate).trim();
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(str);
+  let expireStart: Date;
+  if (isoMatch) {
+    expireStart = new Date(parseInt(isoMatch[1], 10), parseInt(isoMatch[2], 10) - 1, parseInt(isoMatch[3], 10));
+  } else {
+    const parsed = new Date(str);
+    expireStart = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+  }
+  return Math.round((expireStart.getTime() - todayStart.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 function getStatus(daysLeft: number): 'Expired' | 'Expiring Soon' | 'Active' {
@@ -2257,6 +2267,15 @@ function applyLogoUrlToDom(url: string): void {
   });
   const preview = optEl<HTMLImageElement>('logoPreviewImg');
   if (preview) preview.setAttribute('src', url);
+  if (url && document.head) {
+    document
+      .querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]')
+      .forEach((link) => {
+        const clone = link.cloneNode(false) as HTMLLinkElement;
+        clone.setAttribute('href', url);
+        link.parentNode?.replaceChild(clone, link);
+      });
+  }
 }
 
 function openLogoModal(): void {
