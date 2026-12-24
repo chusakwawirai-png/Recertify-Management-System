@@ -993,36 +993,117 @@ app.delete('/api/employees/:id', requireAuth, requireRole('admin', 'editor'), as
   res.json({ ok: true });
 });
 
-// Delete logs by year/month (admin only)
+function parseLocalYmd(value: unknown): { year: number; month: number; day: number; ymd: string } | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const d = new Date(year, month - 1, day);
+  if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return null;
+  const ymd = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return { year, month, day, ymd };
+}
+
+function formatLocalYmd(ms: number): string {
+  const d = new Date(ms);
+  return `${String(d.getFullYear()).padStart(4, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Delete logs by month / week / day / custom date range (admin only)
 app.post('/api/logs/delete-by-month', requireAuth, requireRole('admin'), async (req: AuthenticatedRequest, res) => {
   const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
-  const year = Number(body.year);
-  const month = Number(body.month);
-  if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
-    res.status(400).json({ error: 'Invalid year or month' });
+  const mode = typeof body.mode === 'string' ? body.mode.trim() : 'month';
+  let periodLabel = '';
+  let rangeFrom = '';
+  let rangeTo = '';
+  let targetYear = 0;
+  let targetMonth = 0;
+
+  if (mode === 'month') {
+    const year = Number(body.year);
+    const month = Number(body.month);
+    if (!Number.isInteger(year) || year < 2000 || year > 2100 || !Number.isInteger(month) || month < 1 || month > 12) {
+      res.status(400).json({ error: 'Invalid year or month' });
+      return;
+    }
+    const monthNames = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    targetYear = year;
+    targetMonth = month;
+    periodLabel = `${monthNames[month]} ${year}`;
+  } else if (mode === 'day') {
+    const parsed = parseLocalYmd(body.date);
+    if (!parsed) {
+      res.status(400).json({ error: 'Invalid date' });
+      return;
+    }
+    rangeFrom = parsed.ymd;
+    rangeTo = parsed.ymd;
+    periodLabel = parsed.ymd;
+  } else if (mode === 'week') {
+    const parsed = parseLocalYmd(body.date);
+    if (!parsed) {
+      res.status(400).json({ error: 'Invalid week date' });
+      return;
+    }
+    const base = new Date(parsed.year, parsed.month - 1, parsed.day, 12, 0, 0);
+    const dow = base.getDay();
+    const diffToMon = dow === 0 ? -6 : 1 - dow;
+    const mon = new Date(parsed.year, parsed.month - 1, parsed.day + diffToMon, 12, 0, 0);
+    const sun = new Date(parsed.year, parsed.month - 1, parsed.day + diffToMon + 6, 12, 0, 0);
+    rangeFrom = formatLocalYmd(mon.getTime());
+    rangeTo = formatLocalYmd(sun.getTime());
+    periodLabel = `${rangeFrom} to ${rangeTo} (Week)`;
+  } else if (mode === 'range') {
+    const fromP = parseLocalYmd(body.dateFrom);
+    const toP = parseLocalYmd(body.dateTo);
+    if (!fromP || !toP) {
+      res.status(400).json({ error: 'Invalid date range' });
+      return;
+    }
+    if (fromP.ymd > toP.ymd) {
+      res.status(400).json({ error: 'Start date must be before or equal to end date' });
+      return;
+    }
+    rangeFrom = fromP.ymd;
+    rangeTo = toP.ymd;
+    periodLabel = `${rangeFrom} to ${rangeTo}`;
+  } else {
+    res.status(400).json({ error: 'Invalid delete mode' });
     return;
   }
 
-  const monthNames = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   let deletedCount = 0;
 
   for (const [logId, log] of Object.entries(db.logs)) {
     if (!log || !log.at) continue;
-    const d = new Date(log.at);
-    if (d.getFullYear() === year && d.getMonth() + 1 === month) {
-      delete db.logs[logId];
-      deletedCount += 1;
+    if (mode === 'month') {
+      const d = new Date(log.at);
+      if (d.getFullYear() === targetYear && d.getMonth() + 1 === targetMonth) {
+        delete db.logs[logId];
+        deletedCount += 1;
+      }
+    } else {
+      const logYmd = formatLocalYmd(log.at);
+      if (logYmd >= rangeFrom && logYmd <= rangeTo) {
+        delete db.logs[logId];
+        deletedCount += 1;
+      }
     }
   }
 
   addLog('DELETE_LOGS', req.session!.username, {
-    period: `${monthNames[month]} ${year}`,
+    period: periodLabel,
+    mode,
     count: deletedCount,
   });
 
   await persistDatabase();
   broadcastChange(['logs']);
-  res.json({ ok: true, count: deletedCount });
+  res.json({ ok: true, count: deletedCount, period: periodLabel });
 });
 
 // User management (admin only)

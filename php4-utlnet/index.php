@@ -1018,6 +1018,45 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             gap: 1rem;
         }
 
+        .delete-mode-tabs {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .delete-mode-btn {
+            padding: 0.55rem 0.5rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #ffffff;
+            color: #475569;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+
+        .delete-mode-btn:hover {
+            border-color: #6366f1;
+            color: #4338ca;
+            background: #eef2ff;
+        }
+
+        .delete-mode-btn.active {
+            border-color: #6366f1;
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(99, 102, 241, 0.28);
+        }
+
+        @media (max-width: 560px) {
+            .delete-mode-tabs {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
         .form-section {
             background: #f8fafc;
             border-radius: 10px;
@@ -1836,14 +1875,40 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 grid-template-columns: 1fr;
             }
         }
-        #expire .card {
+        #expire .card,
+        #employees .card {
             overflow: visible;
         }
-        #expire .card-header {
+        #expire .card-header,
+        #employees .card-header {
             border-radius: 12px 12px 0 0;
         }
-        #expire .filters {
+        #expire .filters,
+        #employees .filters {
             align-items: flex-end;
+        }
+        #employees .multi-dropdown-toggle:hover,
+        #employees .multi-dropdown.open .multi-dropdown-toggle {
+            border-color: #7c3aed;
+        }
+        #employees .multi-dropdown.open .multi-dropdown-toggle {
+            box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.16);
+        }
+        #employees .multi-dropdown-label.has-selection {
+            color: #6d28d9;
+        }
+        #employees .multi-dropdown-search-wrap input:focus {
+            border-color: #7c3aed;
+            box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.15);
+        }
+        #employees .multi-dropdown-action {
+            color: #6d28d9;
+        }
+        #employees .multi-dropdown-action:hover {
+            background: #f5f3ff;
+        }
+        #employees .filter-group .multi-dropdown-item input[type="checkbox"] {
+            accent-color: #7c3aed;
         }
         .multi-dropdown {
             position: relative;
@@ -2243,9 +2308,23 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             </div>
                             <div class="filter-group">
                                 <label>Supervisor</label>
-                                <select id="supervisorFilter">
-                                    <option value="">All Supervisors</option>
-                                </select>
+                                <select id="supervisorFilter" multiple style="display: none;"></select>
+                                <div class="multi-dropdown" data-multi-id="supervisorFilter" data-placeholder="All Supervisors" data-searchable="true">
+                                    <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                        <span class="multi-dropdown-label">All Supervisors</span>
+                                        <span class="multi-dropdown-arrow">&#9662;</span>
+                                    </button>
+                                    <div class="multi-dropdown-menu">
+                                        <div class="multi-dropdown-search-wrap">
+                                            <input type="text" class="multi-dropdown-search" placeholder="Search supervisor...">
+                                        </div>
+                                        <div class="multi-dropdown-actions">
+                                            <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                            <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                        </div>
+                                        <div class="multi-dropdown-list"></div>
+                                    </div>
+                                </div>
                             </div>
                             <div class="filter-group">
                                 <label>Expire Year</label>
@@ -2273,9 +2352,23 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             </div>
                             <div class="filter-group">
                                 <label>Line</label>
-                                <select id="lineFilter">
-                                    <option value="">All Lines</option>
-                                </select>
+                                <select id="lineFilter" multiple style="display: none;"></select>
+                                <div class="multi-dropdown" data-multi-id="lineFilter" data-placeholder="All Lines" data-searchable="true">
+                                    <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                        <span class="multi-dropdown-label">All Lines</span>
+                                        <span class="multi-dropdown-arrow">&#9662;</span>
+                                    </button>
+                                    <div class="multi-dropdown-menu">
+                                        <div class="multi-dropdown-search-wrap">
+                                            <input type="text" class="multi-dropdown-search" placeholder="Search line...">
+                                        </div>
+                                        <div class="multi-dropdown-actions">
+                                            <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                            <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                        </div>
+                                        <div class="multi-dropdown-list"></div>
+                                    </div>
+                                </div>
                             </div>
                             <div class="filter-group">
                                 <label>Site</label>
@@ -2285,9 +2378,20 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             </div>
                             <div class="filter-group">
                                 <label>Recertify</label>
-                                <select id="recertifyFilter">
-                                    <option value="">All Types</option>
-                                </select>
+                                <select id="recertifyFilter" multiple style="display: none;"></select>
+                                <div class="multi-dropdown multi-dropdown-compact" data-multi-id="recertifyFilter" data-placeholder="All Types">
+                                    <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                        <span class="multi-dropdown-label">All Types</span>
+                                        <span class="multi-dropdown-arrow">&#9662;</span>
+                                    </button>
+                                    <div class="multi-dropdown-menu">
+                                        <div class="multi-dropdown-actions">
+                                            <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                            <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                        </div>
+                                        <div class="multi-dropdown-list"></div>
+                                    </div>
+                                </div>
                             </div>
                             <div class="filter-group">
                                 <label>Position</label>
@@ -2932,16 +3036,23 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                     <div class="form-section-title">
                         <span>📅</span> Select Time Period to Delete
                     </div>
-                    <div class="form-grid">
+                    <div class="delete-mode-tabs" role="tablist" aria-label="Delete log period mode">
+                        <button type="button" class="delete-mode-btn active" data-delete-mode="month">📆 รายเดือน</button>
+                        <button type="button" class="delete-mode-btn" data-delete-mode="week">🗓️ รายอาทิตย์</button>
+                        <button type="button" class="delete-mode-btn" data-delete-mode="day">📌 รายวัน</button>
+                        <button type="button" class="delete-mode-btn" data-delete-mode="range">📅 กำหนดวันที่</button>
+                    </div>
+
+                    <div id="deleteLogsMonthGroup" class="form-grid">
                         <div class="form-group">
                             <label for="deleteLogsYear">🗓️ Year</label>
-                            <select id="deleteLogsYear" required>
+                            <select id="deleteLogsYear">
                                 <option value="">Select Year</option>
                             </select>
                         </div>
                         <div class="form-group">
                             <label for="deleteLogsMonth">📆 Month</label>
-                            <select id="deleteLogsMonth" required>
+                            <select id="deleteLogsMonth">
                                 <option value="">Select Month</option>
                                 <option value="1">January</option>
                                 <option value="2">February</option>
@@ -2958,6 +3069,33 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             </select>
                         </div>
                     </div>
+
+                    <div id="deleteLogsWeekGroup" class="form-grid" style="display: none;">
+                        <div class="form-group" style="grid-column: 1 / -1;">
+                            <label for="deleteLogsWeekDate">🗓️ เลือกวันที่ในสัปดาห์ที่ต้องการลบ (จันทร์–อาทิตย์)</label>
+                            <input type="date" id="deleteLogsWeekDate">
+                            <small id="deleteLogsWeekHint" style="color: #64748b; margin-top: 0.35rem; display: block;">ระบบจะคำนวณช่วงวันจันทร์ถึงอาทิตย์ของวันที่เลือกให้อัตโนมัติ</small>
+                        </div>
+                    </div>
+
+                    <div id="deleteLogsDayGroup" class="form-grid" style="display: none;">
+                        <div class="form-group" style="grid-column: 1 / -1;">
+                            <label for="deleteLogsDayDate">📌 เลือกวันที่ต้องการลบ</label>
+                            <input type="date" id="deleteLogsDayDate">
+                        </div>
+                    </div>
+
+                    <div id="deleteLogsRangeGroup" class="form-grid" style="display: none;">
+                        <div class="form-group">
+                            <label for="deleteLogsDateFrom">📅 จากวันที่ (From)</label>
+                            <input type="date" id="deleteLogsDateFrom">
+                        </div>
+                        <div class="form-group">
+                            <label for="deleteLogsDateTo">📅 ถึงวันที่ (To)</label>
+                            <input type="date" id="deleteLogsDateTo">
+                        </div>
+                    </div>
+
                     <div id="deleteLogsPreview" style="margin-top: 1rem; padding: 1rem; background: #fef3c7; border-radius: 8px; border-left: 4px solid #f59e0b; display: none;">
                         <div style="font-weight: 600; color: #92400e; margin-bottom: 0.5rem;">⚠️ Preview of logs to be deleted:</div>
                         <div id="deleteLogsCount" style="color: #92400e;"></div>

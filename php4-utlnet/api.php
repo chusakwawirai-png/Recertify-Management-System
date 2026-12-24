@@ -812,28 +812,95 @@ if ($action === 'employee_perm_delete' && $method === 'POST') {
     api_send_json(array('ok' => true, 'id' => $id, 'log' => $log, 'version' => $db['version']), 200, 'OK');
 }
 
+function api_parse_ymd($str) {
+    if (!is_string($str)) return false;
+    $str = trim($str);
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $str, $m)) return false;
+    $y = (int)$m[1];
+    $mo = (int)$m[2];
+    $d = (int)$m[3];
+    if ($y < 2000 || $y > 2100 || !checkdate($mo, $d, $y)) return false;
+    return array('y' => $y, 'm' => $mo, 'd' => $d, 'ymd' => sprintf('%04d-%02d-%02d', $y, $mo, $d));
+}
+
 if ($action === 'logs_delete_month' && $method === 'POST') {
     $session = api_require_auth($db);
     api_require_role($session, array('admin'));
     $body = api_read_json_body();
-    $year = isset($body['year']) ? (int)$body['year'] : 0;
-    $month = isset($body['month']) ? (int)$body['month'] : 0;
-    if ($year < 2000 || $month < 1 || $month > 12) {
-        api_send_error(400, 'Bad Request', 'Invalid year or month');
+    $mode = isset($body['mode']) && is_string($body['mode']) ? trim($body['mode']) : 'month';
+    $period_label = '';
+    $range_from = '';
+    $range_to = '';
+    $target_year = 0;
+    $target_month = 0;
+
+    if ($mode === 'month') {
+        $year = isset($body['year']) ? (int)$body['year'] : 0;
+        $month = isset($body['month']) ? (int)$body['month'] : 0;
+        if ($year < 2000 || $year > 2100 || $month < 1 || $month > 12) {
+            api_send_error(400, 'Bad Request', 'Invalid year or month');
+        }
+        $month_names = array('', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December');
+        $target_year = $year;
+        $target_month = $month;
+        $period_label = $month_names[$month] . ' ' . $year;
+    } else if ($mode === 'day') {
+        $parsed = api_parse_ymd(isset($body['date']) ? $body['date'] : '');
+        if ($parsed === false) {
+            api_send_error(400, 'Bad Request', 'Invalid date');
+        }
+        $range_from = $parsed['ymd'];
+        $range_to = $parsed['ymd'];
+        $period_label = $parsed['ymd'];
+    } else if ($mode === 'week') {
+        $parsed = api_parse_ymd(isset($body['date']) ? $body['date'] : '');
+        if ($parsed === false) {
+            api_send_error(400, 'Bad Request', 'Invalid week date');
+        }
+        $ts = mktime(12, 0, 0, $parsed['m'], $parsed['d'], $parsed['y']);
+        $dow = (int)date('w', $ts);
+        $diff_to_mon = ($dow === 0) ? -6 : (1 - $dow);
+        $mon_ts = mktime(12, 0, 0, $parsed['m'], $parsed['d'] + $diff_to_mon, $parsed['y']);
+        $sun_ts = mktime(12, 0, 0, $parsed['m'], $parsed['d'] + $diff_to_mon + 6, $parsed['y']);
+        $range_from = date('Y-m-d', $mon_ts);
+        $range_to = date('Y-m-d', $sun_ts);
+        $period_label = $range_from . ' to ' . $range_to . ' (Week)';
+    } else if ($mode === 'range') {
+        $from_p = api_parse_ymd(isset($body['dateFrom']) ? $body['dateFrom'] : '');
+        $to_p = api_parse_ymd(isset($body['dateTo']) ? $body['dateTo'] : '');
+        if ($from_p === false || $to_p === false) {
+            api_send_error(400, 'Bad Request', 'Invalid date range');
+        }
+        if ($from_p['ymd'] > $to_p['ymd']) {
+            api_send_error(400, 'Bad Request', 'Start date must be before or equal to end date');
+        }
+        $range_from = $from_p['ymd'];
+        $range_to = $to_p['ymd'];
+        $period_label = $range_from . ' to ' . $range_to;
+    } else {
+        api_send_error(400, 'Bad Request', 'Invalid delete mode');
     }
-    $month_names = array('', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December');
+
     $count = 0;
     foreach ($db['logs'] as $lid => $log) {
         if (!isset($log['at'])) continue;
         $sec = (int)floor((float)$log['at'] / 1000);
-        if ((int)date('Y', $sec) === $year && (int)date('n', $sec) === $month) {
-            unset($db['logs'][$lid]);
-            $count++;
+        if ($mode === 'month') {
+            if ((int)date('Y', $sec) === $target_year && (int)date('n', $sec) === $target_month) {
+                unset($db['logs'][$lid]);
+                $count++;
+            }
+        } else {
+            $log_ymd = date('Y-m-d', $sec);
+            if ($log_ymd >= $range_from && $log_ymd <= $range_to) {
+                unset($db['logs'][$lid]);
+                $count++;
+            }
         }
     }
-    api_add_log($db, 'DELETE_LOGS', $session['username'], array('period' => $month_names[$month] . ' ' . $year, 'count' => $count), null);
+    api_add_log($db, 'DELETE_LOGS', $session['username'], array('period' => $period_label, 'mode' => $mode, 'count' => $count), null);
     api_save_db($db);
-    api_send_json(array('ok' => true, 'count' => $count), 200, 'OK');
+    api_send_json(array('ok' => true, 'count' => $count, 'period' => $period_label), 200, 'OK');
 }
 
 if ($action === 'user_add' && $method === 'POST') {

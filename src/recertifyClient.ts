@@ -866,12 +866,18 @@ function updateEmployeesTable(): void {
   const tbody = el<HTMLElement>('employeesTable');
   const searchTerm = el<HTMLInputElement>('searchInput').value.toLowerCase();
   const statusFilter = el<HTMLSelectElement>('statusFilter').value;
-  const supervisorFilter = el<HTMLSelectElement>('supervisorFilter').value;
+  const supervisorFilter = Array.from(el<HTMLSelectElement>('supervisorFilter').selectedOptions)
+    .map((o) => o.value)
+    .filter((v) => v !== '');
   const expireYearFilter = el<HTMLSelectElement>('expireYearFilter').value;
   const expireMonthFilter = el<HTMLSelectElement>('expireMonthFilter').value;
-  const lineFilter = el<HTMLSelectElement>('lineFilter').value;
+  const lineFilter = Array.from(el<HTMLSelectElement>('lineFilter').selectedOptions)
+    .map((o) => o.value)
+    .filter((v) => v !== '');
   const siteFilter = el<HTMLSelectElement>('siteFilter').value;
-  const recertifyFilter = el<HTMLSelectElement>('recertifyFilter').value;
+  const recertifyFilter = Array.from(el<HTMLSelectElement>('recertifyFilter').selectedOptions)
+    .map((o) => o.value)
+    .filter((v) => v !== '');
   const positionFilter = el<HTMLSelectElement>('positionFilter').value;
   const showDeleted = el<HTMLInputElement>('showDeleted').checked;
   const showHiddenEl = optEl<HTMLInputElement>('showHidden');
@@ -900,12 +906,12 @@ function updateEmployeesTable(): void {
       return (
         matchesSearch &&
         (!statusFilter || status === statusFilter) &&
-        (!supervisorFilter || emp.supervisor === supervisorFilter) &&
+        (supervisorFilter.length === 0 || supervisorFilter.includes(emp.supervisor || '')) &&
         (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) &&
         (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) &&
-        (!lineFilter || (emp.line || emp.Line) === lineFilter) &&
+        (lineFilter.length === 0 || lineFilter.includes(emp.line || emp.Line || '')) &&
         (!siteFilter || emp.site === siteFilter) &&
-        (!recertifyFilter || emp.recertify === recertifyFilter) &&
+        (recertifyFilter.length === 0 || recertifyFilter.includes(emp.recertify || '')) &&
         (!positionFilter || emp.position === positionFilter)
       );
     })
@@ -923,23 +929,23 @@ function updateEmployeesTable(): void {
   if (
     searchTerm ||
     statusFilter ||
-    supervisorFilter ||
+    supervisorFilter.length > 0 ||
     expireYearFilter ||
     expireMonthFilter ||
-    lineFilter ||
+    lineFilter.length > 0 ||
     siteFilter ||
-    recertifyFilter ||
+    recertifyFilter.length > 0 ||
     positionFilter
   ) {
     const filterDetails: string[] = [];
     if (searchTerm) filterDetails.push(`Search: "${escapeHtml(searchTerm)}"`);
     if (statusFilter) filterDetails.push(`Status: ${escapeHtml(statusFilter)}`);
-    if (supervisorFilter) filterDetails.push(`Supervisor: ${escapeHtml(supervisorFilter)}`);
+    if (supervisorFilter.length > 0) filterDetails.push(`Supervisor: ${escapeHtml(supervisorFilter.join(', '))}`);
     if (expireYearFilter) filterDetails.push(`Expire Year: ${escapeHtml(expireYearFilter)}`);
     if (expireMonthFilter) filterDetails.push(`Expire Month: ${escapeHtml(monthNames[parseInt(expireMonthFilter, 10)])}`);
-    if (lineFilter) filterDetails.push(`Line: ${escapeHtml(lineFilter)}`);
+    if (lineFilter.length > 0) filterDetails.push(`Line: ${escapeHtml(lineFilter.join(', '))}`);
     if (siteFilter) filterDetails.push(`Site: ${escapeHtml(siteFilter)}`);
-    if (recertifyFilter) filterDetails.push(`Recertify: ${escapeHtml(recertifyFilter)}`);
+    if (recertifyFilter.length > 0) filterDetails.push(`Recertify: ${escapeHtml(recertifyFilter.join(', '))}`);
     if (positionFilter) filterDetails.push(`Position: ${escapeHtml(positionFilter)}`);
 
     countEl.innerHTML = `
@@ -1950,12 +1956,15 @@ function switchPage(pageName: string): void {
 // Filters clear
 function clearAllFilters(): void {
   el<HTMLInputElement>('searchInput').value = '';
-  el<HTMLSelectElement>('supervisorFilter').value = '';
+  el<HTMLSelectElement>('supervisorFilter').selectedIndex = -1;
+  syncMultiDropdown('supervisorFilter');
   el<HTMLSelectElement>('expireYearFilter').value = '';
   el<HTMLSelectElement>('expireMonthFilter').value = '';
-  el<HTMLSelectElement>('lineFilter').value = '';
+  el<HTMLSelectElement>('lineFilter').selectedIndex = -1;
+  syncMultiDropdown('lineFilter');
   el<HTMLSelectElement>('siteFilter').value = '';
-  el<HTMLSelectElement>('recertifyFilter').value = '';
+  el<HTMLSelectElement>('recertifyFilter').selectedIndex = -1;
+  syncMultiDropdown('recertifyFilter');
   el<HTMLSelectElement>('positionFilter').value = '';
   el<HTMLSelectElement>('statusFilter').value = '';
   el<HTMLInputElement>('showDeleted').checked = false;
@@ -2155,6 +2164,51 @@ function searchExpire(): void {
 }
 
 // Delete logs modal
+type DeleteLogsMode = 'month' | 'week' | 'day' | 'range';
+let deleteLogsMode: DeleteLogsMode = 'month';
+
+function formatLocalYMD(ms: number): string {
+  const d = new Date(ms);
+  const y = String(d.getFullYear());
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function getWeekRangeFromYMD(ymd: string): { from: string; to: string } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '').trim());
+  if (!match) return null;
+  const y = parseInt(match[1], 10);
+  const m = parseInt(match[2], 10);
+  const day = parseInt(match[3], 10);
+  const base = new Date(y, m - 1, day, 12, 0, 0);
+  if (base.getFullYear() !== y || base.getMonth() !== m - 1 || base.getDate() !== day) return null;
+  const dow = base.getDay();
+  const diffToMon = dow === 0 ? -6 : 1 - dow;
+  const mon = new Date(y, m - 1, day + diffToMon, 12, 0, 0);
+  const sun = new Date(y, m - 1, day + diffToMon + 6, 12, 0, 0);
+  return {
+    from: formatLocalYMD(mon.getTime()),
+    to: formatLocalYMD(sun.getTime()),
+  };
+}
+
+function setDeleteLogsMode(mode: DeleteLogsMode): void {
+  deleteLogsMode = mode;
+  document.querySelectorAll<HTMLElement>('.delete-mode-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.getAttribute('data-delete-mode') === deleteLogsMode);
+  });
+  const monthGroup = optEl<HTMLElement>('deleteLogsMonthGroup');
+  const weekGroup = optEl<HTMLElement>('deleteLogsWeekGroup');
+  const dayGroup = optEl<HTMLElement>('deleteLogsDayGroup');
+  const rangeGroup = optEl<HTMLElement>('deleteLogsRangeGroup');
+  if (monthGroup) monthGroup.style.display = deleteLogsMode === 'month' ? '' : 'none';
+  if (weekGroup) weekGroup.style.display = deleteLogsMode === 'week' ? '' : 'none';
+  if (dayGroup) dayGroup.style.display = deleteLogsMode === 'day' ? '' : 'none';
+  if (rangeGroup) rangeGroup.style.display = deleteLogsMode === 'range' ? '' : 'none';
+  updateDeleteLogsPreview();
+}
+
 function openDeleteLogsModal(): void {
   if (!checkPermissionAndShow('delete_logs')) return;
   const years = [...new Set(Object.values(logs).filter((l) => l.at).map((l) => new Date(l.at).getFullYear()))].sort(
@@ -2170,6 +2224,17 @@ function openDeleteLogsModal(): void {
   });
 
   el<HTMLSelectElement>('deleteLogsMonth').value = '';
+  const weekDateEl = optEl<HTMLInputElement>('deleteLogsWeekDate');
+  if (weekDateEl) weekDateEl.value = '';
+  const weekHintEl = optEl<HTMLElement>('deleteLogsWeekHint');
+  if (weekHintEl) weekHintEl.textContent = 'ระบบจะคำนวณช่วงวันจันทร์ถึงอาทิตย์ของวันที่เลือกให้อัตโนมัติ';
+  const dayDateEl = optEl<HTMLInputElement>('deleteLogsDayDate');
+  if (dayDateEl) dayDateEl.value = '';
+  const dateFromEl = optEl<HTMLInputElement>('deleteLogsDateFrom');
+  if (dateFromEl) dateFromEl.value = '';
+  const dateToEl = optEl<HTMLInputElement>('deleteLogsDateTo');
+  if (dateToEl) dateToEl.value = '';
+  setDeleteLogsMode('month');
   el<HTMLElement>('deleteLogsPreview').style.display = 'none';
   el<HTMLButtonElement>('confirmDeleteLogsBtn').disabled = true;
   el<HTMLElement>('deleteLogsModal').classList.add('active');
@@ -2302,32 +2367,107 @@ async function resetDefaultLogo(): Promise<void> {
   }
 }
 
+interface DeleteLogsSelection {
+  invalidRange?: boolean;
+  label: string;
+  payload?: Record<string, unknown>;
+  match?: (log: LogRecord) => boolean;
+}
+
+function getDeleteLogsSelection(): DeleteLogsSelection | null {
+  const monthNames = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  if (deleteLogsMode === 'month') {
+    const year = el<HTMLSelectElement>('deleteLogsYear').value;
+    const month = el<HTMLSelectElement>('deleteLogsMonth').value;
+    if (!year || !month) return null;
+    const yNum = parseInt(year, 10);
+    const mNum = parseInt(month, 10);
+    return {
+      label: `${monthNames[mNum]} ${yNum}`,
+      payload: { mode: 'month', year: yNum, month: mNum },
+      match: (log) => {
+        const d = new Date(log.at);
+        return d.getFullYear() === yNum && d.getMonth() + 1 === mNum;
+      },
+    };
+  }
+  if (deleteLogsMode === 'week') {
+    const weekDateEl = optEl<HTMLInputElement>('deleteLogsWeekDate');
+    const hintEl = optEl<HTMLElement>('deleteLogsWeekHint');
+    const val = weekDateEl ? weekDateEl.value.trim() : '';
+    const range = getWeekRangeFromYMD(val);
+    if (!range) {
+      if (hintEl) hintEl.textContent = 'ระบบจะคำนวณช่วงวันจันทร์ถึงอาทิตย์ของวันที่เลือกให้อัตโนมัติ';
+      return null;
+    }
+    if (hintEl) hintEl.textContent = `ช่วงสัปดาห์ที่จะลบ: ${range.from} ถึง ${range.to} (จันทร์–อาทิตย์)`;
+    return {
+      label: `${range.from} ถึง ${range.to} (รายอาทิตย์)`,
+      payload: { mode: 'week', date: val },
+      match: (log) => {
+        const ymd = formatLocalYMD(log.at);
+        return ymd >= range.from && ymd <= range.to;
+      },
+    };
+  }
+  if (deleteLogsMode === 'day') {
+    const dayEl = optEl<HTMLInputElement>('deleteLogsDayDate');
+    const val = dayEl ? dayEl.value.trim() : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return null;
+    return {
+      label: `วันที่ ${val}`,
+      payload: { mode: 'day', date: val },
+      match: (log) => formatLocalYMD(log.at) === val,
+    };
+  }
+  if (deleteLogsMode === 'range') {
+    const fromEl = optEl<HTMLInputElement>('deleteLogsDateFrom');
+    const toEl = optEl<HTMLInputElement>('deleteLogsDateTo');
+    const from = fromEl ? fromEl.value.trim() : '';
+    const to = toEl ? toEl.value.trim() : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return null;
+    if (from > to) {
+      return { invalidRange: true, label: `${from} ถึง ${to}` };
+    }
+    return {
+      label: `${from} ถึง ${to}`,
+      payload: { mode: 'range', dateFrom: from, dateTo: to },
+      match: (log) => {
+        const ymd = formatLocalYMD(log.at);
+        return ymd >= from && ymd <= to;
+      },
+    };
+  }
+  return null;
+}
+
 function updateDeleteLogsPreview(): void {
-  const year = el<HTMLSelectElement>('deleteLogsYear').value;
-  const month = el<HTMLSelectElement>('deleteLogsMonth').value;
   const preview = el<HTMLElement>('deleteLogsPreview');
   const countEl = el<HTMLElement>('deleteLogsCount');
   const confirmBtn = el<HTMLButtonElement>('confirmDeleteLogsBtn');
+  const sel = getDeleteLogsSelection();
 
-  if (!year || !month) {
+  if (!sel) {
     preview.style.display = 'none';
     confirmBtn.disabled = true;
     return;
   }
 
-  const logsToDelete = Object.entries(logs).filter(([, log]) => {
-    if (!log.at) return false;
-    const d = new Date(log.at);
-    return d.getFullYear() === parseInt(year, 10) && d.getMonth() + 1 === parseInt(month, 10);
-  });
+  if (sel.invalidRange || !sel.match) {
+    countEl.innerHTML = `<strong style="color:#b91c1c;">วันที่เริ่มต้นต้องไม่มากกว่าวันที่สิ้นสุด</strong><br><small>กรุณาตรวจสอบช่วงวันที่ ${escapeHtml(sel.label)}</small>`;
+    preview.style.display = 'block';
+    confirmBtn.disabled = true;
+    return;
+  }
 
-  const monthNames = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const logsToDelete = Object.entries(logs).filter(([, log]) => log && log.at && sel.match!(log));
+
   countEl.innerHTML = `
-    <strong>Found ${logsToDelete.length} logs</strong> in ${escapeHtml(monthNames[parseInt(month, 10)])} ${escapeHtml(year)}<br>
+    <strong>พบ ${logsToDelete.length} รายการ</strong> (${escapeHtml(sel.label)})<br>
     ${
       logsToDelete.length > 0
-        ? '<small>These logs will be permanently deleted and cannot be recovered.</small>'
-        : '<small>No logs found for this period.</small>'
+        ? '<small>ข้อมูลเหล่านี้จะถูกลบถาวรและไม่สามารถกู้คืนได้</small>'
+        : '<small>ไม่พบ logs ในช่วงเวลาที่เลือก</small>'
     }
   `;
   preview.style.display = 'block';
@@ -2335,25 +2475,19 @@ function updateDeleteLogsPreview(): void {
 }
 
 async function confirmDeleteLogs(): Promise<void> {
-  const year = Number(el<HTMLSelectElement>('deleteLogsYear').value);
-  const month = Number(el<HTMLSelectElement>('deleteLogsMonth').value);
   const spinner = el<HTMLElement>('deleteLogsSpinner');
   const confirmBtn = el<HTMLButtonElement>('confirmDeleteLogsBtn');
-  if (!year || !month) return;
+  const sel = getDeleteLogsSelection();
+  if (!sel || sel.invalidRange || !sel.match || !sel.payload) return;
 
-  const monthNames = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  const count = Object.values(logs).filter((log) => {
-    if (!log.at) return false;
-    const d = new Date(log.at);
-    return d.getFullYear() === year && d.getMonth() + 1 === month;
-  }).length;
+  const count = Object.values(logs).filter((log) => log && log.at && sel.match!(log)).length;
   if (count === 0) {
     showNotification('ไม่พบ logs ในช่วงเวลาที่เลือก', 'warning');
     return;
   }
 
   const confirmed = await showModernConfirm(
-    `คุณแน่ใจหรือไม่ที่จะลบ Activity Logs ทั้งหมด ${count} รายการ ในเดือน ${monthNames[month]} ${year}?\n\nข้อมูลที่ลบแล้วจะไม่สามารถกู้คืนได้`,
+    `คุณแน่ใจหรือไม่ที่จะลบ Activity Logs ทั้งหมด ${count} รายการ (${sel.label})?\n\nข้อมูลที่ลบแล้วจะไม่สามารถกู้คืนได้`,
     'ลบ Logs',
     'ยกเลิก',
     'danger',
@@ -2365,10 +2499,10 @@ async function confirmDeleteLogs(): Promise<void> {
     confirmBtn.disabled = true;
     const res = await apiRequest<{ ok: boolean; count: number }>('/api/logs/delete-by-month', {
       method: 'POST',
-      body: JSON.stringify({ year, month }),
+      body: JSON.stringify(sel.payload),
     });
     await fetchSections(['logs']);
-    showNotification(`ลบ Activity Logs ${res.count} รายการ ในเดือน ${monthNames[month]} ${year} เรียบร้อยแล้ว`, 'success');
+    showNotification(`ลบ Activity Logs ${res.count} รายการ (${sel.label}) เรียบร้อยแล้ว`, 'success');
     closeDeleteLogsModal();
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown error';
@@ -2764,6 +2898,16 @@ export function initRecertifyApp(): void {
 
   el<HTMLSelectElement>('deleteLogsYear').addEventListener('change', updateDeleteLogsPreview);
   el<HTMLSelectElement>('deleteLogsMonth').addEventListener('change', updateDeleteLogsPreview);
+  document.querySelectorAll<HTMLElement>('.delete-mode-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = btn.getAttribute('data-delete-mode') as DeleteLogsMode | null;
+      setDeleteLogsMode(m || 'month');
+    });
+  });
+  ['deleteLogsWeekDate', 'deleteLogsDayDate', 'deleteLogsDateFrom', 'deleteLogsDateTo'].forEach((id) => {
+    const inputEl = optEl<HTMLInputElement>(id);
+    if (inputEl) inputEl.addEventListener('change', updateDeleteLogsPreview);
+  });
 
   el<HTMLInputElement>('empPicture').addEventListener('input', function () {
     this.value = this.value.replace(/[^0-9]/g, '');
