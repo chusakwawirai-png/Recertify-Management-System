@@ -2570,6 +2570,10 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                                 <label>&nbsp;</label>
                                 <button type="button" class="btn btn-secondary btn-sm" onclick="clearLogFilters()" style="white-space: nowrap;">Clear All</button>
                             </div>
+                            <div class="filter-group">
+                                <label for="logUserSearch">Search by User</label>
+                                <input type="text" id="logUserSearch" placeholder="Search username or name..." style="width: 190px; font-size: 0.85rem; padding: 0.45rem 0.7rem;">
+                            </div>
                         </div>
 
                         <div id="logsCount" style="margin-bottom: 1rem; padding: 1rem 1.25rem; background: linear-gradient(135deg, #f0f9ff 0%, #dbeafe 50%, #bae6fd 100%); border-radius: 12px; border-left: 4px solid #0891b2; font-weight: 500; color: #0891b2; box-shadow: 0 4px 12px rgba(8, 145, 178, 0.15); position: relative; overflow: hidden;">

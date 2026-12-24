@@ -1283,6 +1283,9 @@
     const tbody = el("logsTable");
     const typeFilter = el("logTypeFilter").value;
     const userFilter = el("logUserFilter").value;
+    const userSearchEl = optEl("logUserSearch");
+    const userSearchRaw = userSearchEl ? userSearchEl.value.trim() : "";
+    const userSearch = userSearchRaw.toLowerCase();
     const yearFilter = el("logYearFilter").value;
     const monthFilter = el("logMonthFilter").value;
     const dayFilter = el("logDayFilter").value;
@@ -1298,17 +1301,25 @@
         else if (dateFrom) matchesDateRange = logDateOnly >= dateFrom;
         else if (dateTo) matchesDateRange = logDateOnly <= dateTo;
       }
-      return (!typeFilter || log.type === typeFilter) && (!userFilter || log.by === userFilter) && (!yearFilter || logDate.getFullYear().toString() === yearFilter) && (!monthFilter || (logDate.getMonth() + 1).toString() === monthFilter) && (!dayFilter || logDate.getDate().toString() === dayFilter) && matchesDateRange;
+      let matchesUserSearch = true;
+      if (userSearch) {
+        const logBy = String(log.by || "").toLowerCase();
+        const userRecord = log.by && users[log.by] ? users[log.by] : null;
+        const fullName = userRecord && userRecord.fullName ? String(userRecord.fullName).toLowerCase() : "";
+        matchesUserSearch = logBy.includes(userSearch) || fullName.includes(userSearch);
+      }
+      return (!typeFilter || log.type === typeFilter) && (!userFilter || log.by === userFilter) && matchesUserSearch && (!yearFilter || logDate.getFullYear().toString() === yearFilter) && (!monthFilter || (logDate.getMonth() + 1).toString() === monthFilter) && (!dayFilter || logDate.getDate().toString() === dayFilter) && matchesDateRange;
     }).sort(([, a], [, b]) => (b.at || 0) - (a.at || 0));
     const logsCountEl = optEl("logsCount") || document.querySelector("#logs .card-content > div");
     if (logsCountEl) {
       const totalCount = filteredLogs.length;
       const totalLogs = Object.values(logs).length;
       const monthNames = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-      if (typeFilter || userFilter || yearFilter || monthFilter || dayFilter || dateFrom || dateTo) {
+      if (typeFilter || userFilter || userSearch || yearFilter || monthFilter || dayFilter || dateFrom || dateTo) {
         const filterDetails = [];
         if (typeFilter) filterDetails.push(`Action: ${escapeHtml(typeFilter)}`);
         if (userFilter) filterDetails.push(`User: ${escapeHtml(userFilter)}`);
+        if (userSearchRaw) filterDetails.push(`Search User: ${escapeHtml(userSearchRaw)}`);
         if (yearFilter) filterDetails.push(`Year: ${escapeHtml(yearFilter)}`);
         if (monthFilter) filterDetails.push(`Month: ${escapeHtml(monthNames[parseInt(monthFilter, 10)])}`);
         if (dayFilter) filterDetails.push(`Day: ${escapeHtml(dayFilter)}`);
@@ -1586,6 +1597,8 @@
   function clearLogFilters() {
     el("logTypeFilter").value = "";
     el("logUserFilter").value = "";
+    const userSearchEl = optEl("logUserSearch");
+    if (userSearchEl) userSearchEl.value = "";
     el("logYearFilter").value = "";
     el("logMonthFilter").value = "";
     el("logDayFilter").value = "";
@@ -2349,6 +2362,17 @@
     ["logTypeFilter", "logUserFilter", "logYearFilter", "logMonthFilter", "logDayFilter", "logDateFrom", "logDateTo"].forEach(
       (id) => setupAutoSearch(id, updateLogsTable)
     );
+    const logUserSearchInput = optEl("logUserSearch");
+    if (logUserSearchInput) {
+      let logUserSearchTimer = null;
+      logUserSearchInput.addEventListener("input", () => {
+        if (logUserSearchTimer) window.clearTimeout(logUserSearchTimer);
+        logUserSearchTimer = window.setTimeout(() => {
+          logsPage = 1;
+          updateLogsTable();
+        }, 120);
+      });
+    }
     [
       "dashSupervisorFilter",
       "dashExpireYearFilter",

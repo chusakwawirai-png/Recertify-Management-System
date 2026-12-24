@@ -1609,6 +1609,9 @@ function updateLogsTable(): void {
   const tbody = el<HTMLElement>('logsTable');
   const typeFilter = el<HTMLSelectElement>('logTypeFilter').value;
   const userFilter = el<HTMLSelectElement>('logUserFilter').value;
+  const userSearchEl = optEl<HTMLInputElement>('logUserSearch');
+  const userSearchRaw = userSearchEl ? userSearchEl.value.trim() : '';
+  const userSearch = userSearchRaw.toLowerCase();
   const yearFilter = el<HTMLSelectElement>('logYearFilter').value;
   const monthFilter = el<HTMLSelectElement>('logMonthFilter').value;
   const dayFilter = el<HTMLSelectElement>('logDayFilter').value;
@@ -1626,9 +1629,17 @@ function updateLogsTable(): void {
         else if (dateFrom) matchesDateRange = logDateOnly >= dateFrom;
         else if (dateTo) matchesDateRange = logDateOnly <= dateTo;
       }
+      let matchesUserSearch = true;
+      if (userSearch) {
+        const logBy = String(log.by || '').toLowerCase();
+        const userRecord = log.by && users[log.by] ? users[log.by] : null;
+        const fullName = userRecord && userRecord.fullName ? String(userRecord.fullName).toLowerCase() : '';
+        matchesUserSearch = logBy.includes(userSearch) || fullName.includes(userSearch);
+      }
       return (
         (!typeFilter || log.type === typeFilter) &&
         (!userFilter || log.by === userFilter) &&
+        matchesUserSearch &&
         (!yearFilter || logDate.getFullYear().toString() === yearFilter) &&
         (!monthFilter || (logDate.getMonth() + 1).toString() === monthFilter) &&
         (!dayFilter || logDate.getDate().toString() === dayFilter) &&
@@ -1643,10 +1654,11 @@ function updateLogsTable(): void {
     const totalLogs = Object.values(logs).length;
     const monthNames = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-    if (typeFilter || userFilter || yearFilter || monthFilter || dayFilter || dateFrom || dateTo) {
+    if (typeFilter || userFilter || userSearch || yearFilter || monthFilter || dayFilter || dateFrom || dateTo) {
       const filterDetails: string[] = [];
       if (typeFilter) filterDetails.push(`Action: ${escapeHtml(typeFilter)}`);
       if (userFilter) filterDetails.push(`User: ${escapeHtml(userFilter)}`);
+      if (userSearchRaw) filterDetails.push(`Search User: ${escapeHtml(userSearchRaw)}`);
       if (yearFilter) filterDetails.push(`Year: ${escapeHtml(yearFilter)}`);
       if (monthFilter) filterDetails.push(`Month: ${escapeHtml(monthNames[parseInt(monthFilter, 10)])}`);
       if (dayFilter) filterDetails.push(`Day: ${escapeHtml(dayFilter)}`);
@@ -1972,6 +1984,8 @@ function clearExpireFilters(): void {
 function clearLogFilters(): void {
   el<HTMLSelectElement>('logTypeFilter').value = '';
   el<HTMLSelectElement>('logUserFilter').value = '';
+  const userSearchEl = optEl<HTMLInputElement>('logUserSearch');
+  if (userSearchEl) userSearchEl.value = '';
   el<HTMLSelectElement>('logYearFilter').value = '';
   el<HTMLSelectElement>('logMonthFilter').value = '';
   el<HTMLSelectElement>('logDayFilter').value = '';
@@ -2836,6 +2850,17 @@ export function initRecertifyApp(): void {
   ['logTypeFilter', 'logUserFilter', 'logYearFilter', 'logMonthFilter', 'logDayFilter', 'logDateFrom', 'logDateTo'].forEach((id) =>
     setupAutoSearch(id, updateLogsTable),
   );
+  const logUserSearchInput = optEl<HTMLInputElement>('logUserSearch');
+  if (logUserSearchInput) {
+    let logUserSearchTimer: number | null = null;
+    logUserSearchInput.addEventListener('input', () => {
+      if (logUserSearchTimer) window.clearTimeout(logUserSearchTimer);
+      logUserSearchTimer = window.setTimeout(() => {
+        logsPage = 1;
+        updateLogsTable();
+      }, 120);
+    });
+  }
 
   [
     'dashSupervisorFilter',
