@@ -31,7 +31,7 @@ $logo_url = file_exists($logo_file_path) ? ('../api.php?action=logo&v=' . @filem
         .header {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
             border-bottom: 1px solid #e2e8f0;
-            padding: 1rem 2rem;
+            padding: 0.45rem 1.5rem;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -51,7 +51,7 @@ $logo_url = file_exists($logo_file_path) ? ('../api.php?action=logo&v=' . @filem
 
         .header h1 {
             color: white;
-            font-size: 1.5rem;
+            font-size: 1.2rem;
             text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
             font-weight: 600;
             white-space: nowrap;
@@ -536,12 +536,12 @@ $logo_url = file_exists($logo_file_path) ? ('../api.php?action=logo&v=' . @filem
 
         @media (max-width: 768px) {
             .header {
-                padding: 1rem;
+                padding: 0.45rem 0.9rem;
                 flex-wrap: wrap;
             }
 
             .header h1 {
-                font-size: 1.15rem;
+                font-size: 1.05rem;
             }
 
             .nav-bar {
@@ -709,7 +709,7 @@ $logo_url = file_exists($logo_file_path) ? ('../api.php?action=logo&v=' . @filem
         <div class="header-left">
             <img src="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>"
                  alt="Logo"
-                 style="width: 55px; height: 55px; border-radius: 50%; object-fit: cover; box-shadow: 0 8px 8px rgba(0,0,0,0.2);">
+                 style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; box-shadow: 0 4px 6px rgba(0,0,0,0.2);">
             <div>
                 <h1>Certification System 2.0</h1>
                 <div class="header-subtitle">Employee Expiration Check (ดูข้อมูลอย่างเดียว)</div>

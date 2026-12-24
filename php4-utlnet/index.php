@@ -269,6 +269,8 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         .btn-logout {
             background: #ef4444;
             color: white;
+            padding: 0.4rem 0.9rem;
+            font-size: 0.8rem;
         }
 
         .btn-logout:hover {
@@ -288,7 +290,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         .header {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
             border-bottom: 1px solid #e2e8f0;
-            padding: 1rem 2rem;
+            padding: 0.45rem 1.5rem;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -300,7 +302,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         .header h1 {
             color: white;
-            font-size: 1.5rem;
+            font-size: 1.2rem;
             text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
             font-weight: 600;
         }
@@ -1801,7 +1803,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             }
 
             .header {
-                padding: 1rem;
+                padding: 0.45rem 0.9rem;
             }
 
             .nav-tabs {
@@ -2052,17 +2054,17 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                      src="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>"
                      data-default-logo="<?php echo htmlspecialchars($default_logo_url, ENT_QUOTES); ?>"
                      alt="Logo" 
-                     style="width: 55px; height: 55px; border-radius: 50%; object-fit: cover; box-shadow: 0 8px 8px rgba(0,0,0,0.2);">
+                     style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; box-shadow: 0 4px 6px rgba(0,0,0,0.2);">
                 <h1>Certification System 2.0</h1>
             </div>
             <div class="header-right">
-                <div style="display: flex; align-items: center; gap: 1rem;">
-                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                    <div style="display: flex; align-items: center; gap: 0.6rem;">
                         <img id="currentUserProfile"
                              referrerpolicy="no-referrer"
                              src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iMjAiIGN5PSIyMCIgcj0iMjAiIGZpbGw9IiNGRkZGRkYiLz4KPHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4PSI4IiB5PSI4Ij4KPHBhdGggZD0iTTEyIDEyQzE0LjIwOTEgMTIgMTYgMTAuMjA5MSAxNiA4QzE2IDUuNzkwODYgMTQuMjA5MSA0IDEyIDRDOS43OTA4NiA0IDggNS43OTA4NiA4IDhDOCAxMC4yMDkxIDkuNzkwODYgMTIgMTIgMTJaIiBmaWxsPSIjOUI5QkEwIi8+CjxwYXRoIGQ9Ik0xMiAxNEM5LjMzIDEzLjk5IDcuMDEgMTUuNzQgNiAxOC4yNFYyMEgxOFYxOC4yNEMxNi45OSAxNS43NCAxNC42NyAxMy45OSAxMiAxNFoiIGZpbGw9IiM5QjlCQTAiLz4KPC9zdmc+Cjwvc3ZnPgo=" 
                              alt="Profile" 
-                             style="width: 45px; height: 45px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255,255,255,0.3); box-shadow: 0 2px 8px rgba(0,0,0,0.2); cursor: pointer; transition: all 0.2s ease;"
+                             style="width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255,255,255,0.3); box-shadow: 0 2px 6px rgba(0,0,0,0.2); cursor: pointer; transition: all 0.2s ease;"
                              onclick="openCurrentUserProfile()"
                              onmouseover="this.style.transform='scale(1.05)'; this.style.borderColor='rgba(255,255,255,0.6)'"
                              onmouseout="this.style.transform='scale(1)'; this.style.borderColor='rgba(255,255,255,0.3)'"
