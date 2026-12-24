@@ -114,7 +114,7 @@
             background: white;
             border-bottom: 1px solid #e2e8f0;
             padding: 0 2rem;
-            display: flex;
+            display: none;
             align-items: center;
             justify-content: space-between;
             gap: 1rem;
@@ -1467,8 +1467,16 @@
         el('searchBtn').addEventListener('click', onFilterChange);
         el('clearBtn').addEventListener('click', clearFilters);
         el('refreshBtn').addEventListener('click', loadData);
+        var searchDebounceTimer = null;
+        el('expireSearchInput').addEventListener('input', function () {
+            if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+            searchDebounceTimer = setTimeout(onFilterChange, 120);
+        });
         el('expireSearchInput').addEventListener('keydown', function (e) {
-            if (e.key === 'Enter') onFilterChange();
+            if (e.key === 'Enter') {
+                if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+                onFilterChange();
+            }
         });
 
         var filterIds = [
