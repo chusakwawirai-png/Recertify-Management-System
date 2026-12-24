@@ -2572,9 +2572,9 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             </div>
                         </div>
 
-                        <div id="logsCount" style="margin-bottom: 1rem; padding: 1rem 1.25rem; background: linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 50%, #ddd6fe 100%); border-radius: 12px; border-left: 4px solid #7c3aed; font-weight: 500; color: #7c3aed; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.15); position: relative; overflow: hidden;">
-                            <div style="position: absolute; top: -20px; right: -20px; width: 80px; height: 80px; background: radial-gradient(circle, rgba(124, 58, 237, 0.1) 0%, transparent 70%); border-radius: 50%;"></div>
-                            <div style="position: absolute; bottom: -30px; left: -30px; width: 100px; height: 100px; background: radial-gradient(circle, rgba(168, 85, 247, 0.08) 0%, transparent 70%); border-radius: 50%;"></div>
+                        <div id="logsCount" style="margin-bottom: 1rem; padding: 1rem 1.25rem; background: linear-gradient(135deg, #f0f9ff 0%, #dbeafe 50%, #bae6fd 100%); border-radius: 12px; border-left: 4px solid #0891b2; font-weight: 500; color: #0891b2; box-shadow: 0 4px 12px rgba(8, 145, 178, 0.15); position: relative; overflow: hidden;">
+                            <div style="position: absolute; top: -20px; right: -20px; width: 80px; height: 80px; background: radial-gradient(circle, rgba(8, 145, 178, 0.1) 0%, transparent 70%); border-radius: 50%;"></div>
+                            <div style="position: absolute; bottom: -30px; left: -30px; width: 100px; height: 100px; background: radial-gradient(circle, rgba(14, 165, 233, 0.08) 0%, transparent 70%); border-radius: 50%;"></div>
                             <div style="position: relative; z-index: 1;">
                                 <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
                                     <span style="font-size: 1.2rem;">👥</span>
@@ -2614,9 +2614,9 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                         </div>
                     </div>
                     <div class="card-content">
-                        <div id="usersCount" style="margin-bottom: 1rem; padding: 1rem 1.25rem; background: linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 50%, #ddd6fe 100%); border-radius: 12px; border-left: 4px solid #7c3aed; font-weight: 500; color: #7c3aed; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.15); position: relative; overflow: hidden;">
-                            <div style="position: absolute; top: -20px; right: -20px; width: 80px; height: 80px; background: radial-gradient(circle, rgba(124, 58, 237, 0.1) 0%, transparent 70%); border-radius: 50%;"></div>
-                            <div style="position: absolute; bottom: -30px; left: -30px; width: 100px; height: 100px; background: radial-gradient(circle, rgba(168, 85, 247, 0.08) 0%, transparent 70%); border-radius: 50%;"></div>
+                        <div id="usersCount" style="margin-bottom: 1rem; padding: 1rem 1.25rem; background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 50%, #fbcfe8 100%); border-radius: 12px; border-left: 4px solid #be185d; font-weight: 500; color: #be185d; box-shadow: 0 4px 12px rgba(190, 24, 93, 0.15); position: relative; overflow: hidden;">
+                            <div style="position: absolute; top: -20px; right: -20px; width: 80px; height: 80px; background: radial-gradient(circle, rgba(190, 24, 93, 0.1) 0%, transparent 70%); border-radius: 50%;"></div>
+                            <div style="position: absolute; bottom: -30px; left: -30px; width: 100px; height: 100px; background: radial-gradient(circle, rgba(219, 39, 119, 0.08) 0%, transparent 70%); border-radius: 50%;"></div>
                             <div style="position: relative; z-index: 1;">
                                 <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
                                     <span style="font-size: 1.2rem;">👥</span>
