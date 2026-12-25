@@ -120,20 +120,38 @@
             <div id="dashboard" class="page active">
                 <div class="stats-grid">
                     <div class="stat-card">
+                        <div class="stat-icon">👥</div>
                         <div class="stat-value" id="totalEmployees">0</div>
                         <div class="stat-label">Total Employees</div>
+                        <div class="stat-meta">
+                            <span class="stat-pct-pill" id="totalEmployeesPct">100%</span>
+                        </div>
                     </div>
                     <div class="stat-card success">
+                        <div class="stat-icon">✅</div>
                         <div class="stat-value" id="activeEmployees">0</div>
                         <div class="stat-label">Active</div>
+                        <div class="stat-meta">
+                            <span class="stat-pct-pill" id="activeEmployeesPct">0.0%</span>
+                        </div>
                     </div>
-                    <div class="stat-card warning">
+                    <div class="stat-card warning clickable" role="button" tabindex="0" onclick="openStatusDetailModal('Expiring Soon')" title="คลิกเพื่อดูรายชื่อพนักงานที่ใกล้หมดอายุ">
+                        <div class="stat-icon">⏳</div>
                         <div class="stat-value" id="expiringSoon">0</div>
                         <div class="stat-label">Expiring Soon</div>
+                        <div class="stat-meta">
+                            <span class="stat-pct-pill" id="expiringSoonPct">0.0%</span>
+                            <span class="stat-click-hint">คลิกดูรายชื่อ ›</span>
+                        </div>
                     </div>
-                    <div class="stat-card danger">
+                    <div class="stat-card danger clickable" role="button" tabindex="0" onclick="openStatusDetailModal('Expired')" title="คลิกเพื่อดูรายชื่อพนักงานที่หมดอายุแล้ว">
+                        <div class="stat-icon">🚨</div>
                         <div class="stat-value" id="expiredEmployees">0</div>
                         <div class="stat-label">Expired</div>
+                        <div class="stat-meta">
+                            <span class="stat-pct-pill" id="expiredEmployeesPct">0.0%</span>
+                            <span class="stat-click-hint">คลิกดูรายชื่อ ›</span>
+                        </div>
                     </div>
                 </div>
 
@@ -207,14 +225,14 @@
                 </div>
 
                 <!-- Charts Row -->
-                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                <div class="charts-row">
                     <!-- 12-Month Expire Summary -->
                     <div class="card">
                         <div class="card-header">
                             <h2 class="card-title">📈 12-Month Expiration Summary</h2>
                         </div>
                         <div class="card-content">
-                            <div id="monthlyExpireChart" style="height: 200px; display: flex; align-items: end; justify-content: space-between; border: none; border-radius: 8px; padding: 0.5rem; background: white; position: relative; gap: 2px;">
+                            <div id="monthlyExpireChart" style="flex: 1; display: flex; flex-direction: column; width: 100%; min-height: 360px;">
                             </div>
                         </div>
                     </div>
@@ -225,7 +243,7 @@
                             <h2 class="card-title">🥧 Status Overview</h2>
                         </div>
                         <div class="card-content">
-                            <div id="statusPieChart" style="min-height: 360px; padding: 0.5rem 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; position: relative;">
+                            <div id="statusPieChart" style="flex: 1; min-height: 360px; padding: 0.5rem 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; position: relative;">
                             </div>
                         </div>
                     </div>

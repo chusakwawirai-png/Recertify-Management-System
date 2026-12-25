@@ -637,35 +637,231 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         }
 
         .stat-card {
-            background: white;
-            padding: 1.5rem;
-            border-radius: 12px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-            border-left: 4px solid #3b82f6;
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+            padding: 1.35rem 1.25rem 1.2rem;
+            border-radius: 16px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+            border: 1px solid #e2e8f0;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
         }
 
-        .stat-card.danger {
-            border-left-color: #ef4444;
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #3b82f6, #60a5fa);
         }
 
-        .stat-card.warning {
-            border-left-color: #f59e0b;
+        .stat-card::after {
+            content: '';
+            position: absolute;
+            top: -36px;
+            right: -36px;
+            width: 96px;
+            height: 96px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(59, 130, 246, 0.09) 0%, transparent 70%);
+            pointer-events: none;
         }
 
-        .stat-card.success {
-            border-left-color: #10b981;
+        .stat-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 26px rgba(59, 130, 246, 0.14);
+            border-color: #bfdbfe;
+        }
+
+        .stat-card.success::before {
+            background: linear-gradient(90deg, #10b981, #34d399);
+        }
+
+        .stat-card.success::after {
+            background: radial-gradient(circle, rgba(16, 185, 129, 0.1) 0%, transparent 70%);
+        }
+
+        .stat-card.success:hover {
+            box-shadow: 0 10px 26px rgba(16, 185, 129, 0.16);
+            border-color: #a7f3d0;
+        }
+
+        .stat-card.warning::before {
+            background: linear-gradient(90deg, #f59e0b, #fbbf24);
+        }
+
+        .stat-card.warning::after {
+            background: radial-gradient(circle, rgba(245, 158, 11, 0.11) 0%, transparent 70%);
+        }
+
+        .stat-card.warning:hover {
+            box-shadow: 0 10px 26px rgba(245, 158, 11, 0.2);
+            border-color: #fde68a;
+        }
+
+        .stat-card.danger::before {
+            background: linear-gradient(90deg, #ef4444, #f87171);
+        }
+
+        .stat-card.danger::after {
+            background: radial-gradient(circle, rgba(239, 68, 68, 0.11) 0%, transparent 70%);
+        }
+
+        .stat-card.danger:hover {
+            box-shadow: 0 10px 26px rgba(239, 68, 68, 0.2);
+            border-color: #fecaca;
+        }
+
+        .stat-card.clickable {
+            cursor: pointer;
+        }
+
+        .stat-card.clickable:active {
+            transform: translateY(-1px) scale(0.99);
+        }
+
+        .stat-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 13px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            margin-bottom: 0.65rem;
+            background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 3px 10px rgba(59, 130, 246, 0.14);
+        }
+
+        .stat-card.success .stat-icon {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 3px 10px rgba(16, 185, 129, 0.16);
+        }
+
+        .stat-card.warning .stat-icon {
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 3px 10px rgba(245, 158, 11, 0.18);
+        }
+
+        .stat-card.danger .stat-icon {
+            background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 3px 10px rgba(239, 68, 68, 0.18);
         }
 
         .stat-value {
-            font-size: 2rem;
-            font-weight: bold;
-            color: #1e293b;
+            font-size: 2.35rem;
+            font-weight: 800;
+            line-height: 1.1;
+            color: #1e3a8a;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -0.02em;
+        }
+
+        .stat-card.success .stat-value {
+            color: #047857;
+        }
+
+        .stat-card.warning .stat-value {
+            color: #b45309;
+        }
+
+        .stat-card.danger .stat-value {
+            color: #b91c1c;
         }
 
         .stat-label {
-            color: #64748b;
-            font-size: 0.9rem;
+            color: #475569;
+            font-size: 0.92rem;
+            font-weight: 600;
+            margin-top: 0.35rem;
+        }
+
+        .stat-meta {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
             margin-top: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .stat-pct-pill {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 0.16rem 0.55rem;
+            border-radius: 999px;
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #dbeafe;
+        }
+
+        .stat-card.success .stat-pct-pill {
+            background: #ecfdf5;
+            color: #047857;
+            border-color: #a7f3d0;
+        }
+
+        .stat-card.warning .stat-pct-pill {
+            background: #fffbeb;
+            color: #b45309;
+            border-color: #fde68a;
+        }
+
+        .stat-card.danger .stat-pct-pill {
+            background: #fef2f2;
+            color: #b91c1c;
+            border-color: #fecaca;
+        }
+
+        .stat-click-hint {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #64748b;
+            opacity: 0.85;
+            transition: color 0.2s ease, transform 0.2s ease;
+        }
+
+        .stat-card.warning.clickable:hover .stat-click-hint {
+            color: #b45309;
+            transform: translateX(2px);
+        }
+
+        .stat-card.danger.clickable:hover .stat-click-hint {
+            color: #b91c1c;
+            transform: translateX(2px);
+        }
+
+        .charts-row {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+            align-items: stretch;
+        }
+
+        .charts-row > .card {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .charts-row > .card > .card-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        @media (max-width: 1100px) {
+            .charts-row {
+                grid-template-columns: 1fr;
+            }
         }
 
         .card {
@@ -1381,21 +1577,210 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         }
 
         /* Monthly Chart Styles */
-        .monthly-bar {
-            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
-            border-radius: 6px 6px 0 0;
-            min-height: 8px;
+        @keyframes monthlyBarRise {
+            from {
+                transform: scaleY(0);
+                opacity: 0.35;
+            }
+            to {
+                transform: scaleY(1);
+                opacity: 1;
+            }
+        }
+
+        @keyframes monthlyShimmer {
+            0% { transform: translateX(-120%); }
+            100% { transform: translateX(120%); }
+        }
+
+        @keyframes peakPulse {
+            0%, 100% { box-shadow: 0 6px 18px rgba(239, 68, 68, 0.32), 0 0 0 0 rgba(239, 68, 68, 0.35); }
+            50% { box-shadow: 0 8px 24px rgba(239, 68, 68, 0.46), 0 0 0 5px rgba(239, 68, 68, 0); }
+        }
+
+        .monthly-chart-shell {
             display: flex;
-            align-items: end;
-            justify-content: center;
-            color: white;
-            font-size: 0.65rem;
-            font-weight: 700;
+            flex-direction: column;
+            flex: 1;
+            width: 100%;
+            min-height: 360px;
+            height: 100%;
+            background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 0.95rem 1rem 0.75rem;
             position: relative;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .monthly-chart-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 0.6rem;
+        }
+
+        .monthly-chart-badges {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .monthly-summary-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 0.74rem;
+            font-weight: 700;
+            padding: 0.25rem 0.65rem;
+            border-radius: 999px;
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #dbeafe;
+        }
+
+        .monthly-summary-pill.peak {
+            background: #fef2f2;
+            color: #b91c1c;
+            border-color: #fecaca;
+        }
+
+        .monthly-chart-legend {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #64748b;
+        }
+
+        .monthly-legend-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 999px;
+            display: inline-block;
+            margin-right: 0.28rem;
+            vertical-align: middle;
+        }
+
+        .monthly-chart-body {
+            position: relative;
+            flex: 1;
+            min-height: 245px;
+            display: flex;
+            flex-direction: column;
+            padding-left: 2.55rem;
+        }
+
+        .monthly-plot-area {
+            position: relative;
+            flex: 1;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 0.45rem;
+            padding: 1.9rem 0.35rem 0;
+            border-bottom: 1.5px solid #cbd5e1;
+        }
+
+        .monthly-gridlines {
+            position: absolute;
+            top: 1.9rem;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .monthly-gridline {
+            position: absolute;
+            left: 0;
+            right: 0;
+            border-top: 1px dashed #e2e8f0;
+        }
+
+        .monthly-gridline-label {
+            position: absolute;
+            left: -2.45rem;
+            top: -0.52rem;
+            width: 2.1rem;
+            text-align: right;
+            font-size: 0.67rem;
+            font-weight: 600;
+            color: #94a3b8;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .monthly-col {
+            position: relative;
+            z-index: 2;
+            flex: 1;
+            min-width: 0;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
             cursor: pointer;
-            box-shadow: 0 2px 8px rgba(59, 130, 246, 0.2);
-            backdrop-filter: blur(10px);
+            border-radius: 10px 10px 0 0;
+            transition: background 0.2s ease;
+        }
+
+        .monthly-col:hover {
+            background: rgba(59, 130, 246, 0.055);
+        }
+
+        .monthly-col.is-empty {
+            cursor: default;
+        }
+
+        .monthly-value-badge {
+            font-size: 0.72rem;
+            font-weight: 800;
+            color: #334155;
+            margin-bottom: 0.28rem;
+            line-height: 1;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+            transition: transform 0.2s ease, color 0.2s ease;
+        }
+
+        .monthly-col:hover .monthly-value-badge {
+            transform: translateY(-3px) scale(1.08);
+            color: #0f172a;
+        }
+
+        .monthly-value-badge.is-peak {
+            color: #b91c1c;
+            background: #fee2e2;
+            border: 1px solid #fecaca;
+            padding: 0.14rem 0.42rem;
+            border-radius: 999px;
+            font-size: 0.68rem;
+        }
+
+        .monthly-value-badge.is-zero {
+            color: #cbd5e1;
+            font-weight: 600;
+            font-size: 0.66rem;
+        }
+
+        .monthly-bar {
+            width: 78%;
+            max-width: 44px;
+            background: linear-gradient(180deg, #60a5fa 0%, #2563eb 100%);
+            border-radius: 10px 10px 2px 2px;
+            min-height: 3px;
+            position: relative;
+            overflow: hidden;
+            transform-origin: bottom center;
+            animation: monthlyBarRise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, filter 0.22s ease;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
         }
 
         .monthly-bar::before {
@@ -1404,54 +1789,149 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             top: 0;
             left: 0;
             right: 0;
-            bottom: 0;
-            background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, transparent 100%);
-            border-radius: 8px 8px 0 0;
+            height: 45%;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, transparent 100%);
+            border-radius: 10px 10px 0 0;
             pointer-events: none;
         }
 
-        .monthly-bar:hover {
-            transform: translateY(-4px) scale(1.05);
-            box-shadow: 0 8px 30px rgba(59, 130, 246, 0.4);
-            filter: brightness(1.1);
+        .monthly-bar::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.42) 50%, transparent 75%);
+            transform: translateX(-120%);
+            pointer-events: none;
+        }
+
+        .monthly-col:hover .monthly-bar {
+            transform: scaleX(1.08) translateY(-2px);
+            filter: brightness(1.06);
+        }
+
+        .monthly-col:hover .monthly-bar::after {
+            animation: monthlyShimmer 0.75s ease forwards;
         }
 
         .monthly-bar.high {
-            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.25);
+            background: linear-gradient(180deg, #fb7185 0%, #ef4444 45%, #dc2626 100%);
+            box-shadow: 0 5px 15px rgba(239, 68, 68, 0.28);
         }
 
-        .monthly-bar.high:hover {
-            box-shadow: 0 8px 30px rgba(239, 68, 68, 0.4);
+        .monthly-bar.high.is-peak {
+            animation: monthlyBarRise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both, peakPulse 2.4s ease-in-out 0.8s infinite;
+        }
+
+        .monthly-col:hover .monthly-bar.high {
+            box-shadow: 0 8px 24px rgba(239, 68, 68, 0.42);
         }
 
         .monthly-bar.medium {
-            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-            box-shadow: 0 4px 15px rgba(245, 158, 11, 0.25);
+            background: linear-gradient(180deg, #fcd34d 0%, #f59e0b 50%, #d97706 100%);
+            box-shadow: 0 5px 15px rgba(245, 158, 11, 0.28);
         }
 
-        .monthly-bar.medium:hover {
-            box-shadow: 0 8px 30px rgba(245, 158, 11, 0.4);
+        .monthly-col:hover .monthly-bar.medium {
+            box-shadow: 0 8px 24px rgba(245, 158, 11, 0.42);
         }
 
         .monthly-bar.low {
-            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.25);
+            background: linear-gradient(180deg, #34d399 0%, #10b981 55%, #059669 100%);
+            box-shadow: 0 5px 15px rgba(16, 185, 129, 0.26);
         }
 
-        .monthly-bar.low:hover {
-            box-shadow: 0 8px 30px rgba(16, 185, 129, 0.4);
+        .monthly-col:hover .monthly-bar.low {
+            box-shadow: 0 8px 24px rgba(16, 185, 129, 0.4);
+        }
+
+        .monthly-bar.zero {
+            background: #e2e8f0;
+            box-shadow: none;
+            min-height: 2px;
+        }
+
+        .monthly-tooltip {
+            position: absolute;
+            bottom: calc(100% + 6px);
+            left: 50%;
+            transform: translateX(-50%) translateY(6px);
+            background: #0f172a;
+            color: #f8fafc;
+            padding: 0.42rem 0.65rem;
+            border-radius: 9px;
+            font-size: 0.69rem;
+            line-height: 1.35;
+            white-space: nowrap;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.18s ease, transform 0.18s ease;
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.26);
+            z-index: 20;
+            text-align: center;
+        }
+
+        .monthly-tooltip::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            border: 5px solid transparent;
+            border-top-color: #0f172a;
+        }
+
+        .monthly-col:hover .monthly-tooltip {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .monthly-tooltip strong {
+            display: block;
+            color: #ffffff;
+            font-size: 0.72rem;
+        }
+
+        .monthly-tooltip span {
+            color: #94a3b8;
+            font-size: 0.64rem;
+        }
+
+        .monthly-labels-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.45rem;
+            padding: 0.48rem 0.35rem 0;
         }
 
         .monthly-label {
-            position: absolute;
-            bottom: -25px;
-            font-size: 0.6rem;
+            flex: 1;
+            min-width: 0;
+            font-size: 0.68rem;
             color: #475569;
             text-align: center;
-            width: 100%;
             font-weight: 600;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+            white-space: nowrap;
+            padding: 0.16rem 0.1rem;
+            border-radius: 6px;
+        }
+
+        .monthly-label.is-current {
+            background: #eff6ff;
+            color: #1d4ed8;
+            font-weight: 700;
+        }
+
+        .monthly-label.is-peak {
+            color: #b91c1c;
+            font-weight: 800;
+        }
+
+        .monthly-chart-hint {
+            text-align: right;
+            font-size: 0.68rem;
+            color: #94a3b8;
+            margin-top: 0.35rem;
         }
 
         /* Pie Chart Styles */
@@ -2337,20 +2817,38 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             <div id="dashboard" class="page active">
                 <div class="stats-grid">
                     <div class="stat-card">
+                        <div class="stat-icon">👥</div>
                         <div class="stat-value" id="totalEmployees">0</div>
                         <div class="stat-label">Total Employees</div>
+                        <div class="stat-meta">
+                            <span class="stat-pct-pill" id="totalEmployeesPct">100%</span>
+                        </div>
                     </div>
                     <div class="stat-card success">
+                        <div class="stat-icon">✅</div>
                         <div class="stat-value" id="activeEmployees">0</div>
                         <div class="stat-label">Active</div>
+                        <div class="stat-meta">
+                            <span class="stat-pct-pill" id="activeEmployeesPct">0.0%</span>
+                        </div>
                     </div>
-                    <div class="stat-card warning">
+                    <div class="stat-card warning clickable" role="button" tabindex="0" onclick="openStatusDetailModal('Expiring Soon')" title="คลิกเพื่อดูรายชื่อพนักงานที่ใกล้หมดอายุ">
+                        <div class="stat-icon">⏳</div>
                         <div class="stat-value" id="expiringSoon">0</div>
                         <div class="stat-label">Expiring Soon</div>
+                        <div class="stat-meta">
+                            <span class="stat-pct-pill" id="expiringSoonPct">0.0%</span>
+                            <span class="stat-click-hint">คลิกดูรายชื่อ ›</span>
+                        </div>
                     </div>
-                    <div class="stat-card danger">
+                    <div class="stat-card danger clickable" role="button" tabindex="0" onclick="openStatusDetailModal('Expired')" title="คลิกเพื่อดูรายชื่อพนักงานที่หมดอายุแล้ว">
+                        <div class="stat-icon">🚨</div>
                         <div class="stat-value" id="expiredEmployees">0</div>
                         <div class="stat-label">Expired</div>
+                        <div class="stat-meta">
+                            <span class="stat-pct-pill" id="expiredEmployeesPct">0.0%</span>
+                            <span class="stat-click-hint">คลิกดูรายชื่อ ›</span>
+                        </div>
                     </div>
                 </div>
 
@@ -2424,14 +2922,14 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 </div>
 
                 <!-- Charts Row -->
-                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                <div class="charts-row">
                     <!-- 12-Month Expire Summary -->
                     <div class="card">
                         <div class="card-header">
                             <h2 class="card-title">📈 12-Month Expiration Summary</h2>
                         </div>
                         <div class="card-content">
-                            <div id="monthlyExpireChart" style="height: 200px; display: flex; align-items: end; justify-content: space-between; border: none; border-radius: 8px; padding: 0.5rem; background: white; position: relative; gap: 2px;">
+                            <div id="monthlyExpireChart" style="flex: 1; display: flex; flex-direction: column; width: 100%; min-height: 360px;">
                             </div>
                         </div>
                     </div>
@@ -2442,7 +2940,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             <h2 class="card-title">🥧 Status Overview</h2>
                         </div>
                         <div class="card-content">
-                            <div id="statusPieChart" style="min-height: 360px; padding: 0.5rem 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; position: relative;">
+                            <div id="statusPieChart" style="flex: 1; min-height: 360px; padding: 0.5rem 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; position: relative;">
                             </div>
                         </div>
                     </div>

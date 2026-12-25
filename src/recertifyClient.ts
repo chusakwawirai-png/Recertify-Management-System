@@ -568,6 +568,15 @@ function updateDashboard(): void {
   el<HTMLElement>('expiringSoon').textContent = String(expiring);
   el<HTMLElement>('expiredEmployees').textContent = String(expired);
 
+  const totalPctEl = optEl<HTMLElement>('totalEmployeesPct');
+  const activePctEl = optEl<HTMLElement>('activeEmployeesPct');
+  const expiringPctEl = optEl<HTMLElement>('expiringSoonPct');
+  const expiredPctEl = optEl<HTMLElement>('expiredEmployeesPct');
+  if (totalPctEl) totalPctEl.textContent = total > 0 ? '100%' : '0%';
+  if (activePctEl) activePctEl.textContent = `${total > 0 ? ((active / total) * 100).toFixed(1) : '0.0'}%`;
+  if (expiringPctEl) expiringPctEl.textContent = `${total > 0 ? ((expiring / total) * 100).toFixed(1) : '0.0'}%`;
+  if (expiredPctEl) expiredPctEl.textContent = `${total > 0 ? ((expired / total) * 100).toFixed(1) : '0.0'}%`;
+
   updateMonthlyExpireChart(filteredEmployees);
   updateStatusPieChart(active, expiring, expired);
   updateSiteSummaryCards(filteredEmployees);
@@ -690,43 +699,144 @@ function getFilteredEmployeesForDashboard(): EmployeeRecord[] {
   });
 }
 
+function getExpireYearMonth(expireDate: string): { year: number; month: number } | null {
+  if (!expireDate) return null;
+  const str = String(expireDate).trim();
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(str);
+  if (isoMatch) {
+    return { year: parseInt(isoMatch[1], 10), month: parseInt(isoMatch[2], 10) };
+  }
+  const parsed = new Date(str);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return { year: parsed.getFullYear(), month: parsed.getMonth() + 1 };
+}
+
 function updateMonthlyExpireChart(filteredEmployees: EmployeeRecord[]): void {
   const chartContainer = el<HTMLElement>('monthlyExpireChart');
   const currentDate = new Date();
-  const monthlyData: Array<{ year: number; month: number; count: number; label: string }> = [];
+  const monthlyData: Array<{ year: number; month: number; count: number; isCurrent: boolean; label: string }> = [];
 
   for (let i = 0; i < 12; i++) {
     const targetDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + i, 1);
     const year = targetDate.getFullYear();
     const month = targetDate.getMonth() + 1;
     const expiringCount = filteredEmployees.filter((emp) => {
-      const expireDate = new Date(emp.expire);
-      return expireDate.getFullYear() === year && expireDate.getMonth() + 1 === month;
+      const ym = getExpireYearMonth(emp.expire);
+      return Boolean(ym && ym.year === year && ym.month === month);
     }).length;
     monthlyData.push({
       year,
       month,
       count: expiringCount,
+      isCurrent: i === 0,
       label: targetDate.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
     });
   }
 
-  const maxCount = Math.max(...monthlyData.map((d) => d.count), 1);
-  chartContainer.innerHTML = monthlyData
-    .map((data) => {
-      const height = Math.max((data.count / maxCount) * 150, 8);
+  const total12M = monthlyData.reduce((sum, d) => sum + d.count, 0);
+  const rawMax = Math.max(...monthlyData.map((d) => d.count), 0);
+  const niceMax = rawMax === 0 ? 4 : Math.ceil(rawMax / 4) * 4;
+  let peakIndex = -1;
+  let peakCount = 0;
+  monthlyData.forEach((d, idx) => {
+    if (d.count > peakCount) {
+      peakCount = d.count;
+      peakIndex = idx;
+    }
+  });
+
+  const gridLevels = [1, 0.75, 0.5, 0.25, 0];
+  const gridHtml = gridLevels
+    .map((ratio) => {
+      const bottomPct = ratio * 100;
+      const tickVal = Math.round(niceMax * ratio);
+      return `<div class="monthly-gridline" style="bottom: ${bottomPct}%;"><span class="monthly-gridline-label">${tickVal}</span></div>`;
+    })
+    .join('');
+
+  const colsHtml = monthlyData
+    .map((data, idx) => {
+      const isPeak = idx === peakIndex && data.count > 0;
+      const pctOfAxis = data.count > 0 ? Math.max((data.count / niceMax) * 100, 3) : 0;
+      const pctOfTotal = total12M > 0 ? ((data.count / total12M) * 100).toFixed(1) : '0.0';
       let barClass = 'monthly-bar';
-      if (data.count > maxCount * 0.7) barClass += ' high';
-      else if (data.count > maxCount * 0.4) barClass += ' medium';
-      else if (data.count > 0) barClass += ' low';
+      if (data.count === 0) barClass += ' zero';
+      else if (data.count > rawMax * 0.7) barClass += ' high';
+      else if (data.count > rawMax * 0.4) barClass += ' medium';
+      else barClass += ' low';
+      if (isPeak) barClass += ' is-peak';
+      const valClass = `monthly-value-badge${isPeak ? ' is-peak' : ''}${data.count === 0 ? ' is-zero' : ''}`;
+      const valText = isPeak ? `★ ${data.count}` : String(data.count);
+      const delayMs = idx * 35;
+
       return `
-        <div class="${barClass}" style="height: ${height}px; flex: 1; min-width: 0;" title="${escapeHtml(data.label)}: ${data.count} expiring">
-          ${data.count > 0 ? data.count : ''}
-          <div class="monthly-label">${escapeHtml(data.label)}</div>
+        <div class="monthly-col${data.count === 0 ? ' is-empty' : ''}"
+             data-year="${data.year}"
+             data-month="${data.month}"
+             data-label="${escapeHtml(data.label)}"
+             data-count="${data.count}"
+             title="${escapeHtml(data.label)}: ${data.count} expiring${data.count > 0 ? ' (คลิกเพื่อดูรายชื่อ)' : ''}">
+          <div class="monthly-tooltip">
+            <strong>${escapeHtml(data.label)}</strong>
+            <div>${data.count} คน (${pctOfTotal}%)</div>
+            <span>${data.count > 0 ? 'คลิกดูรายชื่อ' : 'ไม่มีรายการ'}</span>
+          </div>
+          <div class="${valClass}">${valText}</div>
+          <div class="${barClass}" style="height: ${pctOfAxis.toFixed(2)}%; animation-delay: ${delayMs}ms;"></div>
         </div>
       `;
     })
     .join('');
+
+  const labelsHtml = monthlyData
+    .map((data, idx) => {
+      const isPeak = idx === peakIndex && data.count > 0;
+      let cls = 'monthly-label';
+      if (data.isCurrent) cls += ' is-current';
+      else if (isPeak) cls += ' is-peak';
+      return `<div class="${cls}">${escapeHtml(data.label)}</div>`;
+    })
+    .join('');
+
+  const peakBadge =
+    peakIndex >= 0
+      ? `<span class="monthly-summary-pill peak">★ Peak: ${escapeHtml(monthlyData[peakIndex].label)} (${peakCount})</span>`
+      : '';
+
+  chartContainer.innerHTML = `
+    <div class="monthly-chart-shell">
+      <div class="monthly-chart-toolbar">
+        <div class="monthly-chart-badges">
+          <span class="monthly-summary-pill">📅 รวม 12 เดือน: ${total12M} คน</span>
+          ${peakBadge}
+        </div>
+        <div class="monthly-chart-legend">
+          <span><i class="monthly-legend-dot" style="background: #ef4444;"></i>High</span>
+          <span><i class="monthly-legend-dot" style="background: #f59e0b;"></i>Medium</span>
+          <span><i class="monthly-legend-dot" style="background: #10b981;"></i>Low</span>
+        </div>
+      </div>
+      <div class="monthly-chart-body">
+        <div class="monthly-plot-area">
+          <div class="monthly-gridlines">${gridHtml}</div>
+          ${colsHtml}
+        </div>
+        <div class="monthly-labels-row">${labelsHtml}</div>
+      </div>
+      <div class="monthly-chart-hint">💡 คลิกที่แท่งกราฟเพื่อดูรายชื่อพนักงานที่หมดอายุในเดือนนั้น</div>
+    </div>
+  `;
+
+  chartContainer.querySelectorAll<HTMLElement>('.monthly-col').forEach((col) => {
+    const count = parseInt(col.getAttribute('data-count') || '0', 10);
+    if (count <= 0) return;
+    col.addEventListener('click', () => {
+      const y = parseInt(col.getAttribute('data-year') || '0', 10);
+      const m = parseInt(col.getAttribute('data-month') || '0', 10);
+      const lbl = col.getAttribute('data-label') || '';
+      if (y && m) openMonthlyDetailModal(y, m, lbl);
+    });
+  });
 }
 
 function updateStatusPieChart(active: number, expiring: number, expired: number): void {
@@ -1293,7 +1403,11 @@ function initMultiDropdowns(): void {
   });
   document.addEventListener('click', closeAllMultiDropdowns);
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeAllMultiDropdowns();
+    if (e.key === 'Escape') {
+      closeAllMultiDropdowns();
+      const alertModal = optEl<HTMLElement>('siteAlertModal');
+      if (alertModal && alertModal.classList.contains('active')) closeSiteAlertModal();
+    }
   });
 }
 
@@ -2626,27 +2740,17 @@ async function confirmDeleteLogs(): Promise<void> {
 }
 
 // Site alert modal
-function openSiteAlertModal(siteName: string): void {
-  const list = siteAlertData[siteName] || [];
-  if (list.length === 0) {
-    showNotification('ไม่พบข้อมูลพนักงานสำหรับ Site นี้', 'warning');
-    return;
-  }
-
-  el<HTMLElement>('siteAlertModalTitle').textContent = `🏢 ${siteName} - Expiration Alerts`;
-
-  const expired = list.filter((emp) => calculateDaysLeft(emp.expire) < 0).length;
-  const critical = list.filter((emp) => {
-    const d = calculateDaysLeft(emp.expire);
-    return d >= 0 && d <= 10;
-  }).length;
-  const warning = list.filter((emp) => {
-    const d = calculateDaysLeft(emp.expire);
-    return d > 10 && d <= 60;
-  }).length;
-
-  const summaryIcon = expired > 0 ? '🚨' : critical > 0 ? '⚠️' : '📋';
-  const summaryColor = expired > 0 ? '#ef4444' : critical > 0 ? '#f59e0b' : '#10b981';
+function renderEmployeesDetailModal(
+  modalTitle: string,
+  heading: string,
+  subtitle: string,
+  summaryIcon: string,
+  summaryColor: string,
+  cardsHtml: string,
+  list: EmployeeRecord[],
+  showSiteBadge: boolean,
+): void {
+  el<HTMLElement>('siteAlertModalTitle').textContent = modalTitle;
 
   const summaryEl = el<HTMLElement>('siteAlertSummary');
   summaryEl.style.borderLeftColor = summaryColor;
@@ -2654,23 +2758,12 @@ function openSiteAlertModal(siteName: string): void {
     <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem;">
       <span style="font-size: 2rem;">${summaryIcon}</span>
       <div>
-        <h3 style="margin: 0; color: #1f2937; font-size: 1.25rem;">${escapeHtml(siteName)}</h3>
-        <p style="margin: 0; color: #6b7280; font-size: 0.9rem;">Total employees with upcoming expirations: ${list.length}</p>
+        <h3 style="margin: 0; color: #1f2937; font-size: 1.25rem;">${escapeHtml(heading)}</h3>
+        <p style="margin: 0; color: #6b7280; font-size: 0.9rem;">${escapeHtml(subtitle)}</p>
       </div>
     </div>
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1rem;">
-      <div style="text-align: center; padding: 0.75rem; background: #fee2e2; border-radius: 8px; border: 1px solid #fecaca;">
-        <div style="font-size: 1.5rem; font-weight: bold; color: #991b1b;">${expired}</div>
-        <div style="font-size: 0.8rem; color: #991b1b;">Expired</div>
-      </div>
-      <div style="text-align: center; padding: 0.75rem; background: #fef3c7; border-radius: 8px; border: 1px solid #fde68a;">
-        <div style="font-size: 1.5rem; font-weight: bold; color: #92400e;">${critical}</div>
-        <div style="font-size: 0.8rem; color: #92400e;">Critical (≤10 days)</div>
-      </div>
-      <div style="text-align: center; padding: 0.75rem; background: #dbeafe; border-radius: 8px; border: 1px solid #bfdbfe;">
-        <div style="font-size: 1.5rem; font-weight: bold; color: #1e40af;">${warning}</div>
-        <div style="font-size: 0.8rem; color: #1e40af;">Warning (11-60 days)</div>
-      </div>
+      ${cardsHtml}
     </div>
   `;
 
@@ -2683,6 +2776,11 @@ function openSiteAlertModal(siteName: string): void {
       const isUrgent = daysLeft <= 10;
       const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
       const enVal = emp.en || emp.EN || '-';
+      const siteVal = emp.site ? String(emp.site).trim() : '';
+      const siteChip =
+        showSiteBadge && siteVal
+          ? ` <span style="display: inline-block; margin-left: 0.35rem; font-size: 0.62rem; font-weight: 700; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; padding: 0.06rem 0.36rem; border-radius: 999px; vertical-align: middle;">${escapeHtml(siteVal)}</span>`
+          : '';
       const details = `${enVal} | ${emp.position} | ${emp.supervisor || '-'}`;
 
       return `
@@ -2698,7 +2796,7 @@ function openSiteAlertModal(siteName: string): void {
                  data-photo-details="${escapeHtml(details)}">
           </td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; text-align: center;">${escapeHtml(enVal)}</td>
-          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; color: #1f2937; text-align: left;">${escapeHtml(emp.name)}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; color: #1f2937; text-align: left;">${escapeHtml(emp.name)}${siteChip}</td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.position)}</td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.supervisor || '-')}</td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.line || emp.Line || '-')}</td>
@@ -2713,6 +2811,163 @@ function openSiteAlertModal(siteName: string): void {
 
   bindPhotoClicks(tbody);
   el<HTMLElement>('siteAlertModal').classList.add('active');
+}
+
+function openSiteAlertModal(siteName: string): void {
+  const list = siteAlertData[siteName] || [];
+  if (list.length === 0) {
+    showNotification('ไม่พบข้อมูลพนักงานสำหรับ Site นี้', 'warning');
+    return;
+  }
+
+  const expired = list.filter((emp) => calculateDaysLeft(emp.expire) < 0).length;
+  const critical = list.filter((emp) => {
+    const d = calculateDaysLeft(emp.expire);
+    return d >= 0 && d <= 10;
+  }).length;
+  const warning = list.filter((emp) => {
+    const d = calculateDaysLeft(emp.expire);
+    return d > 10 && d <= 60;
+  }).length;
+
+  const summaryIcon = expired > 0 ? '🚨' : critical > 0 ? '⚠️' : '📋';
+  const summaryColor = expired > 0 ? '#ef4444' : critical > 0 ? '#f59e0b' : '#10b981';
+
+  const cardsHtml = `
+    <div style="text-align: center; padding: 0.75rem; background: #fee2e2; border-radius: 8px; border: 1px solid #fecaca;">
+      <div style="font-size: 1.5rem; font-weight: bold; color: #991b1b;">${expired}</div>
+      <div style="font-size: 0.8rem; color: #991b1b;">Expired</div>
+    </div>
+    <div style="text-align: center; padding: 0.75rem; background: #fef3c7; border-radius: 8px; border: 1px solid #fde68a;">
+      <div style="font-size: 1.5rem; font-weight: bold; color: #92400e;">${critical}</div>
+      <div style="font-size: 0.8rem; color: #92400e;">Critical (≤10 days)</div>
+    </div>
+    <div style="text-align: center; padding: 0.75rem; background: #dbeafe; border-radius: 8px; border: 1px solid #bfdbfe;">
+      <div style="font-size: 1.5rem; font-weight: bold; color: #1e40af;">${warning}</div>
+      <div style="font-size: 0.8rem; color: #1e40af;">Warning (11-60 days)</div>
+    </div>
+  `;
+
+  renderEmployeesDetailModal(
+    `🏢 ${siteName} - Expiration Alerts`,
+    siteName,
+    `Total employees with upcoming expirations: ${list.length}`,
+    summaryIcon,
+    summaryColor,
+    cardsHtml,
+    list,
+    false,
+  );
+}
+
+function openStatusDetailModal(targetStatus: string): void {
+  const filtered = getFilteredEmployeesForDashboard().filter((emp) => getStatus(calculateDaysLeft(emp.expire)) === targetStatus);
+  filtered.sort((a, b) => calculateDaysLeft(a.expire) - calculateDaysLeft(b.expire));
+  if (filtered.length === 0) {
+    showNotification(`ไม่มีพนักงานในสถานะ ${targetStatus} ตามตัวกรองที่เลือก`, 'success');
+    return;
+  }
+
+  if (targetStatus === 'Expired') {
+    const recent = filtered.filter((emp) => calculateDaysLeft(emp.expire) >= -7).length;
+    const older = filtered.length - recent;
+    const cardsHtml = `
+      <div style="text-align: center; padding: 0.75rem; background: #fee2e2; border-radius: 8px; border: 1px solid #fecaca;">
+        <div style="font-size: 1.5rem; font-weight: bold; color: #991b1b;">${filtered.length}</div>
+        <div style="font-size: 0.8rem; color: #991b1b;">Total Expired</div>
+      </div>
+      <div style="text-align: center; padding: 0.75rem; background: #ffedd5; border-radius: 8px; border: 1px solid #fed7aa;">
+        <div style="font-size: 1.5rem; font-weight: bold; color: #c2410c;">${recent}</div>
+        <div style="font-size: 0.8rem; color: #c2410c;">Overdue 1-7 Days</div>
+      </div>
+      <div style="text-align: center; padding: 0.75rem; background: #fef2f2; border-radius: 8px; border: 1px solid #fca5a5;">
+        <div style="font-size: 1.5rem; font-weight: bold; color: #7f1d1d;">${older}</div>
+        <div style="font-size: 0.8rem; color: #7f1d1d;">Overdue &gt;7 Days</div>
+      </div>
+    `;
+    renderEmployeesDetailModal(
+      `🚨 Expired Employees (${filtered.length})`,
+      'Expired Certifications',
+      `รายชื่อพนักงานที่หมดอายุแล้ว (เรียงจากเกินกำหนดมากสุด): ${filtered.length} คน`,
+      '🚨',
+      '#ef4444',
+      cardsHtml,
+      filtered,
+      true,
+    );
+  } else {
+    const critical = filtered.filter((emp) => calculateDaysLeft(emp.expire) <= 10).length;
+    const upcoming = filtered.length - critical;
+    const cardsHtml = `
+      <div style="text-align: center; padding: 0.75rem; background: #fef3c7; border-radius: 8px; border: 1px solid #fde68a;">
+        <div style="font-size: 1.5rem; font-weight: bold; color: #92400e;">${filtered.length}</div>
+        <div style="font-size: 0.8rem; color: #92400e;">Total Expiring Soon</div>
+      </div>
+      <div style="text-align: center; padding: 0.75rem; background: #ffedd5; border-radius: 8px; border: 1px solid #fed7aa;">
+        <div style="font-size: 1.5rem; font-weight: bold; color: #c2410c;">${critical}</div>
+        <div style="font-size: 0.8rem; color: #c2410c;">Critical (0-10 Days)</div>
+      </div>
+      <div style="text-align: center; padding: 0.75rem; background: #dbeafe; border-radius: 8px; border: 1px solid #bfdbfe;">
+        <div style="font-size: 1.5rem; font-weight: bold; color: #1e40af;">${upcoming}</div>
+        <div style="font-size: 0.8rem; color: #1e40af;">Upcoming (11-30 Days)</div>
+      </div>
+    `;
+    renderEmployeesDetailModal(
+      `⏳ Expiring Soon Employees (${filtered.length})`,
+      'Expiring Soon (≤30 Days)',
+      `รายชื่อพนักงานที่ใกล้หมดอายุ (เรียงจากเหลือวันน้อยสุด): ${filtered.length} คน`,
+      '⏳',
+      '#f59e0b',
+      cardsHtml,
+      filtered,
+      true,
+    );
+  }
+}
+
+function openMonthlyDetailModal(year: number, month: number, label: string): void {
+  const list = getFilteredEmployeesForDashboard().filter((emp) => {
+    const ym = getExpireYearMonth(emp.expire);
+    return Boolean(ym && ym.year === year && ym.month === month);
+  });
+  list.sort((a, b) => calculateDaysLeft(a.expire) - calculateDaysLeft(b.expire));
+  if (list.length === 0) return;
+
+  let activeCount = 0;
+  let expiringCount = 0;
+  let expiredCount = 0;
+  list.forEach((emp) => {
+    const st = getStatus(calculateDaysLeft(emp.expire));
+    if (st === 'Active') activeCount += 1;
+    else if (st === 'Expiring Soon') expiringCount += 1;
+    else expiredCount += 1;
+  });
+
+  const cardsHtml = `
+    <div style="text-align: center; padding: 0.75rem; background: #ecfdf5; border-radius: 8px; border: 1px solid #a7f3d0;">
+      <div style="font-size: 1.5rem; font-weight: bold; color: #047857;">${activeCount}</div>
+      <div style="font-size: 0.8rem; color: #047857;">Active</div>
+    </div>
+    <div style="text-align: center; padding: 0.75rem; background: #fef3c7; border-radius: 8px; border: 1px solid #fde68a;">
+      <div style="font-size: 1.5rem; font-weight: bold; color: #92400e;">${expiringCount}</div>
+      <div style="font-size: 0.8rem; color: #92400e;">Expiring Soon</div>
+    </div>
+    <div style="text-align: center; padding: 0.75rem; background: #fee2e2; border-radius: 8px; border: 1px solid #fecaca;">
+      <div style="font-size: 1.5rem; font-weight: bold; color: #991b1b;">${expiredCount}</div>
+      <div style="font-size: 0.8rem; color: #991b1b;">Expired</div>
+    </div>
+  `;
+
+  renderEmployeesDetailModal(
+    `📅 ${label} - Expiring Employees (${list.length})`,
+    `Expiring in ${label}`,
+    `พนักงานที่หมดอายุในเดือน ${label}: ${list.length} คน`,
+    '📈',
+    expiredCount > 0 ? '#ef4444' : expiringCount > 0 ? '#f59e0b' : '#3b82f6',
+    cardsHtml,
+    list,
+    true,
+  );
 }
 
 function closeSiteAlertModal(): void {
@@ -2861,6 +3116,7 @@ export function initRecertifyApp(): void {
     confirmDeleteLogs,
     clearLogFilters,
     closeSiteAlertModal,
+    openStatusDetailModal,
     openCurrentUserProfile,
   });
 
