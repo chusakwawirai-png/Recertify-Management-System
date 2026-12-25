@@ -777,6 +777,15 @@
                                     <button type="button" id="companyResetBtn" class="company-action-btn">↺ Reset</button>
                                 </div>
                             </div>
+                            <div class="company-filter-subrow">
+                                <label class="ce-recert-toggle" for="companyOnlyRecertify" id="companyOnlyRecertLabel">
+                                    <input type="checkbox" id="companyOnlyRecertify" class="ce-recert-toggle-input">
+                                    <span class="ce-recert-switch"><span class="ce-recert-knob"></span></span>
+                                    <span class="ce-recert-toggle-text">แสดงเฉพาะพนักงานที่มีรายชื่อในระบบ Certification System 2.0</span>
+                                    <span class="ce-recert-count-badge" id="companyRecertCountBadge">0 คน</span>
+                                </label>
+                                <span class="ce-recert-toggle-hint">ดึงข้อมูล Certify / Expire Date / Days Left อัตโนมัติและกรองจากฐานข้อมูลทั้งหมด</span>
+                            </div>
                         </form>
                     </div>
 
@@ -825,7 +834,10 @@
                                         <th class="sortable" data-ce-sort="supervisor">Supervisor <span class="company-sort-ind">↕</span></th>
                                         <th class="sortable" data-ce-sort="doh" style="width: 112px;">Employ <span class="company-sort-ind">↕</span></th>
                                         <th class="sortable" data-ce-sort="workingYears" style="width: 100px;">Working <span class="company-sort-ind">↕</span></th>
-                                        <th class="sortable" data-ce-sort="dept" style="width: 100px;">Dept <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="dept" style="width: 86px;">Dept <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="certify" style="width: 96px;">Certify <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="expireDate" style="width: 98px;">Expire Date <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="daysLeft" style="width: 108px;">Days Left <span class="company-sort-ind">↕</span></th>
                                     </tr>
                                 </thead>
                                 <tbody id="companyEmployeesBody"></tbody>
@@ -1129,6 +1141,10 @@
                             <tr><th>Working</th><td id="ceModalTenure">-</td></tr>
                             <tr><th>Age (อายุ)</th><td id="ceModalAge">-</td></tr>
                             <tr><th>Dept</th><td id="ceModalDept">-</td></tr>
+                            <tr class="ce-cert-section-row"><th colspan="2">🛡️ ข้อมูลจากระบบ Certification System 2.0</th></tr>
+                            <tr><th>Certify</th><td id="ceModalCertify">-</td></tr>
+                            <tr><th>Expire Date</th><td id="ceModalExpireDate">-</td></tr>
+                            <tr><th>Days Left</th><td id="ceModalDaysLeft">-</td></tr>
                         </tbody>
                     </table>
                 </div>

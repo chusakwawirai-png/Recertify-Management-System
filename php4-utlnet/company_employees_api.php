@@ -344,7 +344,75 @@ function ce_safe_csv_cell($val) {
     return '"' . str_replace('"', '""', $s) . '"';
 }
 
-function ce_load_recertify_en_map() {
+function ce_calc_days_left($raw_expire) {
+    $s = trim((string)$raw_expire);
+    if ($s === '' || $s === '0000-00-00' || strpos($s, '0000-00-00') === 0) {
+        return null;
+    }
+    $space = strpos($s, ' ');
+    if ($space !== false) {
+        $s = substr($s, 0, $space);
+    }
+    $y = 0; $m = 0; $d = 0;
+    if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $s, $mm)) {
+        $y = (int)$mm[1]; $m = (int)$mm[2]; $d = (int)$mm[3];
+    } else if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/', $s, $mm)) {
+        $d = (int)$mm[1]; $m = (int)$mm[2]; $y = (int)$mm[3];
+    } else {
+        $ts = @strtotime($s);
+        if ($ts === false || $ts === -1) {
+            return null;
+        }
+        $y = (int)date('Y', $ts);
+        $m = (int)date('n', $ts);
+        $d = (int)date('j', $ts);
+    }
+    if ($y > 2400) {
+        $y -= 543;
+    }
+    if ($y < 1970 || $y > 2037 || !checkdate($m, $d, $y)) {
+        return null;
+    }
+    $today_ts = mktime(0, 0, 0, (int)date('n'), (int)date('j'), (int)date('Y'));
+    $exp_ts = mktime(0, 0, 0, $m, $d, $y);
+    if ($today_ts === false || $exp_ts === false) {
+        return null;
+    }
+    return (int)round(($exp_ts - $today_ts) / 86400);
+}
+
+function ce_cert_status($days_left) {
+    if ($days_left === null) {
+        return '';
+    }
+    if ($days_left < 0) {
+        return 'Expired';
+    }
+    if ($days_left <= 30) {
+        return 'Expiring Soon';
+    }
+    return 'Active';
+}
+
+function ce_sort_cert_cmp($a, $b) {
+    $da = isset($a['daysLeft']) ? $a['daysLeft'] : null;
+    $db = isset($b['daysLeft']) ? $b['daysLeft'] : null;
+    if ($da === null && $db === null) {
+        return 0;
+    }
+    if ($da === null) {
+        return 1;
+    }
+    if ($db === null) {
+        return -1;
+    }
+    if ($da == $db) {
+        return 0;
+    }
+    return ($da < $db) ? -1 : 1;
+}
+
+function ce_load_recertify_map() {
     $map = array();
     $db = ce_read_guarded_data(CE_DB_FILE, array());
     if (!isset($db['employees']) || !is_array($db['employees'])) {
@@ -363,11 +431,75 @@ function ce_load_recertify_en_map() {
         } else if (isset($emp['EN']) && trim((string)$emp['EN']) !== '') {
             $en = trim((string)$emp['EN']);
         }
-        if ($en !== '') {
-            $map[$en] = true;
+        if ($en === '') {
+            continue;
+        }
+        $key = strtoupper($en);
+        $certify = isset($emp['recertify']) ? trim((string)$emp['recertify']) : '';
+        $expire = isset($emp['expire']) ? trim((string)$emp['expire']) : '';
+        $line = isset($emp['line']) ? trim((string)$emp['line']) : (isset($emp['Line']) ? trim((string)$emp['Line']) : '');
+        $site = isset($emp['site']) ? trim((string)$emp['site']) : '';
+        $days_left = ce_calc_days_left($expire);
+        $status = ce_cert_status($days_left);
+
+        $rec = array(
+            'certify' => $certify,
+            'expireDate' => $expire,
+            'daysLeft' => $days_left,
+            'status' => $status,
+            'site' => $site,
+            'line' => $line
+        );
+
+        if (!isset($map[$key])) {
+            $map[$key] = array(
+                'en' => $en,
+                'certify' => $certify,
+                'expireDate' => $expire,
+                'daysLeft' => $days_left,
+                'status' => $status,
+                'certRecords' => array($rec)
+            );
+        } else {
+            $map[$key]['certRecords'][] = $rec;
+        }
+    }
+
+    foreach ($map as $key => $entry) {
+        if (count($entry['certRecords']) > 1) {
+            usort($entry['certRecords'], 'ce_sort_cert_cmp');
+            $primary = $entry['certRecords'][0];
+            $map[$key]['certify'] = $primary['certify'];
+            $map[$key]['expireDate'] = $primary['expireDate'];
+            $map[$key]['daysLeft'] = $primary['daysLeft'];
+            $map[$key]['status'] = $primary['status'];
+            $map[$key]['certRecords'] = $entry['certRecords'];
         }
     }
     return $map;
+}
+
+function ce_build_recert_sql_clause($recertify_map) {
+    if (!is_array($recertify_map) || count($recertify_map) === 0) {
+        return '1 = 0';
+    }
+    $parts = array();
+    $seen = array();
+    foreach ($recertify_map as $entry) {
+        $orig_en = isset($entry['en']) ? trim((string)$entry['en']) : '';
+        if ($orig_en === '') {
+            continue;
+        }
+        $esc = ce_escape_sql(ce_utf8_to_tis620($orig_en));
+        if (!isset($seen[$esc])) {
+            $seen[$esc] = true;
+            $parts[] = "'" . $esc . "'";
+        }
+    }
+    if (count($parts) === 0) {
+        return '1 = 0';
+    }
+    return 'en IN (' . implode(',', $parts) . ')';
 }
 
 /* Authenticate logged-in Certification System 2.0 user */
@@ -394,6 +526,7 @@ if (!@mysql_query('SELECT 1')) {
 $action = isset($_GET['action']) ? trim((string)$_GET['action']) : 'list';
 $birth_col = ce_detect_birth_column();
 $birth_select = ($birth_col !== '') ? (', `' . str_replace('`', '', $birth_col) . '` AS ce_dob') : '';
+$recertify_map = ce_load_recertify_map();
 
 /* Exact EN lookup for Add Employee auto-fill (public directory columns only) */
 if ($action === 'lookup') {
@@ -417,6 +550,8 @@ if ($action === 'lookup') {
         list($pY, $pM, $pD) = ($birth_col !== '' && isset($row['ce_dob'])) ? ce_cal_person_age($row['ce_dob']) : array(null, null, null);
         $age_valid = ($pY !== null);
         $en_clean = trim(ce_tis620_to_utf8($row['en']));
+        $en_key = strtoupper($en_clean);
+        $cert_info = ($en_key !== '' && isset($recertify_map[$en_key])) ? $recertify_map[$en_key] : null;
         $doh_raw = ($row['doh'] && $row['doh'] !== '0000-00-00') ? trim(ce_tis620_to_utf8($row['doh'])) : '';
         $pic_url = ($en_clean !== '') ? (CE_PHOTO_BASE . urlencode($en_clean) . '.jpg') : '';
         ce_send_json(array(
@@ -436,7 +571,14 @@ if ($action === 'lookup') {
                 'ageYears' => $age_valid ? $pY : null,
                 'ageText' => $age_valid ? ($pY . ' yrs') : '',
                 'ageDetail' => $age_valid ? ($pY . ' ปี ' . $pM . ' เดือน ' . $pD . ' วัน') : '',
-                'picture' => $pic_url
+                'picture' => $pic_url,
+                'inRecertify' => ($cert_info !== null),
+                'certify' => ($cert_info !== null) ? $cert_info['certify'] : '',
+                'expireDate' => ($cert_info !== null) ? $cert_info['expireDate'] : '',
+                'daysLeft' => ($cert_info !== null) ? $cert_info['daysLeft'] : null,
+                'certStatus' => ($cert_info !== null) ? $cert_info['status'] : '',
+                'certCount' => ($cert_info !== null) ? count($cert_info['certRecords']) : 0,
+                'certRecords' => ($cert_info !== null) ? $cert_info['certRecords'] : array()
             )
         ), 200, 'OK');
     }
@@ -467,19 +609,29 @@ if ($page < 1) {
     $page = 1;
 }
 
-/* Shared WHERE clause (matches legacy index.php) */
-$where = array("level = 'YES'");
+$only_recert_raw = isset($_GET['only_recertify']) ? trim((string)$_GET['only_recertify']) : (isset($_POST['only_recertify']) ? trim((string)$_POST['only_recertify']) : '');
+$only_recertify = ($only_recert_raw === '1' || strtolower($only_recert_raw) === 'true' || $only_recert_raw === 'on');
+
+/* Shared base WHERE clause (matches legacy index.php) */
+$base_where = array("level = 'YES'");
 if ($txten_utf8 !== '') {
-    $where[] = "(en LIKE '%$txten_db%' OR firstname LIKE '%$txten_db%' OR firstname2 LIKE '%$txten_db%' OR thai_name LIKE '%$txten_db%')";
+    $base_where[] = "(en LIKE '%$txten_db%' OR firstname LIKE '%$txten_db%' OR firstname2 LIKE '%$txten_db%' OR thai_name LIKE '%$txten_db%')";
     $orderBy = 'ORDER BY doh ASC, en ASC';
 } else {
     if ($dept_utf8 !== '') {
-        $where[] = "Dept = '$dept_db'";
+        $base_where[] = "Dept = '$dept_db'";
     }
     if ($sup_utf8 !== '') {
-        $where[] = "Supervisor LIKE '%$sup_db%'";
+        $base_where[] = "Supervisor LIKE '%$sup_db%'";
     }
     $orderBy = 'ORDER BY Dept ASC, Supervisor ASC, doh ASC, en ASC';
+}
+$baseWhereSql = implode(' AND ', $base_where);
+$recert_sql_clause = ce_build_recert_sql_clause($recertify_map);
+
+$where = $base_where;
+if ($only_recertify) {
+    $where[] = $recert_sql_clause;
 }
 $whereSql = implode(' AND ', $where);
 
@@ -489,7 +641,7 @@ if ($action === 'export_csv') {
     header('Content-Disposition: attachment; filename="current_employee_list.csv"');
     header('Cache-Control: no-cache, no-store, must-revalidate');
     echo "\xEF\xBB\xBF";
-    $headers = array('No.', 'E/N', 'Eng name', 'Thai name', 'Group', 'Position', 'Supervisor', 'Employ Date', 'Working (Years)', 'Dept');
+    $headers = array('No.', 'E/N', 'Eng name', 'Thai name', 'Group', 'Position', 'Supervisor', 'Employ Date', 'Working (Years)', 'Dept', 'Certify', 'Expire Date', 'Days Left', 'Cert Status');
     $hcells = array();
     foreach ($headers as $hv) {
         $hcells[] = ce_safe_csv_cell($hv);
@@ -503,9 +655,12 @@ if ($action === 'export_csv') {
         while ($row = mysql_fetch_array($exp_res)) {
             $n++;
             list($aY, $aM, $aD) = ce_cal_age($row['doh']);
+            $en_clean = trim(ce_tis620_to_utf8($row['en']));
+            $en_key = strtoupper($en_clean);
+            $cert_info = ($en_key !== '' && isset($recertify_map[$en_key])) ? $recertify_map[$en_key] : null;
             $cells = array(
                 ce_safe_csv_cell($n),
-                ce_safe_csv_cell(ce_tis620_to_utf8($row['en'])),
+                ce_safe_csv_cell($en_clean),
                 ce_safe_csv_cell(ce_tis620_to_utf8($row['firstname'])),
                 ce_safe_csv_cell(ce_tis620_to_utf8($row['thai_name'])),
                 ce_safe_csv_cell(ce_tis620_to_utf8($row['Groups'])),
@@ -513,7 +668,11 @@ if ($action === 'export_csv') {
                 ce_safe_csv_cell(ce_tis620_to_utf8($row['Supervisor'])),
                 ce_safe_csv_cell(ce_tis620_to_utf8($row['doh'])),
                 ce_safe_csv_cell($aY !== null ? $aY : ''),
-                ce_safe_csv_cell(ce_tis620_to_utf8($row['Dept']))
+                ce_safe_csv_cell(ce_tis620_to_utf8($row['Dept'])),
+                ce_safe_csv_cell($cert_info !== null ? $cert_info['certify'] : ''),
+                ce_safe_csv_cell($cert_info !== null ? $cert_info['expireDate'] : ''),
+                ce_safe_csv_cell(($cert_info !== null && $cert_info['daysLeft'] !== null) ? $cert_info['daysLeft'] : ''),
+                ce_safe_csv_cell($cert_info !== null ? $cert_info['status'] : '')
             );
             echo implode(',', $cells) . "\r\n";
         }
@@ -563,13 +722,23 @@ if ($stats_res && ($sr = mysql_fetch_array($stats_res))) {
     }
 }
 
+/* Count matching certified employees under current search/dept/sup filter (for toggle badge) */
+$recertify_count = 0;
+if ($only_recertify) {
+    $recertify_count = $total_rows;
+} else if (count($recertify_map) > 0) {
+    $rc_sql = "SELECT COUNT(*) AS rc_total FROM employee WHERE $baseWhereSql AND $recert_sql_clause";
+    $rc_res = @mysql_query($rc_sql);
+    if ($rc_res && ($rc_row = mysql_fetch_array($rc_res))) {
+        $recertify_count = (int)$rc_row['rc_total'];
+    }
+}
+
 $total_pages = $total_rows > 0 ? (int)ceil($total_rows / $per_page) : 1;
 if ($page > $total_pages) {
     $page = $total_pages;
 }
 $offset = ($page - 1) * $per_page;
-
-$recertify_map = ce_load_recertify_en_map();
 
 $employees = array();
 $sql = "SELECT en, firstname, thai_name, Groups, position, Supervisor, doh, Dept$birth_select
@@ -585,6 +754,8 @@ if ($res) {
         list($pY, $pM, $pD) = ($birth_col !== '' && isset($row['ce_dob'])) ? ce_cal_person_age($row['ce_dob']) : array(null, null, null);
         $age_valid = ($pY !== null);
         $en_clean = trim(ce_tis620_to_utf8($row['en']));
+        $en_key = strtoupper($en_clean);
+        $cert_info = ($en_key !== '' && isset($recertify_map[$en_key])) ? $recertify_map[$en_key] : null;
         $pic_url = ($en_clean !== '') ? (CE_PHOTO_BASE . urlencode($en_clean) . '.jpg') : '';
         $employees[] = array(
             'en' => $en_clean,
@@ -602,7 +773,13 @@ if ($res) {
             'ageText' => $age_valid ? ($pY . ' yrs') : '',
             'ageDetail' => $age_valid ? ($pY . ' ปี ' . $pM . ' เดือน ' . $pD . ' วัน') : '',
             'picture' => $pic_url,
-            'inRecertify' => ($en_clean !== '' && isset($recertify_map[$en_clean]))
+            'inRecertify' => ($cert_info !== null),
+            'certify' => ($cert_info !== null) ? $cert_info['certify'] : '',
+            'expireDate' => ($cert_info !== null) ? $cert_info['expireDate'] : '',
+            'daysLeft' => ($cert_info !== null) ? $cert_info['daysLeft'] : null,
+            'certStatus' => ($cert_info !== null) ? $cert_info['status'] : '',
+            'certCount' => ($cert_info !== null) ? count($cert_info['certRecords']) : 0,
+            'certRecords' => ($cert_info !== null) ? $cert_info['certRecords'] : array()
         );
     }
 }
@@ -612,6 +789,8 @@ ce_send_json(array(
     'totalRows' => $total_rows,
     'totalSups' => $total_sups,
     'avgTenure' => $avg_tenure,
+    'recertifyCount' => $recertify_count,
+    'onlyRecertify' => $only_recertify,
     'page' => $page,
     'perPage' => $per_page,
     'totalPages' => $total_pages,

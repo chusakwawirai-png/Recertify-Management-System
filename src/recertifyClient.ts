@@ -3615,6 +3615,15 @@ export function initRecertifyApp(): void {
 }
 
 // ================= Company Employees Directory =================
+interface CompanyCertRecord {
+  certify?: string;
+  expireDate?: string;
+  daysLeft?: number | null;
+  status?: string;
+  site?: string;
+  line?: string;
+}
+
 interface CompanyEmployeeRecord {
   en: string;
   name: string;
@@ -3632,6 +3641,12 @@ interface CompanyEmployeeRecord {
   ageDetail?: string;
   picture?: string;
   inRecertify?: boolean;
+  certify?: string;
+  expireDate?: string;
+  daysLeft?: number | null;
+  certStatus?: string;
+  certCount?: number;
+  certRecords?: CompanyCertRecord[];
 }
 
 let companyLoaded = false;
@@ -3804,6 +3819,7 @@ function ceBuildQuery(page: number): string {
   const searchEl = optEl<HTMLInputElement>('companySearchInput');
   const supEl = optEl<HTMLInputElement>('companySupInput');
   const deptEl = optEl<HTMLSelectElement>('companyDeptSelect');
+  const onlyRecertEl = optEl<HTMLInputElement>('companyOnlyRecertify');
   const params = new URLSearchParams();
   params.set('page', String(page));
   const txten = searchEl ? searchEl.value.trim() : '';
@@ -3812,7 +3828,118 @@ function ceBuildQuery(page: number): string {
   if (txten) params.set('txten', txten);
   if (sup) params.set('sup_code', sup);
   if (dept) params.set('Dept', dept);
+  if (onlyRecertEl?.checked) params.set('only_recertify', '1');
   return params.toString();
+}
+
+function ceSyncRecertToggleVisual(): void {
+  const cb = optEl<HTMLInputElement>('companyOnlyRecertify');
+  const lbl = optEl<HTMLElement>('companyOnlyRecertLabel');
+  if (cb && lbl) lbl.classList.toggle('active', cb.checked);
+}
+
+interface ResolvedCertInfo {
+  inRecertify: boolean;
+  certify: string;
+  expireDate: string;
+  daysLeft: number | null;
+  status: string;
+  certCount: number;
+  certRecords: CompanyCertRecord[];
+}
+
+function ceResolveCertInfo(emp: CompanyEmployeeRecord): ResolvedCertInfo {
+  const enKey = String(emp?.en || '').trim().toUpperCase();
+  const records: CompanyCertRecord[] = [];
+  if (enKey) {
+    Object.values(employees).forEach((rec) => {
+      if (!rec || rec.deleted || rec.hidden) return;
+      const rEn = String(rec.en || rec.EN || '').trim().toUpperCase();
+      if (rEn !== enKey) return;
+      const exp = String(rec.expire || '').trim();
+      const dlRaw = exp ? calculateDaysLeft(exp) : NaN;
+      const dl = Number.isNaN(dlRaw) ? null : dlRaw;
+      records.push({
+        certify: String(rec.recertify || '').trim(),
+        expireDate: exp,
+        daysLeft: dl,
+        status: dl !== null ? getStatus(dl) : '',
+        site: String(rec.site || '').trim(),
+        line: String(rec.line || rec.Line || '').trim(),
+      });
+    });
+  }
+  if (records.length === 0 && Array.isArray(emp.certRecords) && emp.certRecords.length > 0) {
+    emp.certRecords.forEach((rec) => {
+      if (!rec) return;
+      const exp = String(rec.expireDate || '').trim();
+      let dl =
+        rec.daysLeft !== null && rec.daysLeft !== undefined && !Number.isNaN(Number(rec.daysLeft))
+          ? Number(rec.daysLeft)
+          : null;
+      if (exp) {
+        const dlCalc = calculateDaysLeft(exp);
+        if (!Number.isNaN(dlCalc)) dl = dlCalc;
+      }
+      records.push({
+        certify: String(rec.certify || '').trim(),
+        expireDate: exp,
+        daysLeft: dl,
+        status: dl !== null ? getStatus(dl) : String(rec.status || ''),
+        site: String(rec.site || '').trim(),
+        line: String(rec.line || '').trim(),
+      });
+    });
+  } else if (records.length === 0 && (emp.inRecertify || emp.certify || emp.expireDate)) {
+    const exp = String(emp.expireDate || '').trim();
+    let dl =
+      emp.daysLeft !== null && emp.daysLeft !== undefined && !Number.isNaN(Number(emp.daysLeft))
+        ? Number(emp.daysLeft)
+        : null;
+    if (exp) {
+      const dlCalc = calculateDaysLeft(exp);
+      if (!Number.isNaN(dlCalc)) dl = dlCalc;
+    }
+    records.push({
+      certify: String(emp.certify || '').trim(),
+      expireDate: exp,
+      daysLeft: dl,
+      status: dl !== null ? getStatus(dl) : String(emp.certStatus || ''),
+      site: '',
+      line: '',
+    });
+  }
+  if (records.length > 1) {
+    records.sort((a, b) => {
+      const da = a.daysLeft === null || a.daysLeft === undefined ? 999999 : Number(a.daysLeft);
+      const db = b.daysLeft === null || b.daysLeft === undefined ? 999999 : Number(b.daysLeft);
+      return da - db;
+    });
+  }
+  const primary = records.length > 0 ? records[0] : null;
+  return {
+    inRecertify: records.length > 0 || Boolean(emp.inRecertify),
+    certify: primary ? String(primary.certify || '') : '',
+    expireDate: primary ? String(primary.expireDate || '') : '',
+    daysLeft: primary && primary.daysLeft !== undefined ? primary.daysLeft : null,
+    status: primary ? String(primary.status || '') : '',
+    certCount: records.length,
+    certRecords: records,
+  };
+}
+
+function ceBuildDaysLeftPillHtml(daysLeft: number | null | undefined, status?: string): string {
+  if (daysLeft === null || daysLeft === undefined || Number.isNaN(Number(daysLeft))) {
+    return '<span class="company-days-pill d-na">-</span>';
+  }
+  const d = Number(daysLeft);
+  if (d < 0) {
+    return `<span class="company-days-pill d-expired" title="${escapeHtml(status || 'Expired')}"><span class="company-days-dot"></span>Expired (${d}d)</span>`;
+  }
+  if (d <= 30) {
+    return `<span class="company-days-pill d-warn" title="${escapeHtml(status || 'Expiring Soon')}"><span class="company-days-dot"></span>${d}d left</span>`;
+  }
+  return `<span class="company-days-pill d-active" title="${escapeHtml(status || 'Active')}"><span class="company-days-dot"></span>${d}d</span>`;
 }
 
 function ceSyncClearButtons(): void {
@@ -3846,14 +3973,17 @@ function ceRenderSkeleton(): void {
     html += `<tr>
       <td><div class="company-skeleton-bar" style="width:28px;margin:0 auto;"></div></td>
       <td><div class="company-skeleton-circle"></div></td>
-      <td><div class="company-skeleton-bar" style="width:62px;margin:0 auto;"></div></td>
-      <td><div class="company-skeleton-bar" style="width:78%;"></div><div class="company-skeleton-bar" style="width:46%;height:10px;margin-top:6px;"></div></td>
-      <td><div class="company-skeleton-bar" style="width:52px;margin:0 auto;"></div></td>
-      <td><div class="company-skeleton-bar" style="width:78px;margin:0 auto;"></div></td>
-      <td><div class="company-skeleton-bar" style="width:72px;margin:0 auto;"></div></td>
-      <td><div class="company-skeleton-bar" style="width:76px;margin:0 auto;"></div></td>
       <td><div class="company-skeleton-bar" style="width:58px;margin:0 auto;"></div></td>
+      <td><div class="company-skeleton-bar" style="width:78%;"></div><div class="company-skeleton-bar" style="width:46%;height:10px;margin-top:6px;"></div></td>
+      <td><div class="company-skeleton-bar" style="width:48px;margin:0 auto;"></div></td>
+      <td><div class="company-skeleton-bar" style="width:72px;margin:0 auto;"></div></td>
+      <td><div class="company-skeleton-bar" style="width:68px;margin:0 auto;"></div></td>
+      <td><div class="company-skeleton-bar" style="width:72px;margin:0 auto;"></div></td>
+      <td><div class="company-skeleton-bar" style="width:54px;margin:0 auto;"></div></td>
+      <td><div class="company-skeleton-bar" style="width:52px;margin:0 auto;"></div></td>
       <td><div class="company-skeleton-bar" style="width:56px;margin:0 auto;"></div></td>
+      <td><div class="company-skeleton-bar" style="width:70px;margin:0 auto;"></div></td>
+      <td><div class="company-skeleton-bar" style="width:64px;margin:0 auto;"></div></td>
     </tr>`;
   }
   tbody.innerHTML = html;
@@ -3913,6 +4043,26 @@ function ceGetSortedRows(): CompanyEmployeeRecord[] {
       const bv = b.workingYears === null || b.workingYears === undefined ? -1 : Number(b.workingYears);
       return (av - bv) * dir;
     }
+    if (key === 'daysLeft') {
+      const ca = ceResolveCertInfo(a);
+      const cb = ceResolveCertInfo(b);
+      const aMissing = ca.daysLeft === null || ca.daysLeft === undefined;
+      const bMissing = cb.daysLeft === null || cb.daysLeft === undefined;
+      if (aMissing && bMissing) return 0;
+      if (aMissing) return 1;
+      if (bMissing) return -1;
+      return (Number(ca.daysLeft) - Number(cb.daysLeft)) * dir;
+    }
+    if (key === 'certify' || key === 'expireDate') {
+      const ca = ceResolveCertInfo(a);
+      const cb = ceResolveCertInfo(b);
+      const av = String(ca[key] || '');
+      const bv = String(cb[key] || '');
+      if (!av && !bv) return 0;
+      if (!av) return 1;
+      if (!bv) return -1;
+      return av.localeCompare(bv, undefined, { numeric: true, sensitivity: 'base' }) * dir;
+    }
     const av = String(a[key] || '');
     const bv = String(b[key] || '');
     return av.localeCompare(bv, undefined, { numeric: true, sensitivity: 'base' }) * dir;
@@ -3949,7 +4099,7 @@ function renderCompanyEmployeesTable(): void {
   });
   const rows = ceGetSortedRows();
   if (rows.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="10">
+    tbody.innerHTML = `<tr><td colspan="13">
       <div class="company-empty-state">
         <div class="empty-icon">🔍</div>
         <div style="font-weight:700;color:#334155;margin-bottom:0.2rem;">ไม่พบข้อมูลพนักงานที่ตรงกับเงื่อนไข</div>
@@ -3961,7 +4111,9 @@ function renderCompanyEmployeesTable(): void {
   const baseNo = (companyPage - 1) * 75;
   tbody.innerHTML = '';
   rows.forEach((emp, idx) => {
+    const certInfo = ceResolveCertInfo(emp);
     const tr = document.createElement('tr');
+    if (certInfo.inRecertify) tr.className = 'is-recertified';
     tr.style.animationDelay = `${Math.min(idx * 12, 180)}ms`;
     const initials = ceGetInitials(emp.name, emp.en);
     const safePic = sanitizeImageUrl(emp.picture || '', '');
@@ -4010,7 +4162,7 @@ function renderCompanyEmployeesTable(): void {
     const nameSpan = document.createElement('span');
     nameSpan.textContent = emp.name || '-';
     nameRow.appendChild(nameSpan);
-    if (emp.inRecertify) {
+    if (certInfo.inRecertify) {
       const chip = document.createElement('span');
       chip.className = 'company-recert-chip';
       chip.textContent = '✓ Recertify';
@@ -4066,6 +4218,39 @@ function renderCompanyEmployeesTable(): void {
       tdDept.textContent = '-';
     }
     tr.appendChild(tdDept);
+
+    const tdCert = document.createElement('td');
+    if (certInfo.certify) {
+      const cBadge = document.createElement('span');
+      cBadge.className = 'company-certify-badge';
+      cBadge.textContent = certInfo.certify;
+      tdCert.appendChild(cBadge);
+      if (certInfo.certCount > 1) {
+        const extra = document.createElement('span');
+        extra.className = 'company-cert-extra';
+        extra.textContent = `+${certInfo.certCount - 1}`;
+        extra.title = `มีทั้งหมด ${certInfo.certCount} รายการในระบบ Certification System 2.0`;
+        tdCert.appendChild(extra);
+      }
+    } else {
+      tdCert.innerHTML = '<span class="ce-muted-cell">-</span>';
+    }
+    tr.appendChild(tdCert);
+
+    const tdExp = document.createElement('td');
+    if (certInfo.expireDate) {
+      const eSpan = document.createElement('span');
+      eSpan.className = 'company-expire-text';
+      eSpan.textContent = certInfo.expireDate;
+      tdExp.appendChild(eSpan);
+    } else {
+      tdExp.innerHTML = '<span class="ce-muted-cell">-</span>';
+    }
+    tr.appendChild(tdExp);
+
+    const tdDays = document.createElement('td');
+    tdDays.innerHTML = ceBuildDaysLeftPillHtml(certInfo.daysLeft, certInfo.status);
+    tr.appendChild(tdDays);
 
     tbody.appendChild(tr);
   });
@@ -4167,7 +4352,7 @@ async function fetchCompanyEmployees(targetPage: number): Promise<void> {
       if (metaEl) metaEl.textContent = 'ยังไม่ได้เชื่อมต่อฐานข้อมูลพนักงานบริษัท';
       const tbody = optEl<HTMLElement>('companyEmployeesBody');
       if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="10">
+        tbody.innerHTML = `<tr><td colspan="13">
           <div class="company-empty-state">
             <div class="empty-icon">🔌</div>
             <div style="font-weight:700;color:#334155;margin-bottom:0.25rem;">ยังไม่สามารถดึงรายชื่อพนักงานบริษัทได้</div>
@@ -4200,6 +4385,10 @@ async function fetchCompanyEmployees(targetPage: number): Promise<void> {
     if (deptEl) deptEl.textContent = selectedDept || 'All';
     if (supEl) supEl.textContent = ceFormatNumber(Number(data.totalSups || 0));
     if (tenureEl) tenureEl.textContent = String(data.avgTenure || '-');
+    const rcBadge = optEl<HTMLElement>('companyRecertCountBadge');
+    if (rcBadge && data.recertifyCount !== undefined) {
+      rcBadge.textContent = `${ceFormatNumber(Number(data.recertifyCount))} คน`;
+    }
     if (exportBtn) exportBtn.disabled = companyTotalRows <= 0;
     renderCompanyEmployeesTable();
     renderCompanyPagination(perPage);
@@ -4219,10 +4408,11 @@ function openCompanyEmpModal(emp: CompanyEmployeeRecord): void {
   const modal = optEl<HTMLElement>('companyEmpModal');
   if (!modal) return;
   companyActiveEmp = emp;
+  const certInfo = ceResolveCertInfo(emp);
   const titleEl = optEl<HTMLElement>('ceModalTitle');
   if (titleEl) titleEl.textContent = `Employee Details - ${emp.en || '-'}`;
   const recertBadge = optEl<HTMLElement>('ceModalRecertBadge');
-  if (recertBadge) recertBadge.style.display = emp.inRecertify ? 'inline-flex' : 'none';
+  if (recertBadge) recertBadge.style.display = certInfo.inRecertify ? 'inline-flex' : 'none';
   const avatarWrap = optEl<HTMLElement>('ceModalAvatarWrap');
   if (avatarWrap) {
     avatarWrap.innerHTML = '';
@@ -4306,6 +4496,34 @@ function openCompanyEmpModal(emp: CompanyEmployeeRecord): void {
       deptEl.textContent = '-';
     }
   }
+  const certEl = optEl<HTMLElement>('ceModalCertify');
+  const expEl = optEl<HTMLElement>('ceModalExpireDate');
+  const daysEl = optEl<HTMLElement>('ceModalDaysLeft');
+  if (certEl) {
+    if (certInfo.certRecords.length > 1) {
+      certEl.innerHTML = `<div class="ce-cert-stack">${certInfo.certRecords.map((r) => `<span class="company-certify-badge">${escapeHtml(r.certify || 'N/A')}</span>`).join('')}</div>`;
+    } else if (certInfo.certify) {
+      certEl.innerHTML = `<span class="company-certify-badge">${escapeHtml(certInfo.certify)}</span>`;
+    } else {
+      certEl.innerHTML = '<span class="ce-muted-cell">ยังไม่มีข้อมูลในระบบ Certification System 2.0</span>';
+    }
+  }
+  if (expEl) {
+    if (certInfo.certRecords.length > 1) {
+      expEl.innerHTML = `<div class="ce-cert-stack">${certInfo.certRecords.map((r) => `<span class="company-expire-text">${escapeHtml(r.expireDate || '-')}${r.certify ? `<span class="ce-cert-meta-sub">(${escapeHtml(r.certify)})</span>` : ''}</span>`).join('')}</div>`;
+    } else if (certInfo.expireDate) {
+      expEl.innerHTML = `<span class="company-expire-text">${escapeHtml(certInfo.expireDate)}</span>`;
+    } else {
+      expEl.innerHTML = '<span class="ce-muted-cell">-</span>';
+    }
+  }
+  if (daysEl) {
+    if (certInfo.certRecords.length > 1) {
+      daysEl.innerHTML = `<div class="ce-cert-stack">${certInfo.certRecords.map((r) => ceBuildDaysLeftPillHtml(r.daysLeft, r.status)).join('')}</div>`;
+    } else {
+      daysEl.innerHTML = ceBuildDaysLeftPillHtml(certInfo.daysLeft, certInfo.status);
+    }
+  }
   modal.classList.add('active');
 }
 
@@ -4324,12 +4542,18 @@ function initCompanyEmployeesUI(): void {
   const supList = optEl<HTMLElement>('companySupList');
   const supWrap = optEl<HTMLElement>('companySupWrap');
   const deptSelect = optEl<HTMLSelectElement>('companyDeptSelect');
+  const onlyRecertCb = optEl<HTMLInputElement>('companyOnlyRecertify');
   const resetBtn = optEl<HTMLButtonElement>('companyResetBtn');
   const exportBtn = optEl<HTMLButtonElement>('companyExportCsvBtn');
   const printBtn = optEl<HTMLButtonElement>('companyPrintBtn');
   const copyBtn = optEl<HTMLButtonElement>('ceModalCopyBtn');
   const addRecertBtn = optEl<HTMLButtonElement>('ceModalAddRecertBtn');
   const recertBtn = optEl<HTMLButtonElement>('ceModalRecertBtn');
+
+  onlyRecertCb?.addEventListener('change', () => {
+    ceSyncRecertToggleVisual();
+    void fetchCompanyEmployees(1);
+  });
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -4410,6 +4634,8 @@ function initCompanyEmployeesUI(): void {
     if (searchInput) searchInput.value = '';
     if (supInput) supInput.value = '';
     if (deptSelect) deptSelect.value = '';
+    if (onlyRecertCb) onlyRecertCb.checked = false;
+    ceSyncRecertToggleVisual();
     companySortKey = '';
     companySortDir = 'asc';
     ceSyncClearButtons();
