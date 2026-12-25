@@ -458,6 +458,861 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             pointer-events: none;
         }
 
+        /* ================= Company Employees Page ================= */
+        #company {
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 52%, #c7d2fe 100%);
+            min-height: calc(100vh - 140px);
+            position: relative;
+        }
+
+        #company::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 25%, rgba(79, 70, 229, 0.12) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 75%, rgba(6, 182, 212, 0.10) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        #company .company-shell {
+            position: relative;
+            z-index: 1;
+        }
+
+        .company-header-card {
+            background: rgba(255, 255, 255, 0.94);
+            border: 1px solid rgba(99, 102, 241, 0.16);
+            border-radius: 18px;
+            padding: 1.25rem 1.5rem;
+            margin-bottom: 1.25rem;
+            box-shadow: 0 10px 30px rgba(49, 46, 129, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .company-header-title {
+            display: flex;
+            align-items: center;
+            gap: 0.9rem;
+        }
+
+        .company-header-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.45rem;
+            box-shadow: 0 8px 20px rgba(79, 70, 229, 0.28);
+            flex-shrink: 0;
+        }
+
+        .company-header-title h2 {
+            margin: 0;
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: #1e1b4b;
+        }
+
+        .company-meta {
+            margin-top: 0.2rem;
+            font-size: 0.84rem;
+            color: #64748b;
+            font-weight: 500;
+        }
+
+        .company-header-actions {
+            display: flex;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .company-action-btn {
+            border: 1px solid #cbd5e1;
+            background: #fff;
+            color: #1e293b;
+            padding: 0.58rem 1rem;
+            border-radius: 10px;
+            font-size: 0.86rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            transition: all 0.2s ease;
+        }
+
+        .company-action-btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+            border-color: #6366f1;
+            color: #4338ca;
+            box-shadow: 0 6px 14px rgba(79, 70, 229, 0.14);
+        }
+
+        .company-action-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        .company-action-btn.primary {
+            background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+            border-color: transparent;
+            color: #fff;
+            box-shadow: 0 6px 16px rgba(79, 70, 229, 0.25);
+        }
+
+        .company-action-btn.primary:hover:not(:disabled) {
+            color: #fff;
+            box-shadow: 0 10px 22px rgba(79, 70, 229, 0.34);
+        }
+
+        .company-filter-card {
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid rgba(99, 102, 241, 0.15);
+            border-radius: 16px;
+            padding: 1.15rem 1.25rem;
+            margin-bottom: 1.25rem;
+            box-shadow: 0 8px 24px rgba(30, 27, 75, 0.06);
+        }
+
+        .company-filter-grid {
+            display: grid;
+            grid-template-columns: minmax(210px, 1.3fr) minmax(210px, 1.3fr) minmax(190px, 1.1fr) auto;
+            gap: 0.9rem;
+            align-items: end;
+        }
+
+        .company-field label {
+            display: block;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #334155;
+            margin-bottom: 0.38rem;
+            letter-spacing: 0.01em;
+        }
+
+        .company-input-wrap {
+            position: relative;
+        }
+
+        .company-input,
+        .company-select {
+            width: 100%;
+            height: 40px;
+            padding: 0 2rem 0 0.85rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            background: #f8fafc;
+            color: #0f172a;
+            font-size: 0.88rem;
+            transition: all 0.2s ease;
+        }
+
+        .company-select {
+            padding-right: 0.85rem;
+            cursor: pointer;
+        }
+
+        .company-input:focus,
+        .company-select:focus {
+            outline: none;
+            background: #fff;
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+        }
+
+        .company-clear-btn {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 22px;
+            height: 22px;
+            border: none;
+            border-radius: 999px;
+            background: #e2e8f0;
+            color: #475569;
+            font-size: 0.85rem;
+            line-height: 1;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s ease;
+        }
+
+        .company-clear-btn.visible {
+            display: inline-flex;
+        }
+
+        .company-clear-btn:hover {
+            background: #4f46e5;
+            color: #fff;
+        }
+
+        .company-combobox-list {
+            position: absolute;
+            top: calc(100% + 5px);
+            left: 0;
+            right: 0;
+            max-height: 250px;
+            overflow-y: auto;
+            background: #fff;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            box-shadow: 0 16px 36px rgba(15, 23, 42, 0.16);
+            z-index: 80;
+            padding: 0.35rem;
+            display: none;
+        }
+
+        .company-combobox-list.open {
+            display: block;
+            animation: companyFadeUp 0.16s ease-out both;
+        }
+
+        .company-combo-item {
+            padding: 0.48rem 0.7rem;
+            border-radius: 8px;
+            font-size: 0.84rem;
+            color: #1e293b;
+            cursor: pointer;
+            transition: background 0.12s ease;
+        }
+
+        .company-combo-item:hover,
+        .company-combo-item.active {
+            background: #eef2ff;
+            color: #3730a3;
+            font-weight: 600;
+        }
+
+        .company-combo-empty {
+            padding: 0.6rem 0.75rem;
+            font-size: 0.82rem;
+            color: #94a3b8;
+            text-align: center;
+        }
+
+        .company-filter-btns {
+            display: flex;
+            gap: 0.55rem;
+        }
+
+        .company-stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .company-stat-card {
+            background: rgba(255, 255, 255, 0.96);
+            border-radius: 16px;
+            padding: 1.15rem 1rem 1.05rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 8px 24px rgba(30, 27, 75, 0.06);
+            border: 1px solid rgba(99, 102, 241, 0.12);
+            transition: transform 0.22s ease, box-shadow 0.22s ease;
+        }
+
+        .company-stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: var(--ce-accent, #4f46e5);
+        }
+
+        .company-stat-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 14px 30px rgba(49, 46, 129, 0.12);
+        }
+
+        .company-stat-icon {
+            width: 38px;
+            height: 38px;
+            margin: 0 auto 0.55rem;
+            border-radius: 11px;
+            background: var(--ce-accent-bg, #eef2ff);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.15rem;
+        }
+
+        .company-stat-value {
+            font-size: 1.75rem;
+            font-weight: 800;
+            color: var(--ce-accent, #1e1b4b);
+            line-height: 1.15;
+            word-break: break-word;
+        }
+
+        .company-stat-label {
+            margin-top: 0.3rem;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #64748b;
+        }
+
+        .company-notice {
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+            border: 1px solid #fcd34d;
+            border-radius: 14px;
+            padding: 1rem 1.25rem;
+            margin-bottom: 1.25rem;
+            display: none;
+            gap: 0.85rem;
+            align-items: flex-start;
+            color: #78350f;
+            box-shadow: 0 6px 18px rgba(180, 83, 9, 0.08);
+        }
+
+        .company-notice.visible {
+            display: flex;
+        }
+
+        .company-notice-icon {
+            font-size: 1.4rem;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+
+        .company-notice-title {
+            font-weight: 700;
+            font-size: 0.94rem;
+            margin-bottom: 0.25rem;
+            color: #92400e;
+        }
+
+        .company-notice-body {
+            font-size: 0.84rem;
+            line-height: 1.5;
+        }
+
+        .company-table-card {
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 18px;
+            overflow: hidden;
+            box-shadow: 0 12px 32px rgba(30, 27, 75, 0.09);
+            border: 1px solid rgba(99, 102, 241, 0.14);
+        }
+
+        .company-table-wrap {
+            overflow-x: auto;
+            max-height: 68vh;
+        }
+
+        .company-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            min-width: 980px;
+            font-size: 0.84rem;
+        }
+
+        .company-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
+            color: #fff;
+            font-weight: 700;
+            padding: 0.82rem 0.65rem;
+            text-align: center;
+            white-space: nowrap;
+            border-bottom: 2px solid #4338ca;
+            user-select: none;
+        }
+
+        .company-table thead th.sortable {
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .company-table thead th.sortable:hover {
+            background: linear-gradient(135deg, #312e81 0%, #4338ca 100%);
+        }
+
+        .company-sort-ind {
+            margin-left: 0.28rem;
+            font-size: 0.72rem;
+            opacity: 0.55;
+        }
+
+        .company-table thead th.sorted .company-sort-ind {
+            opacity: 1;
+            color: #a5b4fc;
+        }
+
+        .company-table tbody tr {
+            transition: background 0.15s ease, transform 0.15s ease;
+            animation: companyFadeUp 0.22s ease both;
+        }
+
+        .company-table tbody tr:hover {
+            background: #eef2ff;
+        }
+
+        .company-table tbody td {
+            padding: 0.58rem 0.65rem;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: center;
+            vertical-align: middle;
+            color: #1e293b;
+        }
+
+        .company-table tbody td.name-cell {
+            text-align: left;
+        }
+
+        .company-avatar-btn {
+            border: none;
+            background: transparent;
+            padding: 0;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.18s ease;
+        }
+
+        .company-avatar-btn:hover {
+            transform: scale(1.1);
+        }
+
+        .company-avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 999px;
+            object-fit: cover;
+            object-position: top center;
+            border: 2px solid #c7d2fe;
+            box-shadow: 0 3px 10px rgba(79, 70, 229, 0.18);
+            background: #e2e8f0;
+        }
+
+        .company-avatar-fallback {
+            width: 44px;
+            height: 44px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+            color: #3730a3;
+            font-weight: 700;
+            font-size: 0.85rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #c7d2fe;
+        }
+
+        .company-en-btn {
+            border: none;
+            background: transparent;
+            padding: 0.18rem 0.42rem;
+            border-radius: 7px;
+            font-weight: 800;
+            color: #3730a3;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .company-en-btn:hover {
+            background: #e0e7ff;
+            color: #1e1b4b;
+        }
+
+        .company-eng-name {
+            font-weight: 700;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+        }
+
+        .company-thai-name {
+            font-size: 0.76rem;
+            color: #64748b;
+            margin-top: 0.1rem;
+        }
+
+        .company-recert-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.2rem;
+            padding: 0.08rem 0.45rem;
+            border-radius: 999px;
+            font-size: 0.66rem;
+            font-weight: 700;
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #86efac;
+        }
+
+        .company-tenure-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.2rem 0.55rem;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .company-tenure-pill.t-new { background: #e0f2fe; color: #0369a1; }
+        .company-tenure-pill.t-mid { background: #dcfce7; color: #166534; }
+        .company-tenure-pill.t-senior { background: #fef3c7; color: #92400e; }
+        .company-tenure-pill.t-vet { background: #ede9fe; color: #5b21b6; }
+        .company-tenure-pill.t-na { background: #f1f5f9; color: #64748b; }
+
+        .company-dept-badge {
+            display: inline-block;
+            padding: 0.18rem 0.55rem;
+            border-radius: 8px;
+            background: #eef2ff;
+            color: #3730a3;
+            font-weight: 700;
+            font-size: 0.76rem;
+            border: 1px solid #c7d2fe;
+        }
+
+        .company-skeleton-bar {
+            height: 14px;
+            border-radius: 6px;
+            background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+            background-size: 200% 100%;
+            animation: companyShimmer 1.3s infinite linear;
+        }
+
+        .company-skeleton-circle {
+            width: 42px;
+            height: 42px;
+            margin: 0 auto;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+            background-size: 200% 100%;
+            animation: companyShimmer 1.3s infinite linear;
+        }
+
+        .company-empty-state {
+            text-align: center;
+            padding: 2.8rem 1rem;
+            color: #64748b;
+        }
+
+        .company-empty-state .empty-icon {
+            font-size: 2.4rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .company-pagination-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.9rem 1.2rem;
+            border-top: 1px solid #e2e8f0;
+            background: #f8fafc;
+            flex-wrap: wrap;
+        }
+
+        .company-page-info {
+            font-size: 0.82rem;
+            color: #475569;
+            font-weight: 600;
+        }
+
+        .company-page-controls {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            flex-wrap: wrap;
+        }
+
+        .company-page-btn {
+            min-width: 34px;
+            height: 34px;
+            padding: 0 0.55rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #fff;
+            color: #334155;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .company-page-btn:hover:not(:disabled) {
+            border-color: #4f46e5;
+            color: #4f46e5;
+            background: #eef2ff;
+        }
+
+        .company-page-btn.active {
+            background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+            border-color: transparent;
+            color: #fff;
+            box-shadow: 0 4px 10px rgba(79, 70, 229, 0.25);
+        }
+
+        .company-page-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .company-page-dots {
+            padding: 0 0.25rem;
+            color: #94a3b8;
+            font-weight: 700;
+        }
+
+        .company-jump-form {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            margin-left: 0.35rem;
+        }
+
+        .company-jump-input {
+            width: 58px;
+            height: 34px;
+            padding: 0 0.45rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 0.82rem;
+        }
+
+        /* Company Employee Detail Pop-up */
+        #companyEmpModal .modal-content {
+            max-width: 600px;
+            width: 94%;
+            padding: 0;
+            border-radius: 22px;
+            overflow: hidden;
+            border: none;
+            box-shadow: 0 28px 70px rgba(15, 23, 42, 0.35);
+            animation: modalPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        .ce-modal-hero {
+            background: linear-gradient(135deg, #1e1b4b 0%, #4338ca 60%, #6366f1 100%);
+            color: #fff;
+            padding: 1.45rem 1.5rem 1.35rem;
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 1.1rem;
+        }
+
+        .ce-modal-close {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            width: 34px;
+            height: 34px;
+            border-radius: 999px;
+            border: none;
+            background: rgba(255, 255, 255, 0.16);
+            color: #fff;
+            font-size: 1.35rem;
+            line-height: 1;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+
+        .ce-modal-close:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: rotate(90deg);
+        }
+
+        .ce-modal-photo {
+            width: 96px;
+            height: 96px;
+            border-radius: 18px;
+            object-fit: cover;
+            object-position: top center;
+            border: 3px solid rgba(255, 255, 255, 0.85);
+            box-shadow: 0 12px 26px rgba(15, 23, 42, 0.32);
+            background: rgba(255, 255, 255, 0.18);
+            flex-shrink: 0;
+        }
+
+        .ce-modal-photo-fallback {
+            width: 96px;
+            height: 96px;
+            border-radius: 18px;
+            border: 3px solid rgba(255, 255, 255, 0.85);
+            background: rgba(255, 255, 255, 0.18);
+            color: #fff;
+            font-size: 1.9rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .ce-modal-hero-info {
+            min-width: 0;
+            padding-right: 1.5rem;
+        }
+
+        .ce-modal-en-pill {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            padding: 0.16rem 0.6rem;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            margin-bottom: 0.35rem;
+        }
+
+        .ce-modal-name {
+            margin: 0;
+            font-size: 1.25rem;
+            font-weight: 800;
+            line-height: 1.25;
+            word-break: break-word;
+        }
+
+        .ce-modal-thai {
+            margin: 0.18rem 0 0.55rem;
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .ce-modal-badges {
+            display: flex;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+        }
+
+        .ce-modal-badge {
+            padding: 0.16rem 0.55rem;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.18);
+            color: #fff;
+        }
+
+        .ce-modal-badge.recert {
+            background: #22c55e;
+            color: #fff;
+        }
+
+        .ce-modal-body {
+            padding: 1.3rem 1.5rem 1.4rem;
+            background: #fff;
+        }
+
+        .ce-modal-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.75rem;
+            margin-bottom: 1.2rem;
+        }
+
+        .ce-info-tile {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 0.72rem 0.9rem;
+        }
+
+        .ce-info-label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: #64748b;
+            margin-bottom: 0.22rem;
+        }
+
+        .ce-info-value {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #0f172a;
+            word-break: break-word;
+        }
+
+        .ce-modal-actions {
+            display: flex;
+            gap: 0.65rem;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 1rem;
+        }
+
+        @keyframes companyShimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        @keyframes companyFadeUp {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 1024px) {
+            .company-filter-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .company-stats-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 640px) {
+            .company-filter-grid,
+            .company-stats-grid,
+            .ce-modal-grid {
+                grid-template-columns: 1fr;
+            }
+            .ce-modal-hero {
+                flex-direction: column;
+                text-align: center;
+            }
+            .ce-modal-hero-info {
+                padding-right: 0;
+            }
+            .ce-modal-badges {
+                justify-content: center;
+            }
+        }
+
+        @media print {
+            .header, .nav-tabs, .company-filter-card, .company-header-actions, .company-pagination-bar, .company-notice {
+                display: none !important;
+            }
+            #company {
+                background: #fff !important;
+            }
+            .company-table-wrap {
+                max-height: none !important;
+                overflow: visible !important;
+            }
+        }
+
         .stats-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
@@ -3054,6 +3909,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             <div class="nav-tab" data-page="expire">Expire</div>
             <div class="nav-tab" data-page="logs">Log View</div>
             <div class="nav-tab" data-page="users">User Management</div>
+            <div class="nav-tab" data-page="company">Company Employees</div>
         </nav>
 
         <!-- Main Content -->
@@ -3671,6 +4527,114 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                     </div>
                 </div>
             </div>
+
+            <!-- Company Employees Directory Page -->
+            <div id="company" class="page">
+                <div class="company-shell">
+                    <div class="company-header-card">
+                        <div class="company-header-title">
+                            <div class="company-header-icon">🏢</div>
+                            <div>
+                                <h2>Current Employee List</h2>
+                                <div id="companyMetaInfo" class="company-meta">กำลังเตรียมข้อมูลพนักงานบริษัท...</div>
+                            </div>
+                        </div>
+                        <div class="company-header-actions">
+                            <button type="button" id="companyExportCsvBtn" class="company-action-btn" disabled>📥 Export CSV</button>
+                            <button type="button" id="companyPrintBtn" class="company-action-btn">🖨️ Print</button>
+                        </div>
+                    </div>
+
+                    <div class="company-filter-card">
+                        <form id="companyFilterForm" autocomplete="off">
+                            <div class="company-filter-grid">
+                                <div class="company-field">
+                                    <label for="companySearchInput">Search (E/N or Name)</label>
+                                    <div class="company-input-wrap">
+                                        <input type="text" id="companySearchInput" class="company-input" placeholder="Enter E/N or name...">
+                                        <button type="button" id="companySearchClear" class="company-clear-btn" aria-label="Clear search">&times;</button>
+                                    </div>
+                                </div>
+                                <div class="company-field">
+                                    <label for="companySupInput">Sup Code</label>
+                                    <div class="company-input-wrap" id="companySupWrap">
+                                        <input type="text" id="companySupInput" class="company-input" placeholder="Type or select Supervisor..." autocomplete="off">
+                                        <button type="button" id="companySupClear" class="company-clear-btn" aria-label="Clear supervisor">&times;</button>
+                                        <div id="companySupList" class="company-combobox-list" role="listbox"></div>
+                                    </div>
+                                </div>
+                                <div class="company-field">
+                                    <label for="companyDeptSelect">Dept</label>
+                                    <select id="companyDeptSelect" class="company-select">
+                                        <option value="">All Departments</option>
+                                    </select>
+                                </div>
+                                <div class="company-filter-btns">
+                                    <button type="submit" class="company-action-btn primary">🔍 Submit</button>
+                                    <button type="button" id="companyResetBtn" class="company-action-btn">↺ Reset</button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div id="companyNotice" class="company-notice" role="status">
+                        <div class="company-notice-icon">⚙️</div>
+                        <div>
+                            <div id="companyNoticeTitle" class="company-notice-title">ต้องตั้งค่าการเชื่อมต่อฐานข้อมูลพนักงาน</div>
+                            <div id="companyNoticeBody" class="company-notice-body"></div>
+                        </div>
+                    </div>
+
+                    <div class="company-stats-grid">
+                        <div class="company-stat-card" style="--ce-accent: #4f46e5; --ce-accent-bg: #eef2ff;">
+                            <div class="company-stat-icon">👥</div>
+                            <div id="companyStatTotal" class="company-stat-value">-</div>
+                            <div class="company-stat-label">Employees Shown</div>
+                        </div>
+                        <div class="company-stat-card" style="--ce-accent: #0284c7; --ce-accent-bg: #e0f2fe;">
+                            <div class="company-stat-icon">🏬</div>
+                            <div id="companyStatDept" class="company-stat-value">All</div>
+                            <div class="company-stat-label">Selected Dept</div>
+                        </div>
+                        <div class="company-stat-card" style="--ce-accent: #059669; --ce-accent-bg: #dcfce7;">
+                            <div class="company-stat-icon">🧑‍💼</div>
+                            <div id="companyStatSups" class="company-stat-value">-</div>
+                            <div class="company-stat-label">Supervisors</div>
+                        </div>
+                        <div class="company-stat-card" style="--ce-accent: #d97706; --ce-accent-bg: #fef3c7;">
+                            <div class="company-stat-icon">⏳</div>
+                            <div id="companyStatTenure" class="company-stat-value">-</div>
+                            <div class="company-stat-label">Avg. Tenure (Years)</div>
+                        </div>
+                    </div>
+
+                    <div class="company-table-card">
+                        <div class="company-table-wrap">
+                            <table class="company-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 56px;">No.</th>
+                                        <th style="width: 72px;">Picture</th>
+                                        <th class="sortable" data-ce-sort="en" style="width: 96px;">E/N <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="name" style="min-width: 220px; text-align: left;">Eng name <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="group">Group <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="position">Position <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="supervisor">Supervisor <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="doh" style="width: 112px;">Employ <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="workingYears" style="width: 100px;">Working <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="dept" style="width: 100px;">Dept <span class="company-sort-ind">↕</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="companyEmployeesBody"></tbody>
+                            </table>
+                        </div>
+                        <div class="company-pagination-bar">
+                            <div id="companyPageInfo" class="company-page-info">-</div>
+                            <div id="companyPagination" class="company-page-controls"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </main>
     </div>
 
@@ -3928,6 +4892,46 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Company Employee Detail Modal -->
+    <div id="companyEmpModal" class="modal">
+        <div class="modal-content">
+            <div class="ce-modal-hero">
+                <button type="button" class="ce-modal-close" onclick="closeCompanyEmpModal()" aria-label="Close">&times;</button>
+                <div id="ceModalAvatarWrap"></div>
+                <div class="ce-modal-hero-info">
+                    <div id="ceModalEn" class="ce-modal-en-pill">E/N -</div>
+                    <h3 id="ceModalName" class="ce-modal-name">-</h3>
+                    <div id="ceModalThai" class="ce-modal-thai"></div>
+                    <div id="ceModalBadges" class="ce-modal-badges"></div>
+                </div>
+            </div>
+            <div class="ce-modal-body">
+                <div class="ce-modal-grid">
+                    <div class="ce-info-tile">
+                        <div class="ce-info-label">Position</div>
+                        <div id="ceModalPosition" class="ce-info-value">-</div>
+                    </div>
+                    <div class="ce-info-tile">
+                        <div class="ce-info-label">Supervisor</div>
+                        <div id="ceModalSupervisor" class="ce-info-value">-</div>
+                    </div>
+                    <div class="ce-info-tile">
+                        <div class="ce-info-label">Employ Date</div>
+                        <div id="ceModalDoh" class="ce-info-value">-</div>
+                    </div>
+                    <div class="ce-info-tile">
+                        <div class="ce-info-label">Exact Tenure</div>
+                        <div id="ceModalTenure" class="ce-info-value">-</div>
+                    </div>
+                </div>
+                <div class="ce-modal-actions">
+                    <button type="button" id="ceModalCopyBtn" class="company-action-btn">📋 คัดลอก E/N</button>
+                    <button type="button" id="ceModalRecertBtn" class="company-action-btn primary">🔍 เช็คในระบบ Recertify</button>
+                </div>
             </div>
         </div>
     </div>

@@ -112,6 +112,7 @@
             <div class="nav-tab" data-page="expire">Expire</div>
             <div class="nav-tab" data-page="logs">Log View</div>
             <div class="nav-tab" data-page="users">User Management</div>
+            <div class="nav-tab" data-page="company">Company Employees</div>
         </nav>
 
         <!-- Main Content -->
@@ -729,6 +730,114 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Company Employees Directory Page -->
+            <div id="company" class="page">
+                <div class="company-shell">
+                    <div class="company-header-card">
+                        <div class="company-header-title">
+                            <div class="company-header-icon">🏢</div>
+                            <div>
+                                <h2>Current Employee List</h2>
+                                <div id="companyMetaInfo" class="company-meta">กำลังเตรียมข้อมูลพนักงานบริษัท...</div>
+                            </div>
+                        </div>
+                        <div class="company-header-actions">
+                            <button type="button" id="companyExportCsvBtn" class="company-action-btn" disabled>📥 Export CSV</button>
+                            <button type="button" id="companyPrintBtn" class="company-action-btn">🖨️ Print</button>
+                        </div>
+                    </div>
+
+                    <div class="company-filter-card">
+                        <form id="companyFilterForm" autocomplete="off">
+                            <div class="company-filter-grid">
+                                <div class="company-field">
+                                    <label for="companySearchInput">Search (E/N or Name)</label>
+                                    <div class="company-input-wrap">
+                                        <input type="text" id="companySearchInput" class="company-input" placeholder="Enter E/N or name...">
+                                        <button type="button" id="companySearchClear" class="company-clear-btn" aria-label="Clear search">&times;</button>
+                                    </div>
+                                </div>
+                                <div class="company-field">
+                                    <label for="companySupInput">Sup Code</label>
+                                    <div class="company-input-wrap" id="companySupWrap">
+                                        <input type="text" id="companySupInput" class="company-input" placeholder="Type or select Supervisor..." autocomplete="off">
+                                        <button type="button" id="companySupClear" class="company-clear-btn" aria-label="Clear supervisor">&times;</button>
+                                        <div id="companySupList" class="company-combobox-list" role="listbox"></div>
+                                    </div>
+                                </div>
+                                <div class="company-field">
+                                    <label for="companyDeptSelect">Dept</label>
+                                    <select id="companyDeptSelect" class="company-select">
+                                        <option value="">All Departments</option>
+                                    </select>
+                                </div>
+                                <div class="company-filter-btns">
+                                    <button type="submit" class="company-action-btn primary">🔍 Submit</button>
+                                    <button type="button" id="companyResetBtn" class="company-action-btn">↺ Reset</button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div id="companyNotice" class="company-notice" role="status">
+                        <div class="company-notice-icon">⚙️</div>
+                        <div>
+                            <div id="companyNoticeTitle" class="company-notice-title">ต้องตั้งค่าการเชื่อมต่อฐานข้อมูลพนักงาน</div>
+                            <div id="companyNoticeBody" class="company-notice-body"></div>
+                        </div>
+                    </div>
+
+                    <div class="company-stats-grid">
+                        <div class="company-stat-card" style="--ce-accent: #4f46e5; --ce-accent-bg: #eef2ff;">
+                            <div class="company-stat-icon">👥</div>
+                            <div id="companyStatTotal" class="company-stat-value">-</div>
+                            <div class="company-stat-label">Employees Shown</div>
+                        </div>
+                        <div class="company-stat-card" style="--ce-accent: #0284c7; --ce-accent-bg: #e0f2fe;">
+                            <div class="company-stat-icon">🏬</div>
+                            <div id="companyStatDept" class="company-stat-value">All</div>
+                            <div class="company-stat-label">Selected Dept</div>
+                        </div>
+                        <div class="company-stat-card" style="--ce-accent: #059669; --ce-accent-bg: #dcfce7;">
+                            <div class="company-stat-icon">🧑‍💼</div>
+                            <div id="companyStatSups" class="company-stat-value">-</div>
+                            <div class="company-stat-label">Supervisors</div>
+                        </div>
+                        <div class="company-stat-card" style="--ce-accent: #d97706; --ce-accent-bg: #fef3c7;">
+                            <div class="company-stat-icon">⏳</div>
+                            <div id="companyStatTenure" class="company-stat-value">-</div>
+                            <div class="company-stat-label">Avg. Tenure (Years)</div>
+                        </div>
+                    </div>
+
+                    <div class="company-table-card">
+                        <div class="company-table-wrap">
+                            <table class="company-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 56px;">No.</th>
+                                        <th style="width: 72px;">Picture</th>
+                                        <th class="sortable" data-ce-sort="en" style="width: 96px;">E/N <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="name" style="min-width: 220px; text-align: left;">Eng name <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="group">Group <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="position">Position <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="supervisor">Supervisor <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="doh" style="width: 112px;">Employ <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="workingYears" style="width: 100px;">Working <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="dept" style="width: 100px;">Dept <span class="company-sort-ind">↕</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="companyEmployeesBody"></tbody>
+                            </table>
+                        </div>
+                        <div class="company-pagination-bar">
+                            <div id="companyPageInfo" class="company-page-info">-</div>
+                            <div id="companyPagination" class="company-page-controls"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </main>
     </div>
 
@@ -986,6 +1095,46 @@
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Company Employee Detail Modal -->
+    <div id="companyEmpModal" class="modal">
+        <div class="modal-content">
+            <div class="ce-modal-hero">
+                <button type="button" class="ce-modal-close" onclick="closeCompanyEmpModal()" aria-label="Close">&times;</button>
+                <div id="ceModalAvatarWrap"></div>
+                <div class="ce-modal-hero-info">
+                    <div id="ceModalEn" class="ce-modal-en-pill">E/N -</div>
+                    <h3 id="ceModalName" class="ce-modal-name">-</h3>
+                    <div id="ceModalThai" class="ce-modal-thai"></div>
+                    <div id="ceModalBadges" class="ce-modal-badges"></div>
+                </div>
+            </div>
+            <div class="ce-modal-body">
+                <div class="ce-modal-grid">
+                    <div class="ce-info-tile">
+                        <div class="ce-info-label">Position</div>
+                        <div id="ceModalPosition" class="ce-info-value">-</div>
+                    </div>
+                    <div class="ce-info-tile">
+                        <div class="ce-info-label">Supervisor</div>
+                        <div id="ceModalSupervisor" class="ce-info-value">-</div>
+                    </div>
+                    <div class="ce-info-tile">
+                        <div class="ce-info-label">Employ Date</div>
+                        <div id="ceModalDoh" class="ce-info-value">-</div>
+                    </div>
+                    <div class="ce-info-tile">
+                        <div class="ce-info-label">Exact Tenure</div>
+                        <div id="ceModalTenure" class="ce-info-value">-</div>
+                    </div>
+                </div>
+                <div class="ce-modal-actions">
+                    <button type="button" id="ceModalCopyBtn" class="company-action-btn">📋 คัดลอก E/N</button>
+                    <button type="button" id="ceModalRecertBtn" class="company-action-btn primary">🔍 เช็คในระบบ Recertify</button>
+                </div>
             </div>
         </div>
     </div>

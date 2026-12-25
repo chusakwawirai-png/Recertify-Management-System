@@ -848,6 +848,15 @@ app.get('/api/users', requireAuth, (_req, res) => {
   res.json(getSanitizedUsersMap(db.users));
 });
 
+// Company employee directory (live MySQL lookup runs on utlnet PHP 4 server)
+app.get('/api/company-employees', requireAuth, (_req, res) => {
+  res.status(503).json({
+    error:
+      'การดึงข้อมูลพนักงานบริษัทแบบเรียลไทม์ต้องรันผ่าน PHP 4 บนเซิร์ฟเวอร์ utlnet (วางไฟล์ dbconnect.php ในโฟลเดอร์ php4-utlnet/)',
+    setupRequired: true,
+  });
+});
+
 // Manual refresh audit log
 app.post('/api/refresh-log', requireAuth, requireRole('admin', 'editor'), async (req: AuthenticatedRequest, res) => {
   addLog('DATA_UPDATE', req.session!.username, { action: 'Manual data refresh' });
