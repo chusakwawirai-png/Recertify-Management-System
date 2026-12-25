@@ -1681,6 +1681,12 @@ function openAddEmployeeModal(): void {
   el<HTMLElement>('calculatedExpire').style.display = 'none';
   el<HTMLSelectElement>('expireDateMode').value = 'manual';
   el<HTMLElement>('recertificationUpdateSection').style.display = 'none';
+  el<HTMLElement>('enNotification').style.display = 'none';
+  const cBtnOpen = optEl<HTMLElement>('companyAutoFillBtn');
+  if (cBtnOpen) cBtnOpen.style.display = 'none';
+  lastCompanyLookupData = null;
+  companyLookupSeq++;
+  if (companyLookupTimer !== null) window.clearTimeout(companyLookupTimer);
   toggleExpireDateMode();
   el<HTMLElement>('employeeModal').classList.add('active');
 }
@@ -1692,6 +1698,11 @@ function closeEmployeeModal(): void {
   el<HTMLElement>('calculatedExpire').style.display = 'none';
   el<HTMLSelectElement>('expireDateMode').value = 'manual';
   el<HTMLElement>('enNotification').style.display = 'none';
+  const cBtnClose = optEl<HTMLElement>('companyAutoFillBtn');
+  if (cBtnClose) cBtnClose.style.display = 'none';
+  lastCompanyLookupData = null;
+  companyLookupSeq++;
+  if (companyLookupTimer !== null) window.clearTimeout(companyLookupTimer);
   el<HTMLElement>('recertificationUpdateSection').style.display = 'none';
   el<HTMLElement>('recertificationPreview').style.display = 'none';
   toggleExpireDateMode();
@@ -2319,6 +2330,9 @@ function checkExistingEmployee(en: string): void {
   const notification = el<HTMLElement>('enNotification');
   const notificationContent = el<HTMLElement>('enNotificationContent');
   const autoFillBtn = el<HTMLButtonElement>('autoFillBtn');
+  const companyBtn = optEl<HTMLElement>('companyAutoFillBtn');
+  if (companyBtn) companyBtn.style.display = 'none';
+  lastCompanyLookupData = null;
 
   if (!en) {
     notification.style.display = 'none';
@@ -2328,7 +2342,7 @@ function checkExistingEmployee(en: string): void {
 
   const normalized = en.toUpperCase();
   const existingEmployee = Object.entries(employees).find(
-    ([, emp]) => (emp.en || '').toUpperCase() === normalized || (emp.EN || '').toUpperCase() === normalized,
+    ([, emp]) => (emp.en || '').toUpperCase() === normalized || (emp.EN || '').toUpperCase() === normalized
   );
 
   if (existingEmployee) {
@@ -3281,6 +3295,7 @@ export function initRecertifyApp(): void {
     openStatusDetailModal,
     openCurrentUserProfile,
     closeCompanyEmpModal,
+    autoFillFromCompanyData,
   });
 
   initCompanyEmployeesUI();
@@ -3426,7 +3441,15 @@ export function initRecertifyApp(): void {
   el<HTMLButtonElement>('deleteLogsBtn').addEventListener('click', openDeleteLogsModal);
 
   el<HTMLInputElement>('empEN').addEventListener('input', function () {
-    checkExistingEmployee(this.value.trim());
+    const val = this.value.trim();
+    checkExistingEmployee(val);
+    if (companyLookupTimer !== null) window.clearTimeout(companyLookupTimer);
+    companyLookupSeq++;
+    if (!editingEmployee && val.length >= 4) {
+      companyLookupTimer = window.setTimeout(() => {
+        void lookupCompanyEmployeeForAddForm(val);
+      }, 400);
+    }
   });
 
   el<HTMLSelectElement>('deleteLogsYear').addEventListener('change', updateDeleteLogsPreview);
@@ -3622,6 +3645,132 @@ let companySearchTimer: number | null = null;
 let companyComboIndex = -1;
 let companyActiveEmp: CompanyEmployeeRecord | null = null;
 let companyFetchSeq = 0;
+let lastCompanyLookupData: CompanyEmployeeRecord | null = null;
+let companyLookupTimer: number | null = null;
+let companyLookupSeq = 0;
+
+function ceInferSiteAndLineBySupervisor(supervisorName?: string): { site: string; line: string } {
+  const supNorm = String(supervisorName || '').trim().toLowerCase();
+  if (!supNorm) return { site: '', line: '' };
+  const siteCounts: Record<string, number> = {};
+  const lineCounts: Record<string, number> = {};
+  Object.values(employees).forEach((emp) => {
+    if (!emp || emp.deleted || emp.hidden) return;
+    if (String(emp.supervisor || '').trim().toLowerCase() !== supNorm) return;
+    const s = String(emp.site || '').trim();
+    const l = String(emp.line || emp.Line || '').trim();
+    if (s) siteCounts[s] = (siteCounts[s] || 0) + 1;
+    if (l) lineCounts[l] = (lineCounts[l] || 0) + 1;
+  });
+  const pickTop = (counts: Record<string, number>): string => {
+    let best = '';
+    let bestN = 0;
+    Object.keys(counts).forEach((k) => {
+      if (counts[k] > bestN) {
+        best = k;
+        bestN = counts[k];
+      }
+    });
+    return best;
+  };
+  return { site: pickTop(siteCounts), line: pickTop(lineCounts) };
+}
+
+function applyCompanyEmployeeToAddForm(emp: CompanyEmployeeRecord, forceOverwrite: boolean): void {
+  const filled: string[] = [];
+  const nameVal = String(emp.name || emp.thaiName || '').trim();
+  if (nameVal) {
+    el<HTMLInputElement>('empName').value = nameVal;
+    filled.push('Name');
+  }
+  const enStr = String(emp.en || '').trim();
+  if (/^\d{6}$/.test(enStr)) {
+    el<HTMLInputElement>('empPicture').value = enStr;
+    el<HTMLInputElement>('empPicture').dispatchEvent(new Event('input'));
+    filled.push('Picture');
+  }
+  const groupVal = String(emp.group || emp.dept || '').trim();
+  if (groupVal) {
+    el<HTMLInputElement>('empGroup').value = groupVal;
+    filled.push('Group');
+  }
+  const posVal = String(emp.position || '').trim();
+  if (posVal) {
+    el<HTMLInputElement>('empPosition').value = posVal;
+    filled.push('Position');
+  }
+  const supVal = String(emp.supervisor || '').trim();
+  if (supVal) {
+    el<HTMLInputElement>('empSupervisor').value = supVal;
+    filled.push('Supervisor');
+  }
+  const dohVal = String(emp.doh || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dohVal)) {
+    el<HTMLInputElement>('empDohEmploy').value = dohVal;
+    filled.push('DOH');
+  }
+  const inferred = ceInferSiteAndLineBySupervisor(supVal);
+  if (inferred.site && (forceOverwrite || !el<HTMLInputElement>('empSite').value.trim())) {
+    el<HTMLInputElement>('empSite').value = inferred.site;
+    filled.push('Site');
+  }
+  if (inferred.line && (forceOverwrite || !el<HTMLInputElement>('empLine').value.trim())) {
+    el<HTMLInputElement>('empLine').value = inferred.line;
+    filled.push('Line');
+  }
+  const notification = el<HTMLElement>('enNotification');
+  const notificationContent = el<HTMLElement>('enNotificationContent');
+  const companyBtn = optEl<HTMLElement>('companyAutoFillBtn');
+  if (companyBtn) companyBtn.style.display = 'none';
+  notification.style.display = 'block';
+  notification.style.background = '#eef2ff';
+  notification.style.color = '#312e81';
+  notification.style.border = '1px solid #a5b4fc';
+  const thaiLine = emp.thaiName ? ` (${escapeHtml(emp.thaiName)})` : '';
+  const deptLine = emp.dept ? ` | Dept: ${escapeHtml(emp.dept)}` : '';
+  const filledSummary = filled.length > 0 ? filled.join(', ') : '-';
+  notificationContent.innerHTML =
+    `<strong>🏢 ดึงข้อมูลจาก Company Employees อัตโนมัติแล้ว</strong><br>` +
+    `${escapeHtml(emp.name || '')}${thaiLine}${deptLine}<br>` +
+    `<small>Auto-filled: ${escapeHtml(filledSummary)} • กรุณาตรวจสอบ Line / Site / Recertification Type / Expire Date</small>`;
+  showNotification(`ดึงข้อมูล ${enStr} จาก Company Employees เรียบร้อยแล้ว`, 'success');
+}
+
+function autoFillFromCompanyData(): void {
+  if (!lastCompanyLookupData) return;
+  applyCompanyEmployeeToAddForm(lastCompanyLookupData, true);
+}
+
+async function lookupCompanyEmployeeForAddForm(en: string): Promise<void> {
+  const cleanEn = String(en || '').trim();
+  if (!cleanEn || editingEmployee) return;
+  const seq = ++companyLookupSeq;
+  try {
+    const headers = new Headers();
+    if (authToken) {
+      headers.set('Authorization', `Bearer ${authToken}`);
+    }
+    const res = await fetch(`/api/company-employees/lookup?en=${encodeURIComponent(cleanEn)}`, {
+      method: 'GET',
+      headers,
+    });
+    if (seq !== companyLookupSeq || editingEmployee) return;
+    if (!res.ok) return;
+    const data = (await res.json()) as { found?: boolean; employee?: CompanyEmployeeRecord | null };
+    if (!data.found || !data.employee) return;
+    const currentVal = optEl<HTMLInputElement>('empEN')?.value.trim() || '';
+    if (currentVal.toUpperCase() !== cleanEn.toUpperCase()) return;
+    lastCompanyLookupData = data.employee;
+    const companyBtn = optEl<HTMLElement>('companyAutoFillBtn');
+    if (existingEmployeeData) {
+      if (companyBtn) companyBtn.style.display = 'block';
+    } else {
+      applyCompanyEmployeeToAddForm(data.employee, false);
+    }
+  } catch {
+    // Silent fallback so Add Employee keeps working even if intranet DB is unreachable
+  }
+}
 
 function ceGetInitials(name?: string, en?: string): string {
   const clean = String(name || '').trim();
@@ -4127,6 +4276,7 @@ function initCompanyEmployeesUI(): void {
   const exportBtn = optEl<HTMLButtonElement>('companyExportCsvBtn');
   const printBtn = optEl<HTMLButtonElement>('companyPrintBtn');
   const copyBtn = optEl<HTMLButtonElement>('ceModalCopyBtn');
+  const addRecertBtn = optEl<HTMLButtonElement>('ceModalAddRecertBtn');
   const recertBtn = optEl<HTMLButtonElement>('ceModalRecertBtn');
 
   form.addEventListener('submit', (e) => {
@@ -4241,6 +4391,19 @@ function initCompanyEmployeesUI(): void {
         showNotification(`คัดลอก E/N ${companyActiveEmp?.en} แล้ว`, 'success');
       });
     }
+  });
+
+  addRecertBtn?.addEventListener('click', () => {
+    if (!companyActiveEmp?.en) return;
+    const empSnap = companyActiveEmp;
+    if (!checkPermissionAndShow('add_employee')) return;
+    closeCompanyEmpModal();
+    switchPage('employees');
+    openAddEmployeeModal();
+    el<HTMLInputElement>('empEN').value = empSnap.en;
+    checkExistingEmployee(empSnap.en);
+    lastCompanyLookupData = empSnap;
+    applyCompanyEmployeeToAddForm(empSnap, true);
   });
 
   recertBtn?.addEventListener('click', () => {

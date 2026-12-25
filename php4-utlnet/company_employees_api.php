@@ -312,6 +312,49 @@ if (!@mysql_query('SELECT 1')) {
 
 $action = isset($_GET['action']) ? trim((string)$_GET['action']) : 'list';
 
+/* Exact EN lookup for Add Employee auto-fill (public directory columns only) */
+if ($action === 'lookup') {
+    $raw_en = isset($_GET['en']) ? (string)$_GET['en'] : (isset($_POST['en']) ? (string)$_POST['en'] : '');
+    if (get_magic_quotes_gpc()) {
+        $raw_en = stripslashes($raw_en);
+    }
+    $en_utf8 = trim($raw_en);
+    if ($en_utf8 === '') {
+        ce_send_json(array('found' => false, 'employee' => null), 200, 'OK');
+    }
+    $en_db = ce_escape_sql(ce_utf8_to_tis620($en_utf8));
+    $lookup_sql = "SELECT en, firstname, thai_name, Groups, position, Supervisor, doh, Dept
+                   FROM employee
+                   WHERE en = '$en_db' AND level = 'YES'
+                   LIMIT 1";
+    $lookup_res = @mysql_query($lookup_sql);
+    if ($lookup_res && ($row = mysql_fetch_array($lookup_res))) {
+        list($aY, $aM, $aD) = ce_cal_age($row['doh']);
+        $doh_valid = ($aY !== null);
+        $en_clean = trim(ce_tis620_to_utf8($row['en']));
+        $doh_raw = ($row['doh'] && $row['doh'] !== '0000-00-00') ? trim(ce_tis620_to_utf8($row['doh'])) : '';
+        $pic_url = ($en_clean !== '') ? (CE_PHOTO_BASE . urlencode($en_clean) . '.jpg') : '';
+        ce_send_json(array(
+            'found' => true,
+            'employee' => array(
+                'en' => $en_clean,
+                'name' => ce_tis620_to_utf8($row['firstname']),
+                'thaiName' => ce_tis620_to_utf8($row['thai_name']),
+                'group' => ce_tis620_to_utf8($row['Groups']),
+                'position' => ce_tis620_to_utf8($row['position']),
+                'supervisor' => ce_tis620_to_utf8($row['Supervisor']),
+                'doh' => $doh_raw,
+                'dept' => ce_tis620_to_utf8($row['Dept']),
+                'workingYears' => $doh_valid ? $aY : null,
+                'workingText' => $doh_valid ? ($aY . ' yrs') : '-',
+                'workingDetail' => $doh_valid ? ($aY . ' yrs ' . $aM . ' mos ' . $aD . ' days') : '',
+                'picture' => $pic_url
+            )
+        ), 200, 'OK');
+    }
+    ce_send_json(array('found' => false, 'employee' => null), 200, 'OK');
+}
+
 $raw_txten = isset($_GET['txten']) ? (string)$_GET['txten'] : (isset($_POST['txten']) ? (string)$_POST['txten'] : '');
 $raw_sup = isset($_GET['sup_code']) ? (string)$_GET['sup_code'] : (isset($_POST['sup_code']) ? (string)$_POST['sup_code'] : '');
 $raw_dept = isset($_GET['Dept']) ? (string)$_GET['Dept'] : (isset($_POST['Dept']) ? (string)$_POST['Dept'] : '');

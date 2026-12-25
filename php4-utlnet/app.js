@@ -105,6 +105,13 @@
         options: { ...options, method: "GET" }
       };
     }
+    if (url === "/api/company-employees/lookup" || url.indexOf("/api/company-employees/lookup?") === 0) {
+      const qs = url.indexOf("?") >= 0 ? url.slice(url.indexOf("?") + 1) : "";
+      return {
+        url: "company_employees_api.php?action=lookup" + (qs ? "&" + qs : ""),
+        options: { ...options, method: "GET" }
+      };
+    }
     return { url, options };
   }
   async function apiRequest(rawUrl, rawOptions = {}) {
@@ -1387,6 +1394,12 @@
     el("calculatedExpire").style.display = "none";
     el("expireDateMode").value = "manual";
     el("recertificationUpdateSection").style.display = "none";
+    el("enNotification").style.display = "none";
+    const cBtnOpen = optEl("companyAutoFillBtn");
+    if (cBtnOpen) cBtnOpen.style.display = "none";
+    lastCompanyLookupData = null;
+    companyLookupSeq++;
+    if (companyLookupTimer) window.clearTimeout(companyLookupTimer);
     toggleExpireDateMode();
     el("employeeModal").classList.add("active");
   }
@@ -1397,6 +1410,11 @@
     el("calculatedExpire").style.display = "none";
     el("expireDateMode").value = "manual";
     el("enNotification").style.display = "none";
+    const cBtnClose = optEl("companyAutoFillBtn");
+    if (cBtnClose) cBtnClose.style.display = "none";
+    lastCompanyLookupData = null;
+    companyLookupSeq++;
+    if (companyLookupTimer) window.clearTimeout(companyLookupTimer);
     el("recertificationUpdateSection").style.display = "none";
     el("recertificationPreview").style.display = "none";
     toggleExpireDateMode();
@@ -1904,6 +1922,9 @@
     const notification = el("enNotification");
     const notificationContent = el("enNotificationContent");
     const autoFillBtn = el("autoFillBtn");
+    const companyBtn = optEl("companyAutoFillBtn");
+    if (companyBtn) companyBtn.style.display = "none";
+    lastCompanyLookupData = null;
     if (!en) {
       notification.style.display = "none";
       existingEmployeeData = null;
@@ -2769,7 +2790,8 @@
       closeSiteAlertModal,
       openStatusDetailModal,
       openCurrentUserProfile,
-      closeCompanyEmpModal
+      closeCompanyEmpModal,
+      autoFillFromCompanyData
     });
     initCompanyEmployeesUI();
     void checkAuthStatus();
@@ -2887,7 +2909,15 @@
     el("updateDataBtn").addEventListener("click", () => void updateDataFromFirebase());
     el("deleteLogsBtn").addEventListener("click", openDeleteLogsModal);
     el("empEN").addEventListener("input", function() {
-      checkExistingEmployee(this.value.trim());
+      const val = this.value.trim();
+      checkExistingEmployee(val);
+      if (companyLookupTimer) window.clearTimeout(companyLookupTimer);
+      companyLookupSeq++;
+      if (!editingEmployee && val.length >= 4) {
+        companyLookupTimer = window.setTimeout(() => {
+          void lookupCompanyEmployeeForAddForm(val);
+        }, 400);
+      }
     });
     el("deleteLogsYear").addEventListener("change", updateDeleteLogsPreview);
     el("deleteLogsMonth").addEventListener("change", updateDeleteLogsPreview);
@@ -3051,6 +3081,135 @@
   var companyComboIndex = -1;
   var companyActiveEmp = null;
   var companyFetchSeq = 0;
+  var lastCompanyLookupData = null;
+  var companyLookupTimer = null;
+  var companyLookupSeq = 0;
+  function ceInferSiteAndLineBySupervisor(supervisorName) {
+    const supNorm = String(supervisorName || "").trim().toLowerCase();
+    if (!supNorm) return { site: "", line: "" };
+    const siteCounts = {};
+    const lineCounts = {};
+    Object.values(employees).forEach((emp) => {
+      if (!emp || emp.deleted || emp.hidden) return;
+      if (String(emp.supervisor || "").trim().toLowerCase() !== supNorm) return;
+      const s = String(emp.site || "").trim();
+      const l = String(emp.line || emp.Line || "").trim();
+      if (s) siteCounts[s] = (siteCounts[s] || 0) + 1;
+      if (l) lineCounts[l] = (lineCounts[l] || 0) + 1;
+    });
+    const pickTop = (counts) => {
+      let best = "";
+      let bestN = 0;
+      Object.keys(counts).forEach((k) => {
+        if (counts[k] > bestN) {
+          best = k;
+          bestN = counts[k];
+        }
+      });
+      return best;
+    };
+    return { site: pickTop(siteCounts), line: pickTop(lineCounts) };
+  }
+  function applyCompanyEmployeeToAddForm(emp, forceOverwrite) {
+    if (!emp) return;
+    const filled = [];
+    const nameVal = String(emp.name || emp.thaiName || "").trim();
+    if (nameVal) {
+      el("empName").value = nameVal;
+      filled.push("Name");
+    }
+    const enStr = String(emp.en || "").trim();
+    if (/^\d{6}$/.test(enStr)) {
+      el("empPicture").value = enStr;
+      el("empPicture").dispatchEvent(new Event("input"));
+      filled.push("Picture");
+    }
+    const groupVal = String(emp.group || emp.dept || "").trim();
+    if (groupVal) {
+      el("empGroup").value = groupVal;
+      filled.push("Group");
+    }
+    const posVal = String(emp.position || "").trim();
+    if (posVal) {
+      el("empPosition").value = posVal;
+      filled.push("Position");
+    }
+    const supVal = String(emp.supervisor || "").trim();
+    if (supVal) {
+      el("empSupervisor").value = supVal;
+      filled.push("Supervisor");
+    }
+    const dohVal = String(emp.doh || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dohVal)) {
+      el("empDohEmploy").value = dohVal;
+      filled.push("DOH");
+    }
+    const inferred = ceInferSiteAndLineBySupervisor(supVal);
+    if (inferred.site && (forceOverwrite || !el("empSite").value.trim())) {
+      el("empSite").value = inferred.site;
+      filled.push("Site");
+    }
+    if (inferred.line && (forceOverwrite || !el("empLine").value.trim())) {
+      el("empLine").value = inferred.line;
+      filled.push("Line");
+    }
+    const notification = el("enNotification");
+    const notificationContent = el("enNotificationContent");
+    const companyBtn = optEl("companyAutoFillBtn");
+    if (companyBtn) companyBtn.style.display = "none";
+    notification.style.display = "block";
+    notification.style.background = "#eef2ff";
+    notification.style.color = "#312e81";
+    notification.style.border = "1px solid #a5b4fc";
+    const thaiLine = emp.thaiName ? ` (${escapeHtml(emp.thaiName)})` : "";
+    const deptLine = emp.dept ? ` | Dept: ${escapeHtml(emp.dept)}` : "";
+    const filledSummary = filled.length > 0 ? filled.join(", ") : "-";
+    notificationContent.innerHTML =
+      `<strong>\u{1F3E2} \u0E14\u0E36\u0E07\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E08\u0E32\u0E01 Company Employees \u0E2D\u0E31\u0E15\u0E42\u0E19\u0E21\u0E31\u0E15\u0E34\u0E41\u0E25\u0E49\u0E27</strong><br>` +
+      `${escapeHtml(emp.name || "")}${thaiLine}${deptLine}<br>` +
+      `<small>Auto-filled: ${escapeHtml(filledSummary)} \u2022 \u0E01\u0E23\u0E38\u0E13\u0E32\u0E15\u0E23\u0E27\u0E08\u0E2A\u0E2D\u0E1A Line / Site / Recertification Type / Expire Date</small>`;
+    showNotification(`\u0E14\u0E36\u0E07\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25 ${enStr} \u0E08\u0E32\u0E01 Company Employees \u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27`, "success");
+  }
+  function autoFillFromCompanyData() {
+    if (!lastCompanyLookupData) return;
+    applyCompanyEmployeeToAddForm(lastCompanyLookupData, true);
+  }
+  async function lookupCompanyEmployeeForAddForm(en) {
+    const cleanEn = String(en || "").trim();
+    if (!cleanEn || editingEmployee) return;
+    const seq = ++companyLookupSeq;
+    try {
+      const mapped = mapPhp4Request(`/api/company-employees/lookup?en=${encodeURIComponent(cleanEn)}`, { method: "GET" });
+      const headers = new Headers();
+      if (authToken) {
+        headers.set("Authorization", `Bearer ${authToken}`);
+        headers.set("X-Auth-Token", authToken);
+      }
+      const res = await fetch(mapped.url, { method: "GET", headers });
+      if (seq !== companyLookupSeq || editingEmployee) return;
+      if (!res.ok) return;
+      const text = await res.text();
+      if (!text) return;
+      let data = {};
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        return;
+      }
+      if (!data.found || !data.employee) return;
+      const currentVal = optEl("empEN") ? optEl("empEN").value.trim() : "";
+      if (currentVal.toUpperCase() !== cleanEn.toUpperCase()) return;
+      lastCompanyLookupData = data.employee;
+      const companyBtn = optEl("companyAutoFillBtn");
+      if (existingEmployeeData) {
+        if (companyBtn) companyBtn.style.display = "block";
+      } else {
+        applyCompanyEmployeeToAddForm(data.employee, false);
+      }
+    } catch (err) {
+      /* Silent fallback so Add Employee keeps working even if intranet DB is unreachable */
+    }
+  }
   function ceGetInitials(name, en) {
     const clean = String(name || "").trim();
     if (clean) {
@@ -3576,6 +3735,7 @@
     const exportBtn = optEl("companyExportCsvBtn");
     const printBtn = optEl("companyPrintBtn");
     const copyBtn = optEl("ceModalCopyBtn");
+    const addRecertBtn = optEl("ceModalAddRecertBtn");
     const recertBtn = optEl("ceModalRecertBtn");
     form.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -3684,6 +3844,20 @@
     if (copyBtn) {
       copyBtn.addEventListener("click", () => {
         if (companyActiveEmp && companyActiveEmp.en) copyTextSafe(companyActiveEmp.en);
+      });
+    }
+    if (addRecertBtn) {
+      addRecertBtn.addEventListener("click", () => {
+        if (!companyActiveEmp || !companyActiveEmp.en) return;
+        const empSnap = companyActiveEmp;
+        if (!checkPermissionAndShow("add_employee")) return;
+        closeCompanyEmpModal();
+        switchPage("employees");
+        openAddEmployeeModal();
+        el("empEN").value = empSnap.en;
+        checkExistingEmployee(empSnap.en);
+        lastCompanyLookupData = empSnap;
+        applyCompanyEmployeeToAddForm(empSnap, true);
       });
     }
     if (recertBtn) {

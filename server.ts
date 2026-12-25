@@ -857,6 +857,14 @@ app.get('/api/company-employees', requireAuth, (_req, res) => {
   });
 });
 
+app.get('/api/company-employees/lookup', requireAuth, (_req, res) => {
+  res.status(503).json({
+    error:
+      'การดึงข้อมูลพนักงานบริษัทอัตโนมัติต้องรันผ่าน PHP 4 บนเซิร์ฟเวอร์ utlnet (วางไฟล์ dbconnect.php ในโฟลเดอร์ php4-utlnet/)',
+    setupRequired: true,
+  });
+});
+
 // Manual refresh audit log
 app.post('/api/refresh-log', requireAuth, requireRole('admin', 'editor'), async (req: AuthenticatedRequest, res) => {
   addLog('DATA_UPDATE', req.session!.username, { action: 'Manual data refresh' });

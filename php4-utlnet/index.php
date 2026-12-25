@@ -4661,6 +4661,9 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                                     <button type="button" id="autoFillBtn" class="btn btn-sm" style="margin-top: 0.75rem; display: none;" onclick="autoFillEmployeeData()">
                                         📋 Auto Fill ข้อมูลเดิม
                                     </button>
+                                    <button type="button" id="companyAutoFillBtn" class="btn btn-sm" style="margin-top: 0.5rem; display: none; background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%); color: #fff;" onclick="autoFillFromCompanyData()">
+                                        🏢 ดึงข้อมูลล่าสุดจาก Company Employees
+                                    </button>
                                 </div>
                             </div>
                             <div class="form-group name">
@@ -4930,6 +4933,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 </div>
                 <div class="ce-modal-actions">
                     <button type="button" id="ceModalCopyBtn" class="company-action-btn">📋 คัดลอก E/N</button>
+                    <button type="button" id="ceModalAddRecertBtn" class="company-action-btn" style="border-color: #10b981; color: #047857;">➕ เพิ่มเข้า Recertify</button>
                     <button type="button" id="ceModalRecertBtn" class="company-action-btn primary">🔍 เช็คในระบบ Recertify</button>
                 </div>
             </div>
