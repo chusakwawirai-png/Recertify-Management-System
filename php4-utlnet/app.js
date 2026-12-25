@@ -412,7 +412,90 @@
     el("expiredEmployees").textContent = String(expired);
     updateMonthlyExpireChart(filteredEmployees);
     updateStatusPieChart(active, expiring, expired);
+    updateSiteSummaryCards(filteredEmployees);
     updateSiteAlerts(filteredEmployees);
+  }
+  function updateSiteSummaryCards(filteredEmployees) {
+    const container = optEl("siteSummaryGrid");
+    if (!container) return;
+    const siteMap = {};
+    filteredEmployees.forEach((emp) => {
+      const siteName = emp.site && String(emp.site).trim() ? String(emp.site).trim() : "Unspecified";
+      if (!siteMap[siteName]) {
+        siteMap[siteName] = { site: siteName, total: 0, active: 0, expiring: 0, expired: 0 };
+      }
+      const bucket = siteMap[siteName];
+      bucket.total += 1;
+      const status = getStatus(calculateDaysLeft(emp.expire));
+      if (status === "Active") bucket.active += 1;
+      else if (status === "Expiring Soon") bucket.expiring += 1;
+      else bucket.expired += 1;
+    });
+    const list = Object.values(siteMap).sort((a, b) => {
+      if (b.total !== a.total) return b.total - a.total;
+      return a.site.localeCompare(b.site);
+    });
+    if (list.length === 0) {
+      container.innerHTML = '<div class="site-summary-empty">ไม่พบข้อมูล Site ตามเงื่อนไขที่เลือก</div>';
+      return;
+    }
+    const siteFilterEl = optEl("dashSiteFilter");
+    const currentSiteFilter = siteFilterEl ? siteFilterEl.value : "";
+    container.innerHTML = list.map((item) => {
+      const activePct = item.total > 0 ? item.active / item.total * 100 : 0;
+      const expiringPct = item.total > 0 ? item.expiring / item.total * 100 : 0;
+      const expiredPct = item.total > 0 ? item.expired / item.total * 100 : 0;
+      let cardClass = "site-summary-card";
+      if (item.expired > 0) cardClass += " has-danger";
+      else if (item.expiring > 0) cardClass += " has-warning";
+      if (currentSiteFilter && currentSiteFilter === item.site) cardClass += " is-active";
+      return `
+        <div class="${cardClass}" data-site="${escapeHtml(item.site)}" title="คลิกเพื่อกรองดูเฉพาะ ${escapeHtml(item.site)}">
+          <div class="site-summary-head">
+            <div class="site-summary-name">
+              <span class="site-summary-icon">🏢</span>
+              <span>${escapeHtml(item.site)}</span>
+            </div>
+            <div class="site-summary-total">
+              <div class="site-summary-total-num">${item.total}</div>
+              <div class="site-summary-total-label">Total</div>
+            </div>
+          </div>
+          <div class="site-progress-bar">
+            ${activePct > 0 ? `<div class="site-progress-seg active" style="width: ${activePct.toFixed(2)}%;"></div>` : ""}
+            ${expiringPct > 0 ? `<div class="site-progress-seg expiring" style="width: ${expiringPct.toFixed(2)}%;"></div>` : ""}
+            ${expiredPct > 0 ? `<div class="site-progress-seg expired" style="width: ${expiredPct.toFixed(2)}%;"></div>` : ""}
+          </div>
+          <div class="site-summary-stats">
+            <div class="site-mini-stat active">
+              <div class="site-mini-value">${item.active}</div>
+              <div class="site-mini-label">Active</div>
+              <div class="site-mini-pct">${activePct.toFixed(1)}%</div>
+            </div>
+            <div class="site-mini-stat expiring">
+              <div class="site-mini-value">${item.expiring}</div>
+              <div class="site-mini-label">Expiring Soon</div>
+              <div class="site-mini-pct">${expiringPct.toFixed(1)}%</div>
+            </div>
+            <div class="site-mini-stat expired">
+              <div class="site-mini-value">${item.expired}</div>
+              <div class="site-mini-label">Expired</div>
+              <div class="site-mini-pct">${expiredPct.toFixed(1)}%</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+    container.querySelectorAll(".site-summary-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        const selectEl = optEl("dashSiteFilter");
+        if (!selectEl) return;
+        const clickedSite = card.getAttribute("data-site") || "";
+        if (clickedSite === "Unspecified") return;
+        selectEl.value = selectEl.value === clickedSite ? "" : clickedSite;
+        updateDashboard();
+      });
+    });
   }
   function getFilteredEmployeesForDashboard() {
     var _a, _b, _c, _d, _e, _f, _g;
