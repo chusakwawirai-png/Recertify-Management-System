@@ -814,7 +814,6 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         .company-table-wrap {
             overflow-x: auto;
-            max-height: 68vh;
         }
 
         .company-table {
