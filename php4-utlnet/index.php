@@ -590,6 +590,13 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             border-radius: 10px;
             padding: 0.5rem 0.45rem;
             text-align: center;
+            border: 1px solid transparent;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        }
+
+        .site-mini-stat:hover {
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 5px 12px rgba(15, 23, 42, 0.08);
         }
 
         .site-mini-stat.active {
@@ -597,9 +604,17 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             color: #047857;
         }
 
+        .site-mini-stat.active:hover {
+            border-color: #6ee7b7;
+        }
+
         .site-mini-stat.expiring {
             background: #fffbeb;
             color: #b45309;
+        }
+
+        .site-mini-stat.expiring:hover {
+            border-color: #fcd34d;
         }
 
         .site-mini-stat.expired {
@@ -607,10 +622,15 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             color: #b91c1c;
         }
 
+        .site-mini-stat.expired:hover {
+            border-color: #fca5a5;
+        }
+
         .site-mini-value {
             font-size: 1.1rem;
             font-weight: 800;
             line-height: 1.2;
+            font-variant-numeric: tabular-nums;
         }
 
         .site-mini-label {
@@ -623,6 +643,28 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         .site-mini-pct {
             font-size: 0.66rem;
             opacity: 0.78;
+        }
+
+        .site-summary-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 0.55rem;
+            padding-top: 0.45rem;
+            border-top: 1px dashed #e2e8f0;
+            font-size: 0.7rem;
+            color: #64748b;
+            font-weight: 600;
+        }
+
+        .site-summary-cta {
+            color: #3b82f6;
+            font-weight: 700;
+            transition: transform 0.2s ease;
+        }
+
+        .site-summary-card:hover .site-summary-cta {
+            transform: translateX(3px);
         }
 
         .site-summary-empty {
@@ -1273,6 +1315,26 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             font-size: 0.9rem;
         }
 
+        @keyframes modalFadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes modalPopIn {
+            0% { opacity: 0; transform: translateY(18px) scale(0.94); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        @keyframes popupRowFade {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes popupBarFill {
+            from { transform: scaleX(0); }
+            to { transform: scaleX(1); }
+        }
+
         .modal {
             display: none;
             position: fixed;
@@ -1280,7 +1342,8 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             left: 0;
             width: 100%;
             height: 100%;
-            background: rgba(0, 0, 0, 0.5);
+            background: rgba(15, 23, 42, 0.52);
+            backdrop-filter: blur(5px);
             z-index: 1000;
             align-items: center;
             justify-content: center;
@@ -1288,18 +1351,200 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         .modal.active {
             display: flex;
+            animation: modalFadeIn 0.2s ease both;
         }
 
         .modal-content {
             background: white;
-            border-radius: 16px;
+            border-radius: 18px;
             padding: 0;
-            width: 90%;
+            width: 92%;
             max-width: 700px;
             max-height: 90vh;
             overflow: hidden;
-            box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.25);
-            backdrop-filter: blur(10px);
+            box-shadow: 0 25px 60px -15px rgba(15, 23, 42, 0.35);
+        }
+
+        .modal.active .modal-content {
+            animation: modalPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        #siteAlertModal .modal-content {
+            max-width: 980px;
+        }
+
+        .popup-hero-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            margin-bottom: 0.85rem;
+        }
+
+        .popup-hero-info {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+        }
+
+        .popup-hero-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            background: white;
+            border: 1px solid #e2e8f0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.55rem;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+            flex-shrink: 0;
+        }
+
+        .popup-health-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 0.22rem 0.65rem;
+            border-radius: 999px;
+            margin-left: 0.45rem;
+            vertical-align: middle;
+        }
+
+        .popup-health-badge.ok { background: #dcfce7; color: #166534; }
+        .popup-health-badge.warn { background: #fef3c7; color: #92400e; }
+        .popup-health-badge.danger { background: #fee2e2; color: #991b1b; }
+
+        .popup-filter-btn {
+            background: white;
+            border: 1px solid #cbd5e1;
+            color: #334155;
+            padding: 0.42rem 0.8rem;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            transition: all 0.18s ease;
+        }
+
+        .popup-filter-btn:hover {
+            background: #eff6ff;
+            border-color: #93c5fd;
+            color: #1d4ed8;
+            transform: translateY(-1px);
+        }
+
+        .popup-filter-btn.is-on {
+            background: #2563eb;
+            border-color: #2563eb;
+            color: white;
+        }
+
+        .popup-progress-wrap {
+            height: 9px;
+            border-radius: 999px;
+            background: #e2e8f0;
+            overflow: hidden;
+            display: flex;
+            margin-bottom: 0.9rem;
+            transform-origin: left center;
+            animation: popupBarFill 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        .popup-tabs-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 0.65rem;
+            margin-bottom: 0.85rem;
+        }
+
+        .popup-tab-card {
+            border: 2px solid transparent;
+            border-radius: 12px;
+            padding: 0.65rem 0.5rem;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+            background: white;
+        }
+
+        .popup-tab-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
+        }
+
+        .popup-tab-card.all { background: #eff6ff; color: #1e40af; }
+        .popup-tab-card.active { background: #ecfdf5; color: #047857; }
+        .popup-tab-card.expiring { background: #fffbeb; color: #b45309; }
+        .popup-tab-card.expired { background: #fef2f2; color: #b91c1c; }
+
+        .popup-tab-card.is-selected.all { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16); }
+        .popup-tab-card.is-selected.active { border-color: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18); }
+        .popup-tab-card.is-selected.expiring { border-color: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2); }
+        .popup-tab-card.is-selected.expired { border-color: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2); }
+
+        .popup-tab-num {
+            font-size: 1.4rem;
+            font-weight: 800;
+            line-height: 1.15;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .popup-tab-label {
+            font-size: 0.74rem;
+            font-weight: 700;
+            margin-top: 0.1rem;
+        }
+
+        .popup-tab-pct {
+            font-size: 0.68rem;
+            opacity: 0.8;
+        }
+
+        .popup-search-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .popup-search-input {
+            flex: 1;
+            min-width: 220px;
+            padding: 0.5rem 0.85rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            background: white;
+            outline: none;
+            transition: border-color 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .popup-search-input:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+        }
+
+        .popup-count-pill {
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: #475569;
+            background: white;
+            border: 1px solid #e2e8f0;
+            padding: 0.35rem 0.75rem;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+
+        #siteAlertEmployeesTable tr.popup-row-anim {
+            animation: popupRowFade 0.22s ease both;
         }
 
         /* Smaller modal for user management */

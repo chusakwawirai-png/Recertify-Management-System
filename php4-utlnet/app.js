@@ -458,7 +458,7 @@
       else if (item.expiring > 0) cardClass += " has-warning";
       if (currentSiteFilter && currentSiteFilter === item.site) cardClass += " is-active";
       return `
-        <div class="${cardClass}" data-site="${escapeHtml(item.site)}" title="คลิกเพื่อกรองดูเฉพาะ ${escapeHtml(item.site)}">
+        <div class="${cardClass}" data-site="${escapeHtml(item.site)}" title="คลิกเพื่อเปิดดูรายชื่อพนักงานใน ${escapeHtml(item.site)}">
           <div class="site-summary-head">
             <div class="site-summary-name">
               <span class="site-summary-icon">🏢</span>
@@ -475,33 +475,40 @@
             ${expiredPct > 0 ? `<div class="site-progress-seg expired" style="width: ${expiredPct.toFixed(2)}%;"></div>` : ""}
           </div>
           <div class="site-summary-stats">
-            <div class="site-mini-stat active">
+            <div class="site-mini-stat active" data-tab="Active" title="คลิกดูรายชื่อ Active ของ ${escapeHtml(item.site)}">
               <div class="site-mini-value">${item.active}</div>
               <div class="site-mini-label">Active</div>
               <div class="site-mini-pct">${activePct.toFixed(1)}%</div>
             </div>
-            <div class="site-mini-stat expiring">
+            <div class="site-mini-stat expiring" data-tab="Expiring Soon" title="คลิกดูรายชื่อ Expiring Soon ของ ${escapeHtml(item.site)}">
               <div class="site-mini-value">${item.expiring}</div>
               <div class="site-mini-label">Expiring Soon</div>
               <div class="site-mini-pct">${expiringPct.toFixed(1)}%</div>
             </div>
-            <div class="site-mini-stat expired">
+            <div class="site-mini-stat expired" data-tab="Expired" title="คลิกดูรายชื่อ Expired ของ ${escapeHtml(item.site)}">
               <div class="site-mini-value">${item.expired}</div>
               <div class="site-mini-label">Expired</div>
               <div class="site-mini-pct">${expiredPct.toFixed(1)}%</div>
             </div>
           </div>
+          <div class="site-summary-footer">
+            <span>คลิกเพื่อดูรายละเอียด</span>
+            <span class="site-summary-cta">เปิดป๊อปอัพ ›</span>
+          </div>
         </div>
       `;
     }).join("");
     container.querySelectorAll(".site-summary-card").forEach((card) => {
+      const clickedSite = card.getAttribute("data-site") || "";
+      card.querySelectorAll(".site-mini-stat").forEach((stat) => {
+        stat.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const tab = stat.getAttribute("data-tab") || "All";
+          if (clickedSite) openSiteDetailModal(clickedSite, tab);
+        });
+      });
       card.addEventListener("click", () => {
-        const selectEl = optEl("dashSiteFilter");
-        if (!selectEl) return;
-        const clickedSite = card.getAttribute("data-site") || "";
-        if (clickedSite === "Unspecified") return;
-        selectEl.value = selectEl.value === clickedSite ? "" : clickedSite;
-        updateDashboard();
+        if (clickedSite) openSiteDetailModal(clickedSite, "All");
       });
     });
   }
@@ -2272,24 +2279,11 @@
       confirmBtn.disabled = false;
     }
   }
-  function renderEmployeesDetailModal(modalTitle, heading, subtitle, summaryIcon, summaryColor, cardsHtml, list, showSiteBadge) {
-    el("siteAlertModalTitle").textContent = modalTitle;
-    const summaryEl = el("siteAlertSummary");
-    summaryEl.style.borderLeftColor = summaryColor;
-    summaryEl.innerHTML = `
-    <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem;">
-      <span style="font-size: 2rem;">${summaryIcon}</span>
-      <div>
-        <h3 style="margin: 0; color: #1f2937; font-size: 1.25rem;">${escapeHtml(heading)}</h3>
-        <p style="margin: 0; color: #6b7280; font-size: 0.9rem;">${escapeHtml(subtitle)}</p>
-      </div>
-    </div>
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1rem;">
-      ${cardsHtml}
-    </div>
-  `;
-    const tbody = el("siteAlertEmployeesTable");
-    tbody.innerHTML = list.map((emp) => {
+  function buildEmployeeDetailRowsHtml(list, showSiteBadge) {
+    if (list.length === 0) {
+      return `<tr><td colspan="10" style="text-align: center; padding: 1.5rem; color: #64748b; font-size: 0.85rem;">ไม่พบรายชื่อพนักงานตามเงื่อนไขที่เลือก</td></tr>`;
+    }
+    return list.map((emp, idx) => {
       const daysLeft = calculateDaysLeft(emp.expire);
       const status = getStatus(daysLeft);
       const statusClass = status.toLowerCase().replace(" ", "-");
@@ -2301,8 +2295,10 @@
         ? ` <span style="display: inline-block; margin-left: 0.35rem; font-size: 0.62rem; font-weight: 700; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; padding: 0.06rem 0.36rem; border-radius: 999px; vertical-align: middle;">${escapeHtml(siteVal)}</span>`
         : "";
       const details = `${enVal} | ${emp.position} | ${emp.supervisor || "-"}`;
+      const animClass = idx < 15 ? "popup-row-anim" : "";
+      const animStyle = idx < 15 ? `animation-delay: ${idx * 18}ms;` : "";
       return `
-        <tr class="${isUrgent ? "urgent-expiry" : ""}" style="height: 38px;">
+        <tr class="${isUrgent ? "urgent-expiry " : ""}${animClass}" style="height: 38px; ${animStyle}">
           <td style="padding: 0.25rem; vertical-align: middle; text-align: center;">
             <img src="${escapeHtml(photoUrl)}"
                  alt="${escapeHtml(emp.name)}"
@@ -2325,6 +2321,152 @@
         </tr>
       `;
     }).join("");
+  }
+  function openSiteDetailModal(siteName, initialTab) {
+    const allForSite = getFilteredEmployeesForDashboard().filter((emp) => {
+      const normalized = emp.site && String(emp.site).trim() ? String(emp.site).trim() : "Unspecified";
+      return normalized === siteName;
+    });
+    allForSite.sort((a, b) => calculateDaysLeft(a.expire) - calculateDaysLeft(b.expire));
+    if (allForSite.length === 0) {
+      showNotification("\u0E44\u0E21\u0E48\u0E1E\u0E1A\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E2A\u0E33\u0E2B\u0E23\u0E31\u0E1A Site \u0E19\u0E35\u0E49", "warning");
+      return;
+    }
+    const total = allForSite.length;
+    let activeCount = 0;
+    let expiringCount = 0;
+    let expiredCount = 0;
+    allForSite.forEach((emp) => {
+      const st = getStatus(calculateDaysLeft(emp.expire));
+      if (st === "Active") activeCount += 1;
+      else if (st === "Expiring Soon") expiringCount += 1;
+      else expiredCount += 1;
+    });
+    const activePct = (activeCount / total * 100);
+    const expiringPct = (expiringCount / total * 100);
+    const expiredPct = (expiredCount / total * 100);
+    const healthClass = expiredCount > 0 ? "danger" : expiringCount > 0 ? "warn" : "ok";
+    const healthText = expiredCount > 0 ? "\u26A0 Action Required" : expiringCount > 0 ? "\u23F3 Needs Attention" : "\u2705 Healthy";
+    const accentColor = expiredCount > 0 ? "#ef4444" : expiringCount > 0 ? "#f59e0b" : "#10b981";
+    const siteFilterEl = optEl("dashSiteFilter");
+    const isDashFiltered = Boolean(siteFilterEl && siteFilterEl.value === siteName);
+    const filterBtnHtml = siteName !== "Unspecified"
+      ? `<button type="button" id="popupDashFilterBtn" class="popup-filter-btn${isDashFiltered ? " is-on" : ""}">${isDashFiltered ? "\u2713 \u0E01\u0E23\u0E2D\u0E07 Dashboard \u0E2D\u0E22\u0E39\u0E48 (\u0E04\u0E25\u0E34\u0E01\u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E25\u0E49\u0E32\u0E07)" : "\u{1F50D} \u0E01\u0E23\u0E2D\u0E07\u0E17\u0E31\u0E49\u0E07 Dashboard \u0E14\u0E49\u0E27\u0E22 Site \u0E19\u0E35\u0E49"}</button>`
+      : "";
+    el("siteAlertModalTitle").textContent = `\u{1F3E2} ${siteName} - Employee Overview`;
+    const summaryEl = el("siteAlertSummary");
+    summaryEl.style.borderLeftColor = accentColor;
+    summaryEl.innerHTML = `
+      <div class="popup-hero-top">
+        <div class="popup-hero-info">
+          <div class="popup-hero-icon">\u{1F3E2}</div>
+          <div>
+            <h3 style="margin: 0; color: #0f172a; font-size: 1.25rem; font-weight: 800;">
+              ${escapeHtml(siteName)}
+              <span class="popup-health-badge ${healthClass}">${healthText}</span>
+            </h3>
+            <p style="margin: 0.15rem 0 0; color: #64748b; font-size: 0.84rem;">\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14 ${total} \u0E04\u0E19 \u2022 \u0E04\u0E25\u0E34\u0E01\u0E41\u0E17\u0E47\u0E1A\u0E2A\u0E16\u0E32\u0E19\u0E30\u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E01\u0E23\u0E2D\u0E07\u0E23\u0E32\u0E22\u0E0A\u0E37\u0E48\u0E2D\u0E44\u0E14\u0E49\u0E17\u0E31\u0E19\u0E17\u0E35</p>
+          </div>
+        </div>
+        ${filterBtnHtml}
+      </div>
+      <div class="popup-progress-wrap">
+        ${activePct > 0 ? `<div class="site-progress-seg active" style="width: ${activePct.toFixed(2)}%;"></div>` : ""}
+        ${expiringPct > 0 ? `<div class="site-progress-seg expiring" style="width: ${expiringPct.toFixed(2)}%;"></div>` : ""}
+        ${expiredPct > 0 ? `<div class="site-progress-seg expired" style="width: ${expiredPct.toFixed(2)}%;"></div>` : ""}
+      </div>
+      <div class="popup-tabs-grid">
+        <button type="button" class="popup-tab-card all" data-tab="All">
+          <div class="popup-tab-num">${total}</div>
+          <div class="popup-tab-label">All Employees</div>
+          <div class="popup-tab-pct">100%</div>
+        </button>
+        <button type="button" class="popup-tab-card active" data-tab="Active">
+          <div class="popup-tab-num">${activeCount}</div>
+          <div class="popup-tab-label">Active</div>
+          <div class="popup-tab-pct">${activePct.toFixed(1)}%</div>
+        </button>
+        <button type="button" class="popup-tab-card expiring" data-tab="Expiring Soon">
+          <div class="popup-tab-num">${expiringCount}</div>
+          <div class="popup-tab-label">Expiring Soon</div>
+          <div class="popup-tab-pct">${expiringPct.toFixed(1)}%</div>
+        </button>
+        <button type="button" class="popup-tab-card expired" data-tab="Expired">
+          <div class="popup-tab-num">${expiredCount}</div>
+          <div class="popup-tab-label">Expired</div>
+          <div class="popup-tab-pct">${expiredPct.toFixed(1)}%</div>
+        </button>
+      </div>
+      <div class="popup-search-row">
+        <input type="text" id="popupSiteSearchInput" class="popup-search-input" placeholder="\u{1F50D} \u0E04\u0E49\u0E19\u0E2B\u0E32\u0E0A\u0E37\u0E48\u0E2D, EN, \u0E15\u0E33\u0E41\u0E2B\u0E19\u0E48\u0E07, Supervisor, Line...">
+        <span id="popupSiteCountPill" class="popup-count-pill"></span>
+      </div>
+    `;
+    let activeTab = initialTab || "All";
+    let searchTerm = "";
+    const tbody = el("siteAlertEmployeesTable");
+    const countPill = el("popupSiteCountPill");
+    const renderFilteredRows = () => {
+      const q = searchTerm.trim().toLowerCase();
+      const rows = allForSite.filter((emp) => {
+        if (activeTab !== "All" && getStatus(calculateDaysLeft(emp.expire)) !== activeTab) return false;
+        if (!q) return true;
+        const hay = `${emp.en || emp.EN || ""} ${emp.name || ""} ${emp.position || ""} ${emp.supervisor || ""} ${emp.line || emp.Line || ""}`.toLowerCase();
+        return hay.includes(q);
+      });
+      summaryEl.querySelectorAll(".popup-tab-card").forEach((btn) => {
+        btn.classList.toggle("is-selected", btn.getAttribute("data-tab") === activeTab);
+      });
+      countPill.textContent = `\u0E41\u0E2A\u0E14\u0E07 ${rows.length} / ${total} \u0E04\u0E19`;
+      tbody.innerHTML = buildEmployeeDetailRowsHtml(rows, false);
+      bindPhotoClicks(tbody);
+    };
+    summaryEl.querySelectorAll(".popup-tab-card").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeTab = btn.getAttribute("data-tab") || "All";
+        renderFilteredRows();
+      });
+    });
+    const searchInput = optEl("popupSiteSearchInput");
+    if (searchInput) {
+      searchInput.addEventListener("input", () => {
+        searchTerm = searchInput.value || "";
+        renderFilteredRows();
+      });
+    }
+    const dashFilterBtn = optEl("popupDashFilterBtn");
+    if (dashFilterBtn && siteFilterEl) {
+      dashFilterBtn.addEventListener("click", () => {
+        const nextVal = siteFilterEl.value === siteName ? "" : siteName;
+        siteFilterEl.value = nextVal;
+        dashFilterBtn.classList.toggle("is-on", nextVal === siteName);
+        dashFilterBtn.textContent = nextVal === siteName
+          ? "\u2713 \u0E01\u0E23\u0E2D\u0E07 Dashboard \u0E2D\u0E22\u0E39\u0E48 (\u0E04\u0E25\u0E34\u0E01\u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E25\u0E49\u0E32\u0E07)"
+          : "\u{1F50D} \u0E01\u0E23\u0E2D\u0E07\u0E17\u0E31\u0E49\u0E07 Dashboard \u0E14\u0E49\u0E27\u0E22 Site \u0E19\u0E35\u0E49";
+        updateDashboard();
+      });
+    }
+    renderFilteredRows();
+    el("siteAlertModal").classList.add("active");
+  }
+  function renderEmployeesDetailModal(modalTitle, heading, subtitle, summaryIcon, summaryColor, cardsHtml, list, showSiteBadge) {
+    el("siteAlertModalTitle").textContent = modalTitle;
+    const summaryEl = el("siteAlertSummary");
+    summaryEl.style.borderLeftColor = summaryColor;
+    summaryEl.innerHTML = `
+    <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem;">
+      <span style="font-size: 2rem;">${summaryIcon}</span>
+      <div>
+        <h3 style="margin: 0; color: #1f2937; font-size: 1.25rem;">${escapeHtml(heading)}</h3>
+        <p style="margin: 0; color: #6b7280; font-size: 0.9rem;">${escapeHtml(subtitle)}</p>
+      </div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1rem;">
+      ${cardsHtml}
+    </div>
+  `;
+    const tbody = el("siteAlertEmployeesTable");
+    tbody.innerHTML = buildEmployeeDetailRowsHtml(list, showSiteBadge);
     bindPhotoClicks(tbody);
     el("siteAlertModal").classList.add("active");
   }
