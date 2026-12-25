@@ -3428,6 +3428,13 @@
         chip.textContent = "✓ Recertify";
         nameRow.appendChild(chip);
       }
+      if (emp.ageYears !== null && emp.ageYears !== undefined) {
+        const ageChip = document.createElement("span");
+        ageChip.className = "company-age-chip";
+        ageChip.textContent = `อายุ ${emp.ageYears} ปี`;
+        if (emp.ageDetail) ageChip.title = emp.ageDetail;
+        nameRow.appendChild(ageChip);
+      }
       tdName.appendChild(nameRow);
       if (emp.thaiName) {
         const thaiDiv = document.createElement("div");
@@ -3649,45 +3656,84 @@
     const modal = optEl("companyEmpModal");
     if (!modal || !emp) return;
     companyActiveEmp = emp;
+    const titleEl = optEl("ceModalTitle");
+    if (titleEl) titleEl.textContent = "Employee Details - " + (emp.en || "-");
+    const recertBadge = optEl("ceModalRecertBadge");
+    if (recertBadge) recertBadge.style.display = emp.inRecertify ? "inline-flex" : "none";
     const avatarWrap = optEl("ceModalAvatarWrap");
     if (avatarWrap) {
       avatarWrap.innerHTML = "";
       const initials = ceGetInitials(emp.name, emp.en);
       const safePic = sanitizeImageUrl(emp.picture || "", "");
+      const makeFallback = () => {
+        const fb = document.createElement("div");
+        fb.className = "ce-modal-photo-fallback";
+        const spanInit = document.createElement("span");
+        spanInit.textContent = initials;
+        const small = document.createElement("small");
+        small.textContent = "ไม่มีรูปภาพ";
+        fb.appendChild(spanInit);
+        fb.appendChild(small);
+        return fb;
+      };
       if (safePic) {
+        const photoBtn = document.createElement("button");
+        photoBtn.type = "button";
+        photoBtn.className = "ce-modal-photo-btn";
+        photoBtn.title = "คลิกเพื่อดูรูปใหญ่";
         const img = document.createElement("img");
         img.className = "ce-modal-photo";
         img.src = safePic;
         img.alt = emp.name || emp.en || "";
         img.referrerPolicy = "no-referrer";
-        ceAttachAvatarFallback(img, initials, "ce-modal-photo-fallback");
-        avatarWrap.appendChild(img);
+        const hint = document.createElement("span");
+        hint.className = "ce-modal-zoom-hint";
+        hint.textContent = "🔍 คลิกดูรูปใหญ่";
+        img.addEventListener("error", () => {
+          if (photoBtn.parentNode) {
+            photoBtn.parentNode.replaceChild(makeFallback(), photoBtn);
+          }
+        }, { once: true });
+        photoBtn.addEventListener("click", () => {
+          const details = "E/N: " + (emp.en || "-") + (emp.dept ? " | Dept: " + emp.dept : "");
+          openPhotoModal(safePic, emp.name || emp.en || "Employee", details);
+        });
+        photoBtn.appendChild(img);
+        photoBtn.appendChild(hint);
+        avatarWrap.appendChild(photoBtn);
       } else {
-        const fb = document.createElement("div");
-        fb.className = "ce-modal-photo-fallback";
-        fb.textContent = initials;
-        avatarWrap.appendChild(fb);
+        avatarWrap.appendChild(makeFallback());
       }
     }
-    if (optEl("ceModalEn")) optEl("ceModalEn").textContent = "E/N " + (emp.en || "-");
+    const enEl = optEl("ceModalEn");
+    if (enEl) {
+      enEl.textContent = emp.en || "-";
+      enEl.style.fontWeight = "800";
+      enEl.style.color = "#3730a3";
+    }
     if (optEl("ceModalName")) optEl("ceModalName").textContent = emp.name || "-";
-    const thaiEl = optEl("ceModalThai");
-    if (thaiEl) {
-      thaiEl.textContent = emp.thaiName || "";
-      thaiEl.style.display = emp.thaiName ? "block" : "none";
-    }
-    const badgesEl = optEl("ceModalBadges");
-    if (badgesEl) {
-      const b = [];
-      if (emp.dept) b.push(`<span class="ce-modal-badge">🏬 ${escapeHtml(emp.dept)}</span>`);
-      if (emp.group) b.push(`<span class="ce-modal-badge">👥 Group ${escapeHtml(emp.group)}</span>`);
-      if (emp.inRecertify) b.push('<span class="ce-modal-badge recert">✓ อยู่ในระบบ Recertify</span>');
-      badgesEl.innerHTML = b.join("");
-    }
+    if (optEl("ceModalThai")) optEl("ceModalThai").textContent = emp.thaiName || "-";
+    if (optEl("ceModalGroup")) optEl("ceModalGroup").textContent = emp.group || "-";
     if (optEl("ceModalPosition")) optEl("ceModalPosition").textContent = emp.position || "N/A";
     if (optEl("ceModalSupervisor")) optEl("ceModalSupervisor").textContent = emp.supervisor || "-";
     if (optEl("ceModalDoh")) optEl("ceModalDoh").textContent = emp.doh || "-";
     if (optEl("ceModalTenure")) optEl("ceModalTenure").textContent = emp.workingDetail || emp.workingText || "-";
+    const ageEl = optEl("ceModalAge");
+    if (ageEl) {
+      if (emp.ageDetail) {
+        ageEl.innerHTML = `<span class="ce-age-pill">🎂 ${escapeHtml(emp.ageDetail)}</span>`;
+      } else {
+        ageEl.textContent = "-";
+      }
+    }
+    const deptEl = optEl("ceModalDept");
+    if (deptEl) {
+      if (emp.dept) {
+        deptEl.innerHTML = `<span class="company-dept-badge">${escapeHtml(emp.dept)}</span>`;
+      } else {
+        deptEl.textContent = "-";
+      }
+    }
     modal.classList.add("active");
   }
   function closeCompanyEmpModal() {

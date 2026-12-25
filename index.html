@@ -1102,43 +1102,41 @@
         </div>
     </div>
 
-    <!-- Company Employee Detail Modal -->
+    <!-- Company Employee Detail Modal (Split Card matching ref #2) -->
     <div id="companyEmpModal" class="modal">
         <div class="modal-content">
-            <div class="ce-modal-hero">
+            <div class="ce-modal-topbar">
+                <div class="ce-modal-title-wrap">
+                    <h3 id="ceModalTitle" class="ce-modal-title">Employee Details</h3>
+                    <span id="ceModalRecertBadge" class="ce-modal-badge recert" style="display: none;">✓ อยู่ในระบบ Recertify</span>
+                </div>
                 <button type="button" class="ce-modal-close" onclick="closeCompanyEmpModal()" aria-label="Close">&times;</button>
-                <div id="ceModalAvatarWrap"></div>
-                <div class="ce-modal-hero-info">
-                    <div id="ceModalEn" class="ce-modal-en-pill">E/N -</div>
-                    <h3 id="ceModalName" class="ce-modal-name">-</h3>
-                    <div id="ceModalThai" class="ce-modal-thai"></div>
-                    <div id="ceModalBadges" class="ce-modal-badges"></div>
+            </div>
+            <div class="ce-modal-split">
+                <div class="ce-modal-photo-pane">
+                    <div id="ceModalAvatarWrap" style="width: 100%;"></div>
+                </div>
+                <div class="ce-detail-table-wrap">
+                    <table class="ce-detail-table">
+                        <tbody>
+                            <tr><th>E/N</th><td id="ceModalEn">-</td></tr>
+                            <tr><th>Eng Name</th><td id="ceModalName">-</td></tr>
+                            <tr><th>Thai Name</th><td id="ceModalThai">-</td></tr>
+                            <tr><th>Group</th><td id="ceModalGroup">-</td></tr>
+                            <tr><th>Position</th><td id="ceModalPosition">-</td></tr>
+                            <tr><th>Supervisor</th><td id="ceModalSupervisor">-</td></tr>
+                            <tr><th>Employ Date</th><td id="ceModalDoh">-</td></tr>
+                            <tr><th>Working</th><td id="ceModalTenure">-</td></tr>
+                            <tr><th>Age (อายุ)</th><td id="ceModalAge">-</td></tr>
+                            <tr><th>Dept</th><td id="ceModalDept">-</td></tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
-            <div class="ce-modal-body">
-                <div class="ce-modal-grid">
-                    <div class="ce-info-tile">
-                        <div class="ce-info-label">Position</div>
-                        <div id="ceModalPosition" class="ce-info-value">-</div>
-                    </div>
-                    <div class="ce-info-tile">
-                        <div class="ce-info-label">Supervisor</div>
-                        <div id="ceModalSupervisor" class="ce-info-value">-</div>
-                    </div>
-                    <div class="ce-info-tile">
-                        <div class="ce-info-label">Employ Date</div>
-                        <div id="ceModalDoh" class="ce-info-value">-</div>
-                    </div>
-                    <div class="ce-info-tile">
-                        <div class="ce-info-label">Exact Tenure</div>
-                        <div id="ceModalTenure" class="ce-info-value">-</div>
-                    </div>
-                </div>
-                <div class="ce-modal-actions">
-                    <button type="button" id="ceModalCopyBtn" class="company-action-btn">📋 คัดลอก E/N</button>
-                    <button type="button" id="ceModalAddRecertBtn" class="company-action-btn" style="border-color: #10b981; color: #047857;">➕ เพิ่มเข้า Recertify</button>
-                    <button type="button" id="ceModalRecertBtn" class="company-action-btn primary">🔍 เช็คในระบบ Recertify</button>
-                </div>
+            <div class="ce-modal-footer">
+                <button type="button" id="ceModalCopyBtn" class="company-action-btn">📋 คัดลอก E/N</button>
+                <button type="button" id="ceModalAddRecertBtn" class="company-action-btn" style="border-color: #10b981; color: #047857;">➕ เพิ่มเข้า Recertify</button>
+                <button type="button" id="ceModalRecertBtn" class="company-action-btn primary">🔍 เช็คในระบบ Recertify</button>
             </div>
         </div>
     </div>

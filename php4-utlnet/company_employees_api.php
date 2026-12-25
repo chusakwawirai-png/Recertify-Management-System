@@ -252,6 +252,87 @@ function ce_cal_age($pbday) {
     return array($years, $months, $days);
 }
 
+function ce_detect_birth_column() {
+    $candidates = array(
+        'dob', 'birthday', 'bday', 'birthdate', 'birth_date', 'birth_day', 'brithday',
+        'date_of_birth', 'dateofbirth', 'b_date', 'd_birth', 'p_bday', 'pbday',
+        'emp_bday', 'emp_birth', 'birth', 'birthdate_th', 'dob_th'
+    );
+    $res = @mysql_query('SHOW COLUMNS FROM employee');
+    if (!$res) {
+        return '';
+    }
+    $found = array();
+    while ($col = mysql_fetch_array($res)) {
+        if (isset($col[0]) && $col[0] !== '') {
+            $name = (string)$col[0];
+            $found[strtolower($name)] = $name;
+        }
+    }
+    foreach ($candidates as $cand) {
+        if (isset($found[$cand])) {
+            return $found[$cand];
+        }
+    }
+    return '';
+}
+
+function ce_cal_person_age($raw_dob) {
+    $s = trim((string)$raw_dob);
+    if ($s === '' || $s === '0000-00-00' || strpos($s, '0000-00-00') === 0) {
+        return array(null, null, null);
+    }
+    /* Strip time part if datetime */
+    $space = strpos($s, ' ');
+    if ($space !== false) {
+        $s = substr($s, 0, $space);
+    }
+    $y = 0; $m = 0; $d = 0;
+    if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $s, $mm)) {
+        $y = (int)$mm[1]; $m = (int)$mm[2]; $d = (int)$mm[3];
+    } else if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/', $s, $mm)) {
+        $d = (int)$mm[1]; $m = (int)$mm[2]; $y = (int)$mm[3];
+    } else {
+        return array(null, null, null);
+    }
+    /* Handle Thai Buddhist Era years */
+    if ($y > 2400) {
+        $y -= 543;
+    }
+    if ($y < 1920 || !checkdate($m, $d, $y)) {
+        return array(null, null, null);
+    }
+    $todayY = (int)date('Y');
+    $todayM = (int)date('n');
+    $todayD = (int)date('j');
+    if ($y > $todayY || ($y === $todayY && $m > $todayM) || ($y === $todayY && $m === $todayM && $d > $todayD)) {
+        return array(null, null, null);
+    }
+    $years = $todayY - $y;
+    $months = $todayM - $m;
+    $days = $todayD - $d;
+    if ($days < 0) {
+        $months -= 1;
+        $prevM = $todayM - 1;
+        $prevY = $todayY;
+        if ($prevM < 1) {
+            $prevM = 12;
+            $prevY -= 1;
+        }
+        $isLeap = (($prevY % 4 === 0 && $prevY % 100 !== 0) || ($prevY % 400 === 0));
+        $daysInMonth = array(1 => 31, 2 => ($isLeap ? 29 : 28), 3 => 31, 4 => 30, 5 => 31, 6 => 30, 7 => 31, 8 => 31, 9 => 30, 10 => 31, 11 => 30, 12 => 31);
+        $days += $daysInMonth[$prevM];
+    }
+    if ($months < 0) {
+        $years -= 1;
+        $months += 12;
+    }
+    if ($years < 0 || $years > 110) {
+        return array(null, null, null);
+    }
+    return array($years, $months, $days);
+}
+
 function ce_safe_csv_cell($val) {
     $s = (string)$val;
     if ($s !== '') {
@@ -311,6 +392,8 @@ if (!@mysql_query('SELECT 1')) {
 }
 
 $action = isset($_GET['action']) ? trim((string)$_GET['action']) : 'list';
+$birth_col = ce_detect_birth_column();
+$birth_select = ($birth_col !== '') ? (', `' . str_replace('`', '', $birth_col) . '` AS ce_dob') : '';
 
 /* Exact EN lookup for Add Employee auto-fill (public directory columns only) */
 if ($action === 'lookup') {
@@ -323,7 +406,7 @@ if ($action === 'lookup') {
         ce_send_json(array('found' => false, 'employee' => null), 200, 'OK');
     }
     $en_db = ce_escape_sql(ce_utf8_to_tis620($en_utf8));
-    $lookup_sql = "SELECT en, firstname, thai_name, Groups, position, Supervisor, doh, Dept
+    $lookup_sql = "SELECT en, firstname, thai_name, Groups, position, Supervisor, doh, Dept$birth_select
                    FROM employee
                    WHERE en = '$en_db' AND level = 'YES'
                    LIMIT 1";
@@ -331,6 +414,8 @@ if ($action === 'lookup') {
     if ($lookup_res && ($row = mysql_fetch_array($lookup_res))) {
         list($aY, $aM, $aD) = ce_cal_age($row['doh']);
         $doh_valid = ($aY !== null);
+        list($pY, $pM, $pD) = ($birth_col !== '' && isset($row['ce_dob'])) ? ce_cal_person_age($row['ce_dob']) : array(null, null, null);
+        $age_valid = ($pY !== null);
         $en_clean = trim(ce_tis620_to_utf8($row['en']));
         $doh_raw = ($row['doh'] && $row['doh'] !== '0000-00-00') ? trim(ce_tis620_to_utf8($row['doh'])) : '';
         $pic_url = ($en_clean !== '') ? (CE_PHOTO_BASE . urlencode($en_clean) . '.jpg') : '';
@@ -348,6 +433,9 @@ if ($action === 'lookup') {
                 'workingYears' => $doh_valid ? $aY : null,
                 'workingText' => $doh_valid ? ($aY . ' yrs') : '-',
                 'workingDetail' => $doh_valid ? ($aY . ' yrs ' . $aM . ' mos ' . $aD . ' days') : '',
+                'ageYears' => $age_valid ? $pY : null,
+                'ageText' => $age_valid ? ($pY . ' yrs') : '',
+                'ageDetail' => $age_valid ? ($pY . ' ปี ' . $pM . ' เดือน ' . $pD . ' วัน') : '',
                 'picture' => $pic_url
             )
         ), 200, 'OK');
@@ -484,7 +572,7 @@ $offset = ($page - 1) * $per_page;
 $recertify_map = ce_load_recertify_en_map();
 
 $employees = array();
-$sql = "SELECT en, firstname, thai_name, Groups, position, Supervisor, doh, Dept
+$sql = "SELECT en, firstname, thai_name, Groups, position, Supervisor, doh, Dept$birth_select
         FROM employee
         WHERE $whereSql
         $orderBy
@@ -494,6 +582,8 @@ if ($res) {
     while ($row = mysql_fetch_array($res)) {
         list($aY, $aM, $aD) = ce_cal_age($row['doh']);
         $doh_valid = ($aY !== null);
+        list($pY, $pM, $pD) = ($birth_col !== '' && isset($row['ce_dob'])) ? ce_cal_person_age($row['ce_dob']) : array(null, null, null);
+        $age_valid = ($pY !== null);
         $en_clean = trim(ce_tis620_to_utf8($row['en']));
         $pic_url = ($en_clean !== '') ? (CE_PHOTO_BASE . urlencode($en_clean) . '.jpg') : '';
         $employees[] = array(
@@ -508,6 +598,9 @@ if ($res) {
             'workingYears' => $doh_valid ? $aY : null,
             'workingText' => $doh_valid ? ($aY . ' yrs') : '-',
             'workingDetail' => $doh_valid ? ($aY . ' yrs ' . $aM . ' mos ' . $aD . ' days') : 'Missing or invalid hire date',
+            'ageYears' => $age_valid ? $pY : null,
+            'ageText' => $age_valid ? ($pY . ' yrs') : '',
+            'ageDetail' => $age_valid ? ($pY . ' ปี ' . $pM . ' เดือน ' . $pD . ' วัน') : '',
             'picture' => $pic_url,
             'inRecertify' => ($en_clean !== '' && isset($recertify_map[$en_clean]))
         );

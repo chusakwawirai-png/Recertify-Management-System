@@ -480,6 +480,8 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         #company .company-shell {
             position: relative;
             z-index: 1;
+            max-width: 1320px;
+            margin: 0 auto;
         }
 
         .company-header-card {
@@ -820,8 +822,8 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             width: 100%;
             border-collapse: separate;
             border-spacing: 0;
-            min-width: 980px;
-            font-size: 0.84rem;
+            min-width: 860px;
+            font-size: 0.78rem;
         }
 
         .company-table thead th {
@@ -831,7 +833,8 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
             color: #fff;
             font-weight: 700;
-            padding: 0.82rem 0.65rem;
+            font-size: 0.76rem;
+            padding: 0.56rem 0.45rem;
             text-align: center;
             white-space: nowrap;
             border-bottom: 2px solid #4338ca;
@@ -849,7 +852,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         .company-sort-ind {
             margin-left: 0.28rem;
-            font-size: 0.72rem;
+            font-size: 0.7rem;
             opacity: 0.55;
         }
 
@@ -868,7 +871,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         }
 
         .company-table tbody td {
-            padding: 0.58rem 0.65rem;
+            padding: 0.34rem 0.45rem;
             border-bottom: 1px solid #e2e8f0;
             text-align: center;
             vertical-align: middle;
@@ -883,7 +886,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             border: none;
             background: transparent;
             padding: 0;
-            cursor: pointer;
+            cursor: zoom-in;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -891,28 +894,28 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         }
 
         .company-avatar-btn:hover {
-            transform: scale(1.1);
+            transform: scale(1.14);
         }
 
         .company-avatar {
-            width: 44px;
-            height: 44px;
+            width: 34px;
+            height: 34px;
             border-radius: 999px;
             object-fit: cover;
             object-position: top center;
             border: 2px solid #c7d2fe;
-            box-shadow: 0 3px 10px rgba(79, 70, 229, 0.18);
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.16);
             background: #e2e8f0;
         }
 
         .company-avatar-fallback {
-            width: 44px;
-            height: 44px;
+            width: 34px;
+            height: 34px;
             border-radius: 999px;
             background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
             color: #3730a3;
             font-weight: 700;
-            font-size: 0.85rem;
+            font-size: 0.72rem;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -966,11 +969,23 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         .company-tenure-pill {
             display: inline-flex;
             align-items: center;
-            padding: 0.2rem 0.55rem;
+            padding: 0.12rem 0.46rem;
             border-radius: 999px;
-            font-size: 0.74rem;
+            font-size: 0.69rem;
             font-weight: 700;
             white-space: nowrap;
+        }
+
+        .company-age-chip {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.06rem 0.4rem;
+            border-radius: 999px;
+            font-size: 0.64rem;
+            font-weight: 700;
+            background: #fff1f2;
+            color: #be123c;
+            border: 1px solid #fecdd3;
         }
 
         .company-tenure-pill.t-new { background: #e0f2fe; color: #0369a1; }
@@ -981,13 +996,14 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         .company-dept-badge {
             display: inline-block;
-            padding: 0.18rem 0.55rem;
-            border-radius: 8px;
+            padding: 0.13rem 0.44rem;
+            border-radius: 7px;
             background: #eef2ff;
             color: #3730a3;
             font-weight: 700;
-            font-size: 0.76rem;
+            font-size: 0.69rem;
             border: 1px solid #c7d2fe;
+            line-height: 1.25;
         }
 
         .company-skeleton-bar {
@@ -1098,116 +1114,162 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             font-size: 0.82rem;
         }
 
-        /* Company Employee Detail Pop-up */
+        /* Company Employee Detail Pop-up (Split Card matching ref #2) */
         #companyEmpModal .modal-content {
-            max-width: 600px;
+            max-width: 790px;
             width: 94%;
             padding: 0;
-            border-radius: 22px;
+            border-radius: 20px;
             overflow: hidden;
             border: none;
-            box-shadow: 0 28px 70px rgba(15, 23, 42, 0.35);
+            box-shadow: 0 30px 80px rgba(15, 23, 42, 0.38);
             animation: modalPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
 
-        .ce-modal-hero {
-            background: linear-gradient(135deg, #1e1b4b 0%, #4338ca 60%, #6366f1 100%);
+        .ce-modal-topbar {
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 65%, #4338ca 100%);
             color: #fff;
-            padding: 1.45rem 1.5rem 1.35rem;
-            position: relative;
+            padding: 0.95rem 1.3rem;
             display: flex;
             align-items: center;
-            gap: 1.1rem;
+            justify-content: space-between;
+            gap: 0.75rem;
+        }
+
+        .ce-modal-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            flex-wrap: wrap;
+            min-width: 0;
+        }
+
+        .ce-modal-title {
+            margin: 0;
+            font-size: 1.08rem;
+            font-weight: 800;
+            letter-spacing: -0.01em;
+            color: #fff;
         }
 
         .ce-modal-close {
-            position: absolute;
-            top: 12px;
-            right: 12px;
             width: 34px;
             height: 34px;
-            border-radius: 999px;
-            border: none;
-            background: rgba(255, 255, 255, 0.16);
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            background: rgba(255, 255, 255, 0.14);
             color: #fff;
-            font-size: 1.35rem;
+            font-size: 1.3rem;
             line-height: 1;
             cursor: pointer;
-            transition: all 0.18s ease;
+            flex-shrink: 0;
+            transition: all 0.2s ease;
         }
 
         .ce-modal-close:hover {
-            background: rgba(255, 255, 255, 0.3);
+            background: rgba(255, 255, 255, 0.28);
             transform: rotate(90deg);
         }
 
+        .ce-modal-split {
+            display: grid;
+            grid-template-columns: 245px minmax(0, 1fr);
+            gap: 1.25rem;
+            padding: 1.3rem 1.35rem 1.15rem;
+            background: #fff;
+            align-items: stretch;
+        }
+
+        .ce-modal-photo-pane {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.65rem;
+        }
+
+        .ce-modal-photo-btn {
+            position: relative;
+            display: block;
+            width: 100%;
+            height: 300px;
+            border: 2px solid #c7d2fe;
+            background: #f1f5f9;
+            padding: 0;
+            cursor: zoom-in;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 14px 30px rgba(30, 27, 75, 0.16);
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+        }
+
+        .ce-modal-photo-btn:hover {
+            transform: translateY(-2px) scale(1.015);
+            border-color: #6366f1;
+            box-shadow: 0 20px 38px rgba(79, 70, 229, 0.28);
+        }
+
+        .ce-modal-photo-btn:hover .ce-modal-photo {
+            transform: scale(1.05);
+        }
+
         .ce-modal-photo {
-            width: 96px;
-            height: 96px;
-            border-radius: 18px;
+            width: 100%;
+            height: 100%;
             object-fit: cover;
             object-position: top center;
-            border: 3px solid rgba(255, 255, 255, 0.85);
-            box-shadow: 0 12px 26px rgba(15, 23, 42, 0.32);
-            background: rgba(255, 255, 255, 0.18);
-            flex-shrink: 0;
+            display: block;
+            transition: transform 0.28s ease;
         }
 
         .ce-modal-photo-fallback {
-            width: 96px;
-            height: 96px;
-            border-radius: 18px;
-            border: 3px solid rgba(255, 255, 255, 0.85);
-            background: rgba(255, 255, 255, 0.18);
-            color: #fff;
-            font-size: 1.9rem;
+            width: 100%;
+            height: 300px;
+            border-radius: 14px;
+            border: 2px dashed #c7d2fe;
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+            color: #3730a3;
+            font-size: 3rem;
             font-weight: 800;
             display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
-            flex-shrink: 0;
+            gap: 0.35rem;
         }
 
-        .ce-modal-hero-info {
-            min-width: 0;
-            padding-right: 1.5rem;
+        .ce-modal-photo-fallback small {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #64748b;
         }
 
-        .ce-modal-en-pill {
-            display: inline-block;
-            background: rgba(255, 255, 255, 0.2);
-            padding: 0.16rem 0.6rem;
-            border-radius: 999px;
-            font-size: 0.76rem;
+        .ce-modal-zoom-hint {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.78);
+            color: #fff;
+            font-size: 0.72rem;
             font-weight: 700;
-            letter-spacing: 0.03em;
-            margin-bottom: 0.35rem;
+            padding: 0.26rem 0.72rem;
+            border-radius: 999px;
+            white-space: nowrap;
+            backdrop-filter: blur(4px);
+            pointer-events: none;
+            transition: all 0.2s ease;
         }
 
-        .ce-modal-name {
-            margin: 0;
-            font-size: 1.25rem;
-            font-weight: 800;
-            line-height: 1.25;
-            word-break: break-word;
-        }
-
-        .ce-modal-thai {
-            margin: 0.18rem 0 0.55rem;
-            font-size: 0.9rem;
-            opacity: 0.9;
-        }
-
-        .ce-modal-badges {
-            display: flex;
-            gap: 0.4rem;
-            flex-wrap: wrap;
+        .ce-modal-photo-btn:hover .ce-modal-zoom-hint {
+            background: #4f46e5;
+            transform: translateX(-50%) scale(1.05);
         }
 
         .ce-modal-badge {
-            padding: 0.16rem 0.55rem;
+            padding: 0.16rem 0.58rem;
             border-radius: 999px;
-            font-size: 0.72rem;
+            font-size: 0.7rem;
             font-weight: 700;
             background: rgba(255, 255, 255, 0.18);
             color: #fff;
@@ -1218,48 +1280,77 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             color: #fff;
         }
 
-        .ce-modal-body {
-            padding: 1.3rem 1.5rem 1.4rem;
+        .ce-detail-table-wrap {
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+        }
+
+        .ce-detail-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.84rem;
+        }
+
+        .ce-detail-table tr {
+            border-bottom: 1px solid #e2e8f0;
+            transition: background 0.15s ease;
+        }
+
+        .ce-detail-table tr:last-child {
+            border-bottom: none;
+        }
+
+        .ce-detail-table tr:hover td {
+            background: #eef2ff;
+        }
+
+        .ce-detail-table th {
+            width: 128px;
+            background: linear-gradient(135deg, #1e1b4b 0%, #2e2a72 100%);
+            color: #fff;
+            font-weight: 700;
+            text-align: left;
+            padding: 0.52rem 0.82rem;
+            font-size: 0.79rem;
+            white-space: nowrap;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .ce-detail-table tr:last-child th {
+            border-bottom: none;
+        }
+
+        .ce-detail-table td {
+            padding: 0.52rem 0.88rem;
+            color: #0f172a;
+            font-weight: 600;
+            word-break: break-word;
             background: #fff;
         }
 
-        .ce-modal-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 0.75rem;
-            margin-bottom: 1.2rem;
-        }
-
-        .ce-info-tile {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            padding: 0.72rem 0.9rem;
-        }
-
-        .ce-info-label {
-            font-size: 0.72rem;
+        .ce-age-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.14rem 0.58rem;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+            color: #be123c;
+            border: 1px solid #fecdd3;
+            font-size: 0.78rem;
             font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.03em;
-            color: #64748b;
-            margin-bottom: 0.22rem;
         }
 
-        .ce-info-value {
-            font-size: 0.9rem;
-            font-weight: 700;
-            color: #0f172a;
-            word-break: break-word;
-        }
-
-        .ce-modal-actions {
+        .ce-modal-footer {
             display: flex;
-            gap: 0.65rem;
+            gap: 0.6rem;
             justify-content: flex-end;
             flex-wrap: wrap;
             border-top: 1px solid #e2e8f0;
-            padding-top: 1rem;
+            padding: 0.9rem 1.35rem;
+            background: #f8fafc;
         }
 
         @keyframes companyShimmer {
@@ -1283,19 +1374,20 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         @media (max-width: 640px) {
             .company-filter-grid,
-            .company-stats-grid,
-            .ce-modal-grid {
+            .company-stats-grid {
                 grid-template-columns: 1fr;
             }
-            .ce-modal-hero {
-                flex-direction: column;
-                text-align: center;
+            .ce-modal-split {
+                grid-template-columns: 1fr;
             }
-            .ce-modal-hero-info {
-                padding-right: 0;
+            .ce-modal-photo-btn,
+            .ce-modal-photo-fallback {
+                max-width: 240px;
+                height: 250px;
+                margin: 0 auto;
             }
-            .ce-modal-badges {
-                justify-content: center;
+            .ce-detail-table th {
+                width: 108px;
             }
         }
 
@@ -4898,43 +4990,41 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         </div>
     </div>
 
-    <!-- Company Employee Detail Modal -->
+    <!-- Company Employee Detail Modal (Split Card matching ref #2) -->
     <div id="companyEmpModal" class="modal">
         <div class="modal-content">
-            <div class="ce-modal-hero">
+            <div class="ce-modal-topbar">
+                <div class="ce-modal-title-wrap">
+                    <h3 id="ceModalTitle" class="ce-modal-title">Employee Details</h3>
+                    <span id="ceModalRecertBadge" class="ce-modal-badge recert" style="display: none;">✓ อยู่ในระบบ Recertify</span>
+                </div>
                 <button type="button" class="ce-modal-close" onclick="closeCompanyEmpModal()" aria-label="Close">&times;</button>
-                <div id="ceModalAvatarWrap"></div>
-                <div class="ce-modal-hero-info">
-                    <div id="ceModalEn" class="ce-modal-en-pill">E/N -</div>
-                    <h3 id="ceModalName" class="ce-modal-name">-</h3>
-                    <div id="ceModalThai" class="ce-modal-thai"></div>
-                    <div id="ceModalBadges" class="ce-modal-badges"></div>
+            </div>
+            <div class="ce-modal-split">
+                <div class="ce-modal-photo-pane">
+                    <div id="ceModalAvatarWrap" style="width: 100%;"></div>
+                </div>
+                <div class="ce-detail-table-wrap">
+                    <table class="ce-detail-table">
+                        <tbody>
+                            <tr><th>E/N</th><td id="ceModalEn">-</td></tr>
+                            <tr><th>Eng Name</th><td id="ceModalName">-</td></tr>
+                            <tr><th>Thai Name</th><td id="ceModalThai">-</td></tr>
+                            <tr><th>Group</th><td id="ceModalGroup">-</td></tr>
+                            <tr><th>Position</th><td id="ceModalPosition">-</td></tr>
+                            <tr><th>Supervisor</th><td id="ceModalSupervisor">-</td></tr>
+                            <tr><th>Employ Date</th><td id="ceModalDoh">-</td></tr>
+                            <tr><th>Working</th><td id="ceModalTenure">-</td></tr>
+                            <tr><th>Age (อายุ)</th><td id="ceModalAge">-</td></tr>
+                            <tr><th>Dept</th><td id="ceModalDept">-</td></tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
-            <div class="ce-modal-body">
-                <div class="ce-modal-grid">
-                    <div class="ce-info-tile">
-                        <div class="ce-info-label">Position</div>
-                        <div id="ceModalPosition" class="ce-info-value">-</div>
-                    </div>
-                    <div class="ce-info-tile">
-                        <div class="ce-info-label">Supervisor</div>
-                        <div id="ceModalSupervisor" class="ce-info-value">-</div>
-                    </div>
-                    <div class="ce-info-tile">
-                        <div class="ce-info-label">Employ Date</div>
-                        <div id="ceModalDoh" class="ce-info-value">-</div>
-                    </div>
-                    <div class="ce-info-tile">
-                        <div class="ce-info-label">Exact Tenure</div>
-                        <div id="ceModalTenure" class="ce-info-value">-</div>
-                    </div>
-                </div>
-                <div class="ce-modal-actions">
-                    <button type="button" id="ceModalCopyBtn" class="company-action-btn">📋 คัดลอก E/N</button>
-                    <button type="button" id="ceModalAddRecertBtn" class="company-action-btn" style="border-color: #10b981; color: #047857;">➕ เพิ่มเข้า Recertify</button>
-                    <button type="button" id="ceModalRecertBtn" class="company-action-btn primary">🔍 เช็คในระบบ Recertify</button>
-                </div>
+            <div class="ce-modal-footer">
+                <button type="button" id="ceModalCopyBtn" class="company-action-btn">📋 คัดลอก E/N</button>
+                <button type="button" id="ceModalAddRecertBtn" class="company-action-btn" style="border-color: #10b981; color: #047857;">➕ เพิ่มเข้า Recertify</button>
+                <button type="button" id="ceModalRecertBtn" class="company-action-btn primary">🔍 เช็คในระบบ Recertify</button>
             </div>
         </div>
     </div>
