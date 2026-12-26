@@ -779,16 +779,54 @@
                             </div>
                             <div class="company-filter-row2">
                                 <div class="company-field">
-                                    <label for="companyPositionSelect">Position</label>
-                                    <select id="companyPositionSelect" class="company-select">
-                                        <option value="">All Positions</option>
-                                    </select>
+                                    <label for="companyPositionTrigger">Position</label>
+                                    <div class="ce-multi" id="companyPositionMulti">
+                                        <div id="companyPositionTrigger" class="ce-multi-trigger" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
+                                            <span class="ce-multi-summary" id="companyPositionSummary"><span class="ce-multi-placeholder">All Positions</span></span>
+                                            <span class="ce-multi-controls">
+                                                <button type="button" class="ce-multi-clear" id="companyPositionClear" title="ล้าง Position">&times;</button>
+                                                <span class="ce-multi-arrow">&#9662;</span>
+                                            </span>
+                                        </div>
+                                        <div class="ce-multi-menu" id="companyPositionMenu">
+                                            <div class="ce-multi-search-wrap">
+                                                <input type="text" class="ce-multi-search" id="companyPositionSearch" placeholder="ค้นหา Position..." autocomplete="off">
+                                            </div>
+                                            <div class="ce-multi-actions">
+                                                <span class="ce-multi-action-btns">
+                                                    <button type="button" class="ce-multi-action" id="companyPositionSelectAll">เลือกทั้งหมด</button>
+                                                    <button type="button" class="ce-multi-action" id="companyPositionClearAll">ล้างค่า</button>
+                                                </span>
+                                                <span class="ce-multi-count" id="companyPositionCount">0 รายการ</span>
+                                            </div>
+                                            <div class="ce-multi-list" id="companyPositionList" role="listbox" aria-multiselectable="true"></div>
+                                        </div>
+                                    </div>
                                 </div>
                                 <div class="company-field">
-                                    <label for="companyCertifySelect">Certify (Certification System 2.0)</label>
-                                    <select id="companyCertifySelect" class="company-select">
-                                        <option value="">All Certify Types</option>
-                                    </select>
+                                    <label for="companyCertifyTrigger">Certify (Certification System 2.0)</label>
+                                    <div class="ce-multi" id="companyCertifyMulti">
+                                        <div id="companyCertifyTrigger" class="ce-multi-trigger" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
+                                            <span class="ce-multi-summary" id="companyCertifySummary"><span class="ce-multi-placeholder">All Certify Types</span></span>
+                                            <span class="ce-multi-controls">
+                                                <button type="button" class="ce-multi-clear" id="companyCertifyClear" title="ล้าง Certify">&times;</button>
+                                                <span class="ce-multi-arrow">&#9662;</span>
+                                            </span>
+                                        </div>
+                                        <div class="ce-multi-menu" id="companyCertifyMenu">
+                                            <div class="ce-multi-search-wrap">
+                                                <input type="text" class="ce-multi-search" id="companyCertifySearch" placeholder="ค้นหา Certify..." autocomplete="off">
+                                            </div>
+                                            <div class="ce-multi-actions">
+                                                <span class="ce-multi-action-btns">
+                                                    <button type="button" class="ce-multi-action" id="companyCertifySelectAll">เลือกทั้งหมด</button>
+                                                    <button type="button" class="ce-multi-action" id="companyCertifyClearAll">ล้างค่า</button>
+                                                </span>
+                                                <span class="ce-multi-count" id="companyCertifyCount">0 รายการ</span>
+                                            </div>
+                                            <div class="ce-multi-list" id="companyCertifyList" role="listbox" aria-multiselectable="true"></div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                             <div class="company-filter-subrow">

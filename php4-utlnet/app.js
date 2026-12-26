@@ -3082,10 +3082,13 @@
   var companyDepartments = [];
   var companyPositions = [];
   var companyCertifyTypes = [];
+  var companySelectedPositions = [];
+  var companySelectedCertifies = [];
   var companySupervisors = [];
   var companySortKey = "";
   var companySortDir = "asc";
   var companySearchTimer = null;
+  var companyMultiFetchTimer = null;
   var companyComboIndex = -1;
   var companyActiveEmp = null;
   var companyFetchSeq = 0;
@@ -3244,21 +3247,21 @@
     const searchEl = optEl("companySearchInput");
     const supEl = optEl("companySupInput");
     const deptEl = optEl("companyDeptSelect");
-    const posEl = optEl("companyPositionSelect");
-    const certEl = optEl("companyCertifySelect");
     const onlyRecertEl = optEl("companyOnlyRecertify");
     const params = new URLSearchParams();
     params.set("page", String(page));
     const txten = searchEl ? searchEl.value.trim() : "";
     const sup = supEl ? supEl.value.trim() : "";
     const dept = deptEl ? deptEl.value.trim() : "";
-    const pos = posEl ? posEl.value.trim() : "";
-    const cert = certEl ? certEl.value.trim() : "";
     if (txten) params.set("txten", txten);
     if (sup) params.set("sup_code", sup);
     if (dept) params.set("Dept", dept);
-    if (pos) params.set("position", pos);
-    if (cert) params.set("certify", cert);
+    companySelectedPositions.forEach((p) => {
+      if (String(p || "").trim()) params.append("position[]", String(p).trim());
+    });
+    companySelectedCertifies.forEach((c) => {
+      if (String(c || "").trim()) params.append("certify[]", String(c).trim());
+    });
     if (onlyRecertEl && onlyRecertEl.checked) params.set("only_recertify", "1");
     return params.toString();
   }
@@ -3323,13 +3326,19 @@
       });
     }
     if (records.length > 1) {
-      const certFilterEl = optEl("companyCertifySelect");
-      const activeCertFilter = certFilterEl ? certFilterEl.value.trim().toUpperCase() : "";
-      const prioritizeCert = activeCertFilter && activeCertFilter !== "__NONE__" ? activeCertFilter : "";
+      const prioritizeSet = {};
+      let hasPrioritize = false;
+      companySelectedCertifies.forEach((c) => {
+        const norm = String(c || "").trim().toUpperCase();
+        if (norm && norm !== "__NONE__") {
+          prioritizeSet[norm] = true;
+          hasPrioritize = true;
+        }
+      });
       records.sort((a, b) => {
-        if (prioritizeCert) {
-          const am = String(a.certify || "").trim().toUpperCase() === prioritizeCert ? 0 : 1;
-          const bm = String(b.certify || "").trim().toUpperCase() === prioritizeCert ? 0 : 1;
+        if (hasPrioritize) {
+          const am = prioritizeSet[String(a.certify || "").trim().toUpperCase()] ? 0 : 1;
+          const bm = prioritizeSet[String(b.certify || "").trim().toUpperCase()] ? 0 : 1;
           if (am !== bm) return am - bm;
         }
         const da = a.daysLeft === null ? 999999 : a.daysLeft;
@@ -3420,37 +3429,164 @@
     });
     select.innerHTML = opts.join("");
   }
-  function cePopulatePositionSelect(selectedPos) {
-    const select = optEl("companyPositionSelect");
-    if (!select) return;
-    const prev = selectedPos !== void 0 ? String(selectedPos) : select.value;
-    const hasPrev = prev !== "" && companyPositions.indexOf(prev) >= 0;
-    const effective = hasPrev ? prev : "";
-    const opts = ['<option value="">All Positions</option>'];
-    companyPositions.forEach((p) => {
-      const sel = p === effective ? " selected" : "";
-      opts.push(`<option value="${escapeHtml(p)}"${sel}>${escapeHtml(p)}</option>`);
-    });
-    select.innerHTML = opts.join("");
-    select.value = effective;
+  function ceScheduleMultiFetch(immediate) {
+    if (companyMultiFetchTimer) {
+      window.clearTimeout(companyMultiFetchTimer);
+      companyMultiFetchTimer = null;
+    }
+    if (immediate) {
+      void fetchCompanyEmployees(1);
+      return;
+    }
+    companyMultiFetchTimer = window.setTimeout(() => {
+      companyMultiFetchTimer = null;
+      void fetchCompanyEmployees(1);
+    }, 150);
   }
-  function cePopulateCertifySelect(selectedCert) {
-    const select = optEl("companyCertifySelect");
-    if (!select) return;
-    const prev = selectedCert !== void 0 ? String(selectedCert) : select.value;
-    const prevUpper = prev.trim().toUpperCase();
-    const opts = ['<option value="">All Certify Types</option>'];
-    let matchedVal = prev === "__NONE__" ? "__NONE__" : "";
-    companyCertifyTypes.forEach((c) => {
-      const isMatch = prevUpper && prevUpper !== "__NONE__" && c.trim().toUpperCase() === prevUpper;
-      if (isMatch) matchedVal = c;
-      const sel = isMatch ? " selected" : "";
-      opts.push(`<option value="${escapeHtml(c)}"${sel}>${escapeHtml(c)}</option>`);
+  function ceCloseMultiDropdowns(exceptId) {
+    ["companyPositionMulti", "companyCertifyMulti"].forEach((id) => {
+      if (exceptId && id === exceptId) return;
+      const wrap = optEl(id);
+      if (wrap) {
+        wrap.classList.remove("open");
+        const trig = wrap.querySelector(".ce-multi-trigger");
+        if (trig) trig.setAttribute("aria-expanded", "false");
+      }
     });
-    const noneSel = prev === "__NONE__" ? " selected" : "";
-    opts.push(`<option value="__NONE__"${noneSel}>ยังไม่มี Certify (No Certify)</option>`);
-    select.innerHTML = opts.join("");
-    select.value = matchedVal;
+  }
+  function ceHasSelectedValue(list, val) {
+    const target = String(val || "").trim().toUpperCase();
+    for (let i = 0; i < list.length; i++) {
+      if (String(list[i] || "").trim().toUpperCase() === target) return true;
+    }
+    return false;
+  }
+  function ceToggleSelectedValue(list, val) {
+    const target = String(val || "").trim().toUpperCase();
+    const next = list.filter((item) => String(item || "").trim().toUpperCase() !== target);
+    if (next.length === list.length) {
+      next.push(val);
+    }
+    return next;
+  }
+  function ceRenderMultiSummary(kind) {
+    const isCert = kind === "certify";
+    const summaryEl = optEl(isCert ? "companyCertifySummary" : "companyPositionSummary");
+    const clearBtn = optEl(isCert ? "companyCertifyClear" : "companyPositionClear");
+    const countEl = optEl(isCert ? "companyCertifyCount" : "companyPositionCount");
+    const selected = isCert ? companySelectedCertifies : companySelectedPositions;
+    if (clearBtn) clearBtn.classList.toggle("visible", selected.length > 0);
+    if (countEl) countEl.textContent = selected.length > 0 ? `เลือกแล้ว ${selected.length} รายการ` : "0 รายการ";
+    if (!summaryEl) return;
+    if (selected.length === 0) {
+      summaryEl.innerHTML = `<span class="ce-multi-placeholder">${isCert ? "All Certify Types" : "All Positions"}</span>`;
+      return;
+    }
+    const maxVisible = 2;
+    const parts = [];
+    selected.slice(0, maxVisible).forEach((val) => {
+      const isNone = isCert && val === "__NONE__";
+      const label = isNone ? "ยังไม่มี Certify" : val;
+      const chipCls = isCert
+        ? (isNone ? "ce-multi-chip ce-multi-chip-none" : `ce-multi-chip ce-cert-chip ${escapeHtml(getRecertifyClass(val))}`)
+        : "ce-multi-chip";
+      parts.push(`<span class="${chipCls}" title="${escapeHtml(label)}"><span class="ce-multi-chip-text">${escapeHtml(label)}</span><span class="ce-multi-chip-x" data-ce-remove-kind="${kind}" data-ce-remove-val="${escapeHtml(val)}" title="ลบ">&times;</span></span>`);
+    });
+    if (selected.length > maxVisible) {
+      parts.push(`<span class="ce-multi-more">+${selected.length - maxVisible}</span>`);
+    }
+    summaryEl.innerHTML = parts.join("");
+    summaryEl.querySelectorAll(".ce-multi-chip-x").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const rVal = btn.getAttribute("data-ce-remove-val") || "";
+        if (isCert) {
+          companySelectedCertifies = companySelectedCertifies.filter((v) => v.toUpperCase() !== rVal.toUpperCase());
+          ceRenderCertifyMulti();
+        } else {
+          companySelectedPositions = companySelectedPositions.filter((v) => v.toUpperCase() !== rVal.toUpperCase());
+          ceRenderPositionMulti();
+        }
+        ceScheduleMultiFetch(true);
+      });
+    });
+  }
+  function ceRenderPositionMulti() {
+    ceRenderMultiSummary("position");
+    const listEl = optEl("companyPositionList");
+    const searchEl = optEl("companyPositionSearch");
+    if (!listEl) return;
+    const q = searchEl ? searchEl.value.trim().toLowerCase() : "";
+    const items = companyPositions.filter((p) => !q || p.toLowerCase().indexOf(q) >= 0);
+    if (items.length === 0) {
+      listEl.innerHTML = '<div class="ce-multi-empty">ไม่พบ Position ที่ตรงกัน</div>';
+      return;
+    }
+    listEl.innerHTML = items.map((p) => {
+      const checked = ceHasSelectedValue(companySelectedPositions, p);
+      return `<label class="ce-multi-item${checked ? " is-checked" : ""}">
+        <input type="checkbox" value="${escapeHtml(p)}"${checked ? " checked" : ""}>
+        <span class="ce-multi-item-label" title="${escapeHtml(p)}">${escapeHtml(p)}</span>
+      </label>`;
+    }).join("");
+    listEl.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+      cb.addEventListener("change", () => {
+        const val = cb.value;
+        companySelectedPositions = ceToggleSelectedValue(companySelectedPositions, val);
+        const lbl = cb.closest(".ce-multi-item");
+        if (lbl) lbl.classList.toggle("is-checked", cb.checked);
+        ceRenderMultiSummary("position");
+        ceScheduleMultiFetch(false);
+      });
+    });
+  }
+  function ceRenderCertifyMulti() {
+    ceRenderMultiSummary("certify");
+    const listEl = optEl("companyCertifyList");
+    const searchEl = optEl("companyCertifySearch");
+    if (!listEl) return;
+    const q = searchEl ? searchEl.value.trim().toLowerCase() : "";
+    const items = companyCertifyTypes.filter((c) => !q || c.toLowerCase().indexOf(q) >= 0);
+    const noneLabel = "ยังไม่มี Certify (No Certify)";
+    const showNone = !q || noneLabel.toLowerCase().indexOf(q) >= 0 || "none".indexOf(q) >= 0 || "no".indexOf(q) >= 0;
+    const rows = [];
+    items.forEach((c) => {
+      const checked = ceHasSelectedValue(companySelectedCertifies, c);
+      rows.push(`<label class="ce-multi-item${checked ? " is-checked" : ""}">
+        <input type="checkbox" value="${escapeHtml(c)}"${checked ? " checked" : ""}>
+        <span class="company-certify-badge ${escapeHtml(getRecertifyClass(c))}">${escapeHtml(c)}</span>
+      </label>`);
+    });
+    if (showNone) {
+      const noneChecked = ceHasSelectedValue(companySelectedCertifies, "__NONE__");
+      rows.push(`<label class="ce-multi-item${rows.length > 0 ? " ce-multi-item-sep" : ""}${noneChecked ? " is-checked" : ""}">
+        <input type="checkbox" value="__NONE__"${noneChecked ? " checked" : ""}>
+        <span class="ce-multi-item-label">${noneLabel}</span>
+      </label>`);
+    }
+    if (rows.length === 0) {
+      listEl.innerHTML = '<div class="ce-multi-empty">ไม่พบ Certify ที่ตรงกัน</div>';
+      return;
+    }
+    listEl.innerHTML = rows.join("");
+    listEl.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+      cb.addEventListener("change", () => {
+        const val = cb.value;
+        companySelectedCertifies = ceToggleSelectedValue(companySelectedCertifies, val);
+        if (val === "__NONE__" && cb.checked) {
+          const onlyRecertCb = optEl("companyOnlyRecertify");
+          if (onlyRecertCb && onlyRecertCb.checked) {
+            onlyRecertCb.checked = false;
+            ceSyncRecertToggleVisual();
+          }
+        }
+        const lbl = cb.closest(".ce-multi-item");
+        if (lbl) lbl.classList.toggle("is-checked", cb.checked);
+        ceRenderMultiSummary("certify");
+        ceScheduleMultiFetch(false);
+      });
+    });
   }
   function ceRenderSupCombobox(openIfEmpty) {
     const input = optEl("companySupInput");
@@ -3806,8 +3942,10 @@
       companyCertifyTypes = Array.isArray(data.certifyTypes) ? data.certifyTypes : [];
       companySupervisors = Array.isArray(data.supervisors) ? data.supervisors : [];
       cePopulateDeptSelect(data.selectedDept || "");
-      cePopulatePositionSelect(data.selectedPosition || "");
-      cePopulateCertifySelect(data.selectedCertify || "");
+      companySelectedPositions = companySelectedPositions.filter((p) => ceHasSelectedValue(companyPositions, p));
+      companySelectedCertifies = companySelectedCertifies.filter((c) => c === "__NONE__" || ceHasSelectedValue(companyCertifyTypes, c));
+      ceRenderPositionMulti();
+      ceRenderCertifyMulti();
       const perPage = Number(data.perPage || 75);
       if (metaEl) {
         metaEl.textContent = `Updated ${data.updatedAt || "-"} | ${ceFormatNumber(companyTotalRows)} records | ${perPage} per page`;
@@ -4103,8 +4241,18 @@
     const supList = optEl("companySupList");
     const supWrap = optEl("companySupWrap");
     const deptSelect = optEl("companyDeptSelect");
-    const positionSelect = optEl("companyPositionSelect");
-    const certSelect = optEl("companyCertifySelect");
+    const posMulti = optEl("companyPositionMulti");
+    const posTrigger = optEl("companyPositionTrigger");
+    const posClear = optEl("companyPositionClear");
+    const posSearch = optEl("companyPositionSearch");
+    const posSelectAll = optEl("companyPositionSelectAll");
+    const posClearAll = optEl("companyPositionClearAll");
+    const certMulti = optEl("companyCertifyMulti");
+    const certTrigger = optEl("companyCertifyTrigger");
+    const certClear = optEl("companyCertifyClear");
+    const certSearch = optEl("companyCertifySearch");
+    const certSelectAll = optEl("companyCertifySelectAll");
+    const certClearAll = optEl("companyCertifyClearAll");
     const onlyRecertCb = optEl("companyOnlyRecertify");
     const resetBtn = optEl("companyResetBtn");
     const exportBtn = optEl("companyExportCsvBtn");
@@ -4112,26 +4260,105 @@
     const copyBtn = optEl("ceModalCopyBtn");
     const addRecertBtn = optEl("ceModalAddRecertBtn");
     const recertBtn = optEl("ceModalRecertBtn");
+    function bindMultiToggle(wrapEl, triggerEl, searchEl, id) {
+      if (!wrapEl || !triggerEl) return;
+      const toggleOpen = () => {
+        const willOpen = !wrapEl.classList.contains("open");
+        ceCloseMultiDropdowns(willOpen ? id : "");
+        wrapEl.classList.toggle("open", willOpen);
+        triggerEl.setAttribute("aria-expanded", willOpen ? "true" : "false");
+        if (willOpen && searchEl) {
+          window.setTimeout(() => searchEl.focus(), 30);
+        }
+      };
+      triggerEl.addEventListener("click", (e) => {
+        if (e.target.closest(".ce-multi-clear") || e.target.closest(".ce-multi-chip-x")) return;
+        toggleOpen();
+      });
+      triggerEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggleOpen();
+        } else if (e.key === "Escape") {
+          ceCloseMultiDropdowns("");
+        }
+      });
+    }
+    bindMultiToggle(posMulti, posTrigger, posSearch, "companyPositionMulti");
+    bindMultiToggle(certMulti, certTrigger, certSearch, "companyCertifyMulti");
+    if (posSearch) {
+      posSearch.addEventListener("input", () => ceRenderPositionMulti());
+      posSearch.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") ceCloseMultiDropdowns("");
+      });
+    }
+    if (certSearch) {
+      certSearch.addEventListener("input", () => ceRenderCertifyMulti());
+      certSearch.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") ceCloseMultiDropdowns("");
+      });
+    }
+    if (posClear) {
+      posClear.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        companySelectedPositions = [];
+        ceRenderPositionMulti();
+        ceScheduleMultiFetch(true);
+      });
+    }
+    if (certClear) {
+      certClear.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        companySelectedCertifies = [];
+        ceRenderCertifyMulti();
+        ceScheduleMultiFetch(true);
+      });
+    }
+    if (posSelectAll) {
+      posSelectAll.addEventListener("click", () => {
+        const q = posSearch ? posSearch.value.trim().toLowerCase() : "";
+        const visible = companyPositions.filter((p) => !q || p.toLowerCase().indexOf(q) >= 0);
+        visible.forEach((p) => {
+          if (!ceHasSelectedValue(companySelectedPositions, p)) companySelectedPositions.push(p);
+        });
+        ceRenderPositionMulti();
+        ceScheduleMultiFetch(true);
+      });
+    }
+    if (posClearAll) {
+      posClearAll.addEventListener("click", () => {
+        companySelectedPositions = [];
+        ceRenderPositionMulti();
+        ceScheduleMultiFetch(true);
+      });
+    }
+    if (certSelectAll) {
+      certSelectAll.addEventListener("click", () => {
+        const q = certSearch ? certSearch.value.trim().toLowerCase() : "";
+        const visible = companyCertifyTypes.filter((c) => !q || c.toLowerCase().indexOf(q) >= 0);
+        visible.forEach((c) => {
+          if (!ceHasSelectedValue(companySelectedCertifies, c)) companySelectedCertifies.push(c);
+        });
+        ceRenderCertifyMulti();
+        ceScheduleMultiFetch(true);
+      });
+    }
+    if (certClearAll) {
+      certClearAll.addEventListener("click", () => {
+        companySelectedCertifies = [];
+        ceRenderCertifyMulti();
+        ceScheduleMultiFetch(true);
+      });
+    }
     if (onlyRecertCb) {
       onlyRecertCb.addEventListener("change", () => {
-        if (onlyRecertCb.checked && certSelect && certSelect.value === "__NONE__") {
-          certSelect.value = "";
+        if (onlyRecertCb.checked && ceHasSelectedValue(companySelectedCertifies, "__NONE__")) {
+          companySelectedCertifies = companySelectedCertifies.filter((c) => c !== "__NONE__");
+          ceRenderCertifyMulti();
         }
         ceSyncRecertToggleVisual();
-        void fetchCompanyEmployees(1);
-      });
-    }
-    if (positionSelect) {
-      positionSelect.addEventListener("change", () => {
-        void fetchCompanyEmployees(1);
-      });
-    }
-    if (certSelect) {
-      certSelect.addEventListener("change", () => {
-        if (certSelect.value === "__NONE__" && onlyRecertCb && onlyRecertCb.checked) {
-          onlyRecertCb.checked = false;
-          ceSyncRecertToggleVisual();
-        }
         void fetchCompanyEmployees(1);
       });
     }
@@ -4198,11 +4425,22 @@
       if (supWrap && supList && !supWrap.contains(e.target)) {
         supList.classList.remove("open");
       }
+      if (posMulti && !posMulti.contains(e.target) && certMulti && !certMulti.contains(e.target)) {
+        ceCloseMultiDropdowns("");
+      } else if (posMulti && !posMulti.contains(e.target) && posMulti.classList.contains("open")) {
+        posMulti.classList.remove("open");
+        if (posTrigger) posTrigger.setAttribute("aria-expanded", "false");
+      } else if (certMulti && !certMulti.contains(e.target) && certMulti.classList.contains("open")) {
+        certMulti.classList.remove("open");
+        if (certTrigger) certTrigger.setAttribute("aria-expanded", "false");
+      }
     });
     if (deptSelect) {
       deptSelect.addEventListener("change", () => {
         if (supInput) supInput.value = "";
-        if (positionSelect) positionSelect.value = "";
+        companySelectedPositions = [];
+        if (posSearch) posSearch.value = "";
+        ceRenderPositionMulti();
         ceSyncClearButtons();
         void fetchCompanyEmployees(1);
       });
@@ -4212,8 +4450,13 @@
         if (searchInput) searchInput.value = "";
         if (supInput) supInput.value = "";
         if (deptSelect) deptSelect.value = "";
-        if (positionSelect) positionSelect.value = "";
-        if (certSelect) certSelect.value = "";
+        companySelectedPositions = [];
+        companySelectedCertifies = [];
+        if (posSearch) posSearch.value = "";
+        if (certSearch) certSearch.value = "";
+        ceCloseMultiDropdowns("");
+        ceRenderPositionMulti();
+        ceRenderCertifyMulti();
         if (onlyRecertCb) onlyRecertCb.checked = false;
         ceSyncRecertToggleVisual();
         companySortKey = "";

@@ -516,53 +516,113 @@ function ce_load_certify_types($recertify_map) {
     return $types;
 }
 
-function ce_build_recert_sql_clause($recertify_map, $certify_filter) {
-    $filter_norm = strtoupper(trim((string)$certify_filter));
-    if ($filter_norm === '__NONE__') {
-        if (!is_array($recertify_map) || count($recertify_map) === 0) {
-            return '1 = 1';
-        }
-        $all_clause = ce_build_recert_sql_clause($recertify_map, '');
-        if ($all_clause === '1 = 0') {
-            return '1 = 1';
-        }
-        return 'NOT (' . $all_clause . ')';
+function ce_read_param_list($key) {
+    $raw = null;
+    if (isset($_GET[$key])) {
+        $raw = $_GET[$key];
+    } else if (isset($_POST[$key])) {
+        $raw = $_POST[$key];
     }
-    if (!is_array($recertify_map) || count($recertify_map) === 0) {
-        return '1 = 0';
+    if ($raw === null) {
+        return array();
     }
-    $parts = array();
+    $items = is_array($raw) ? $raw : array($raw);
+    $magic = get_magic_quotes_gpc();
+    $out = array();
     $seen = array();
-    foreach ($recertify_map as $entry) {
-        $orig_en = isset($entry['en']) ? trim((string)$entry['en']) : '';
-        if ($orig_en === '') {
+    foreach ($items as $item) {
+        if (is_array($item)) {
             continue;
         }
-        if ($filter_norm !== '') {
-            $matched = false;
-            if (isset($entry['certRecords']) && is_array($entry['certRecords'])) {
-                foreach ($entry['certRecords'] as $rec) {
-                    $rc = isset($rec['certify']) ? strtoupper(trim((string)$rec['certify'])) : '';
-                    if ($rc === $filter_norm) {
-                        $matched = true;
-                        break;
-                    }
-                }
-            }
-            if (!$matched) {
+        $s = (string)$item;
+        if ($magic) {
+            $s = stripslashes($s);
+        }
+        $s = trim($s);
+        if ($s === '') {
+            continue;
+        }
+        $k = strtoupper($s);
+        if (!isset($seen[$k])) {
+            $seen[$k] = true;
+            $out[] = $s;
+        }
+    }
+    return $out;
+}
+
+function ce_build_recert_sql_clause($recertify_map, $certify_filters) {
+    if (!is_array($certify_filters)) {
+        $cf = trim((string)$certify_filters);
+        $certify_filters = ($cf === '') ? array() : array($cf);
+    }
+    $want_none = false;
+    $wanted_types = array();
+    foreach ($certify_filters as $raw_f) {
+        $fn = strtoupper(trim((string)$raw_f));
+        if ($fn === '') {
+            continue;
+        }
+        if ($fn === '__NONE__') {
+            $want_none = true;
+        } else {
+            $wanted_types[$fn] = true;
+        }
+    }
+
+    $all_en_parts = array();
+    $all_en_seen = array();
+    $match_en_parts = array();
+    $match_en_seen = array();
+    $filter_specific = (count($wanted_types) > 0);
+
+    if (is_array($recertify_map) && count($recertify_map) > 0) {
+        foreach ($recertify_map as $entry) {
+            $orig_en = isset($entry['en']) ? trim((string)$entry['en']) : '';
+            if ($orig_en === '') {
                 continue;
             }
-        }
-        $esc = ce_escape_sql(ce_utf8_to_tis620($orig_en));
-        if (!isset($seen[$esc])) {
-            $seen[$esc] = true;
-            $parts[] = "'" . $esc . "'";
+            $esc = ce_escape_sql(ce_utf8_to_tis620($orig_en));
+            if (!isset($all_en_seen[$esc])) {
+                $all_en_seen[$esc] = true;
+                $all_en_parts[] = "'" . $esc . "'";
+            }
+            if ($filter_specific) {
+                $matched = false;
+                if (isset($entry['certRecords']) && is_array($entry['certRecords'])) {
+                    foreach ($entry['certRecords'] as $rec) {
+                        $rc = isset($rec['certify']) ? strtoupper(trim((string)$rec['certify'])) : '';
+                        if ($rc !== '' && isset($wanted_types[$rc])) {
+                            $matched = true;
+                            break;
+                        }
+                    }
+                }
+                if ($matched && !isset($match_en_seen[$esc])) {
+                    $match_en_seen[$esc] = true;
+                    $match_en_parts[] = "'" . $esc . "'";
+                }
+            }
         }
     }
-    if (count($parts) === 0) {
-        return '1 = 0';
+
+    $all_clause = (count($all_en_parts) > 0) ? ('en IN (' . implode(',', $all_en_parts) . ')') : '1 = 0';
+    if (!$filter_specific && !$want_none) {
+        return $all_clause;
     }
-    return 'en IN (' . implode(',', $parts) . ')';
+
+    $or_clauses = array();
+    if ($filter_specific) {
+        $or_clauses[] = (count($match_en_parts) > 0) ? ('en IN (' . implode(',', $match_en_parts) . ')') : '1 = 0';
+    }
+    if ($want_none) {
+        $or_clauses[] = ($all_clause === '1 = 0') ? '1 = 1' : ('NOT (' . $all_clause . ')');
+    }
+
+    if (count($or_clauses) === 1) {
+        return $or_clauses[0];
+    }
+    return '(' . implode(' OR ', $or_clauses) . ')';
 }
 
 /* Authenticate logged-in Certification System 2.0 user */
@@ -651,27 +711,22 @@ if ($action === 'lookup') {
 $raw_txten = isset($_GET['txten']) ? (string)$_GET['txten'] : (isset($_POST['txten']) ? (string)$_POST['txten'] : '');
 $raw_sup = isset($_GET['sup_code']) ? (string)$_GET['sup_code'] : (isset($_POST['sup_code']) ? (string)$_POST['sup_code'] : '');
 $raw_dept = isset($_GET['Dept']) ? (string)$_GET['Dept'] : (isset($_POST['Dept']) ? (string)$_POST['Dept'] : '');
-$raw_pos = isset($_GET['position']) ? (string)$_GET['position'] : (isset($_POST['position']) ? (string)$_POST['position'] : '');
-$raw_cert = isset($_GET['certify']) ? (string)$_GET['certify'] : (isset($_POST['certify']) ? (string)$_POST['certify'] : '');
 
 if (get_magic_quotes_gpc()) {
     $raw_txten = stripslashes($raw_txten);
     $raw_sup = stripslashes($raw_sup);
     $raw_dept = stripslashes($raw_dept);
-    $raw_pos = stripslashes($raw_pos);
-    $raw_cert = stripslashes($raw_cert);
 }
 
 $txten_utf8 = trim($raw_txten);
 $sup_utf8 = trim($raw_sup);
 $dept_utf8 = trim($raw_dept);
-$pos_utf8 = trim($raw_pos);
-$cert_utf8 = trim($raw_cert);
+$pos_list = ce_read_param_list('position');
+$cert_list = ce_read_param_list('certify');
 
 $txten_db = ce_escape_sql(ce_utf8_to_tis620($txten_utf8));
 $sup_db = ce_escape_sql(ce_utf8_to_tis620($sup_utf8));
 $dept_db = ce_escape_sql(ce_utf8_to_tis620($dept_utf8));
-$pos_db = ce_escape_sql(ce_utf8_to_tis620($pos_utf8));
 
 $per_page = 75;
 $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
@@ -681,6 +736,16 @@ if ($page < 1) {
 
 $only_recert_raw = isset($_GET['only_recertify']) ? trim((string)$_GET['only_recertify']) : (isset($_POST['only_recertify']) ? trim((string)$_POST['only_recertify']) : '');
 $only_recertify = ($only_recert_raw === '1' || strtolower($only_recert_raw) === 'true' || $only_recert_raw === 'on');
+
+$cert_has_none = false;
+$cert_has_specific = false;
+foreach ($cert_list as $cv_item) {
+    if (strtoupper($cv_item) === '__NONE__') {
+        $cert_has_none = true;
+    } else {
+        $cert_has_specific = true;
+    }
+}
 
 /* Shared base WHERE clause (matches legacy index.php) */
 $base_where = array("level = 'YES'");
@@ -696,15 +761,22 @@ if ($txten_utf8 !== '') {
     }
     $orderBy = 'ORDER BY Dept ASC, Supervisor ASC, doh ASC, en ASC';
 }
-if ($pos_utf8 !== '') {
+if (count($pos_list) === 1) {
+    $pos_db = ce_escape_sql(ce_utf8_to_tis620($pos_list[0]));
     $base_where[] = "position = '$pos_db'";
+} else if (count($pos_list) > 1) {
+    $pos_in = array();
+    foreach ($pos_list as $pv_item) {
+        $pos_in[] = "'" . ce_escape_sql(ce_utf8_to_tis620($pv_item)) . "'";
+    }
+    $base_where[] = 'position IN (' . implode(',', $pos_in) . ')';
 }
 $baseWhereSql = implode(' AND ', $base_where);
-$recert_all_clause = ce_build_recert_sql_clause($recertify_map, '');
-$cert_filter_clause = ($cert_utf8 !== '') ? ce_build_recert_sql_clause($recertify_map, $cert_utf8) : '';
+$recert_all_clause = ce_build_recert_sql_clause($recertify_map, array());
+$cert_filter_clause = (count($cert_list) > 0) ? ce_build_recert_sql_clause($recertify_map, $cert_list) : '';
 
 $where = $base_where;
-if ($cert_utf8 !== '') {
+if (count($cert_list) > 0) {
     $where[] = $cert_filter_clause;
 }
 if ($only_recertify) {
@@ -823,10 +895,23 @@ if ($stats_res && ($sr = mysql_fetch_array($stats_res))) {
 $recertify_count = 0;
 if ($only_recertify) {
     $recertify_count = $total_rows;
-} else if (strtoupper($cert_utf8) === '__NONE__') {
+} else if ($cert_has_none && !$cert_has_specific) {
     $recertify_count = 0;
-} else if ($cert_utf8 !== '') {
+} else if ($cert_has_specific && !$cert_has_none) {
     $recertify_count = $total_rows;
+} else if ($cert_has_specific && $cert_has_none && count($recertify_map) > 0) {
+    $cert_only_types = array();
+    foreach ($cert_list as $cv_item) {
+        if (strtoupper($cv_item) !== '__NONE__') {
+            $cert_only_types[] = $cv_item;
+        }
+    }
+    $cert_only_clause = ce_build_recert_sql_clause($recertify_map, $cert_only_types);
+    $rc_sql = "SELECT COUNT(*) AS rc_total FROM employee WHERE $baseWhereSql AND $cert_only_clause";
+    $rc_res = @mysql_query($rc_sql);
+    if ($rc_res && ($rc_row = mysql_fetch_array($rc_res))) {
+        $recertify_count = (int)$rc_row['rc_total'];
+    }
 } else if (count($recertify_map) > 0) {
     $rc_sql = "SELECT COUNT(*) AS rc_total FROM employee WHERE $baseWhereSql AND $recert_all_clause";
     $rc_res = @mysql_query($rc_sql);
@@ -896,8 +981,10 @@ ce_send_json(array(
     'perPage' => $per_page,
     'totalPages' => $total_pages,
     'selectedDept' => $dept_utf8,
-    'selectedPosition' => $pos_utf8,
-    'selectedCertify' => $cert_utf8,
+    'selectedPosition' => (count($pos_list) > 0) ? $pos_list[0] : '',
+    'selectedPositions' => $pos_list,
+    'selectedCertify' => (count($cert_list) > 0) ? $cert_list[0] : '',
+    'selectedCertifies' => $cert_list,
     'departments' => $departments,
     'positions' => $positions,
     'certifyTypes' => $certify_types,

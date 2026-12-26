@@ -3664,10 +3664,13 @@ let companyRows: CompanyEmployeeRecord[] = [];
 let companyDepartments: string[] = [];
 let companyPositions: string[] = [];
 let companyCertifyTypes: string[] = [];
+let companySelectedPositions: string[] = [];
+let companySelectedCertifies: string[] = [];
 let companySupervisors: string[] = [];
 let companySortKey: keyof CompanyEmployeeRecord | '' = '';
 let companySortDir: 'asc' | 'desc' = 'asc';
 let companySearchTimer: number | null = null;
+let companyMultiFetchTimer: number | null = null;
 let companyComboIndex = -1;
 let companyActiveEmp: CompanyEmployeeRecord | null = null;
 let companyFetchSeq = 0;
@@ -3827,21 +3830,23 @@ function ceBuildQuery(page: number): string {
   const searchEl = optEl<HTMLInputElement>('companySearchInput');
   const supEl = optEl<HTMLInputElement>('companySupInput');
   const deptEl = optEl<HTMLSelectElement>('companyDeptSelect');
-  const posEl = optEl<HTMLSelectElement>('companyPositionSelect');
-  const certEl = optEl<HTMLSelectElement>('companyCertifySelect');
   const onlyRecertEl = optEl<HTMLInputElement>('companyOnlyRecertify');
   const params = new URLSearchParams();
   params.set('page', String(page));
   const txten = searchEl ? searchEl.value.trim() : '';
   const sup = supEl ? supEl.value.trim() : '';
   const dept = deptEl ? deptEl.value.trim() : '';
-  const pos = posEl ? posEl.value.trim() : '';
-  const cert = certEl ? certEl.value.trim() : '';
   if (txten) params.set('txten', txten);
   if (sup) params.set('sup_code', sup);
   if (dept) params.set('Dept', dept);
-  if (pos) params.set('position', pos);
-  if (cert) params.set('certify', cert);
+  companySelectedPositions.forEach((p) => {
+    const pv = String(p || '').trim();
+    if (pv) params.append('position[]', pv);
+  });
+  companySelectedCertifies.forEach((c) => {
+    const cv = String(c || '').trim();
+    if (cv) params.append('certify[]', cv);
+  });
   if (onlyRecertEl?.checked) params.set('only_recertify', '1');
   return params.toString();
 }
@@ -3924,13 +3929,19 @@ function ceResolveCertInfo(emp: CompanyEmployeeRecord): ResolvedCertInfo {
     });
   }
   if (records.length > 1) {
-    const certFilterEl = optEl<HTMLSelectElement>('companyCertifySelect');
-    const activeCertFilter = certFilterEl ? certFilterEl.value.trim().toUpperCase() : '';
-    const prioritizeCert = activeCertFilter && activeCertFilter !== '__NONE__' ? activeCertFilter : '';
+    const prioritizeSet: Record<string, boolean> = {};
+    let hasPrioritize = false;
+    companySelectedCertifies.forEach((c) => {
+      const norm = String(c || '').trim().toUpperCase();
+      if (norm && norm !== '__NONE__') {
+        prioritizeSet[norm] = true;
+        hasPrioritize = true;
+      }
+    });
     records.sort((a, b) => {
-      if (prioritizeCert) {
-        const am = String(a.certify || '').trim().toUpperCase() === prioritizeCert ? 0 : 1;
-        const bm = String(b.certify || '').trim().toUpperCase() === prioritizeCert ? 0 : 1;
+      if (hasPrioritize) {
+        const am = prioritizeSet[String(a.certify || '').trim().toUpperCase()] ? 0 : 1;
+        const bm = prioritizeSet[String(b.certify || '').trim().toUpperCase()] ? 0 : 1;
         if (am !== bm) return am - bm;
       }
       const da = a.daysLeft === null || a.daysLeft === undefined ? 999999 : Number(a.daysLeft);
@@ -4031,38 +4042,171 @@ function cePopulateDeptSelect(selectedDept?: string): void {
   select.innerHTML = opts.join('');
 }
 
-function cePopulatePositionSelect(selectedPos?: string): void {
-  const select = optEl<HTMLSelectElement>('companyPositionSelect');
-  if (!select) return;
-  const prev = selectedPos !== undefined ? String(selectedPos) : select.value;
-  const hasPrev = prev !== '' && companyPositions.includes(prev);
-  const effective = hasPrev ? prev : '';
-  const opts = ['<option value="">All Positions</option>'];
-  companyPositions.forEach((p) => {
-    const sel = p === effective ? ' selected' : '';
-    opts.push(`<option value="${escapeHtml(p)}"${sel}>${escapeHtml(p)}</option>`);
-  });
-  select.innerHTML = opts.join('');
-  select.value = effective;
+function ceScheduleMultiFetch(immediate: boolean): void {
+  if (companyMultiFetchTimer !== null) {
+    window.clearTimeout(companyMultiFetchTimer);
+    companyMultiFetchTimer = null;
+  }
+  if (immediate) {
+    void fetchCompanyEmployees(1);
+    return;
+  }
+  companyMultiFetchTimer = window.setTimeout(() => {
+    companyMultiFetchTimer = null;
+    void fetchCompanyEmployees(1);
+  }, 150);
 }
 
-function cePopulateCertifySelect(selectedCert?: string): void {
-  const select = optEl<HTMLSelectElement>('companyCertifySelect');
-  if (!select) return;
-  const prev = selectedCert !== undefined ? String(selectedCert) : select.value;
-  const prevUpper = prev.trim().toUpperCase();
-  const opts = ['<option value="">All Certify Types</option>'];
-  let matchedVal = prev === '__NONE__' ? '__NONE__' : '';
-  companyCertifyTypes.forEach((c) => {
-    const isMatch = Boolean(prevUpper) && prevUpper !== '__NONE__' && c.trim().toUpperCase() === prevUpper;
-    if (isMatch) matchedVal = c;
-    const sel = isMatch ? ' selected' : '';
-    opts.push(`<option value="${escapeHtml(c)}"${sel}>${escapeHtml(c)}</option>`);
+function ceCloseMultiDropdowns(exceptId?: string): void {
+  ['companyPositionMulti', 'companyCertifyMulti'].forEach((id) => {
+    if (exceptId && id === exceptId) return;
+    const wrap = optEl<HTMLElement>(id);
+    if (wrap) {
+      wrap.classList.remove('open');
+      const trig = wrap.querySelector('.ce-multi-trigger');
+      if (trig) trig.setAttribute('aria-expanded', 'false');
+    }
   });
-  const noneSel = prev === '__NONE__' ? ' selected' : '';
-  opts.push(`<option value="__NONE__"${noneSel}>ยังไม่มี Certify (No Certify)</option>`);
-  select.innerHTML = opts.join('');
-  select.value = matchedVal;
+}
+
+function ceHasSelectedValue(list: string[], val: string): boolean {
+  const target = String(val || '').trim().toUpperCase();
+  return list.some((item) => String(item || '').trim().toUpperCase() === target);
+}
+
+function ceToggleSelectedValue(list: string[], val: string): string[] {
+  const target = String(val || '').trim().toUpperCase();
+  const next = list.filter((item) => String(item || '').trim().toUpperCase() !== target);
+  if (next.length === list.length) {
+    next.push(val);
+  }
+  return next;
+}
+
+function ceRenderMultiSummary(kind: 'position' | 'certify'): void {
+  const isCert = kind === 'certify';
+  const summaryEl = optEl<HTMLElement>(isCert ? 'companyCertifySummary' : 'companyPositionSummary');
+  const clearBtn = optEl<HTMLButtonElement>(isCert ? 'companyCertifyClear' : 'companyPositionClear');
+  const countEl = optEl<HTMLElement>(isCert ? 'companyCertifyCount' : 'companyPositionCount');
+  const selected = isCert ? companySelectedCertifies : companySelectedPositions;
+  if (clearBtn) clearBtn.classList.toggle('visible', selected.length > 0);
+  if (countEl) countEl.textContent = selected.length > 0 ? `เลือกแล้ว ${selected.length} รายการ` : '0 รายการ';
+  if (!summaryEl) return;
+  if (selected.length === 0) {
+    summaryEl.innerHTML = `<span class="ce-multi-placeholder">${isCert ? 'All Certify Types' : 'All Positions'}</span>`;
+    return;
+  }
+  const maxVisible = 2;
+  const parts: string[] = [];
+  selected.slice(0, maxVisible).forEach((val) => {
+    const isNone = isCert && val === '__NONE__';
+    const label = isNone ? 'ยังไม่มี Certify' : val;
+    const chipCls = isCert
+      ? isNone
+        ? 'ce-multi-chip ce-multi-chip-none'
+        : `ce-multi-chip ce-cert-chip ${escapeHtml(getRecertifyClass(val))}`
+      : 'ce-multi-chip';
+    parts.push(
+      `<span class="${chipCls}" title="${escapeHtml(label)}"><span class="ce-multi-chip-text">${escapeHtml(label)}</span><span class="ce-multi-chip-x" data-ce-remove-kind="${kind}" data-ce-remove-val="${escapeHtml(val)}" title="ลบ">&times;</span></span>`
+    );
+  });
+  if (selected.length > maxVisible) {
+    parts.push(`<span class="ce-multi-more">+${selected.length - maxVisible}</span>`);
+  }
+  summaryEl.innerHTML = parts.join('');
+  summaryEl.querySelectorAll('.ce-multi-chip-x').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const rVal = btn.getAttribute('data-ce-remove-val') || '';
+      if (isCert) {
+        companySelectedCertifies = companySelectedCertifies.filter((v) => v.toUpperCase() !== rVal.toUpperCase());
+        ceRenderCertifyMulti();
+      } else {
+        companySelectedPositions = companySelectedPositions.filter((v) => v.toUpperCase() !== rVal.toUpperCase());
+        ceRenderPositionMulti();
+      }
+      ceScheduleMultiFetch(true);
+    });
+  });
+}
+
+function ceRenderPositionMulti(): void {
+  ceRenderMultiSummary('position');
+  const listEl = optEl<HTMLElement>('companyPositionList');
+  const searchEl = optEl<HTMLInputElement>('companyPositionSearch');
+  if (!listEl) return;
+  const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
+  const items = companyPositions.filter((p) => !q || p.toLowerCase().includes(q));
+  if (items.length === 0) {
+    listEl.innerHTML = '<div class="ce-multi-empty">ไม่พบ Position ที่ตรงกัน</div>';
+    return;
+  }
+  listEl.innerHTML = items
+    .map((p) => {
+      const checked = ceHasSelectedValue(companySelectedPositions, p);
+      return `<label class="ce-multi-item${checked ? ' is-checked' : ''}">
+        <input type="checkbox" value="${escapeHtml(p)}"${checked ? ' checked' : ''}>
+        <span class="ce-multi-item-label" title="${escapeHtml(p)}">${escapeHtml(p)}</span>
+      </label>`;
+    })
+    .join('');
+  listEl.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      companySelectedPositions = ceToggleSelectedValue(companySelectedPositions, cb.value);
+      cb.closest('.ce-multi-item')?.classList.toggle('is-checked', cb.checked);
+      ceRenderMultiSummary('position');
+      ceScheduleMultiFetch(false);
+    });
+  });
+}
+
+function ceRenderCertifyMulti(): void {
+  ceRenderMultiSummary('certify');
+  const listEl = optEl<HTMLElement>('companyCertifyList');
+  const searchEl = optEl<HTMLInputElement>('companyCertifySearch');
+  if (!listEl) return;
+  const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
+  const items = companyCertifyTypes.filter((c) => !q || c.toLowerCase().includes(q));
+  const noneLabel = 'ยังไม่มี Certify (No Certify)';
+  const showNone =
+    !q || noneLabel.toLowerCase().includes(q) || 'none'.includes(q) || 'no'.includes(q);
+  const rows: string[] = [];
+  items.forEach((c) => {
+    const checked = ceHasSelectedValue(companySelectedCertifies, c);
+    rows.push(`<label class="ce-multi-item${checked ? ' is-checked' : ''}">
+      <input type="checkbox" value="${escapeHtml(c)}"${checked ? ' checked' : ''}>
+      <span class="company-certify-badge ${escapeHtml(getRecertifyClass(c))}">${escapeHtml(c)}</span>
+    </label>`);
+  });
+  if (showNone) {
+    const noneChecked = ceHasSelectedValue(companySelectedCertifies, '__NONE__');
+    rows.push(`<label class="ce-multi-item${rows.length > 0 ? ' ce-multi-item-sep' : ''}${noneChecked ? ' is-checked' : ''}">
+      <input type="checkbox" value="__NONE__"${noneChecked ? ' checked' : ''}>
+      <span class="ce-multi-item-label">${noneLabel}</span>
+    </label>`);
+  }
+  if (rows.length === 0) {
+    listEl.innerHTML = '<div class="ce-multi-empty">ไม่พบ Certify ที่ตรงกัน</div>';
+    return;
+  }
+  listEl.innerHTML = rows.join('');
+  listEl.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      const val = cb.value;
+      companySelectedCertifies = ceToggleSelectedValue(companySelectedCertifies, val);
+      if (val === '__NONE__' && cb.checked) {
+        const onlyRecertCb = optEl<HTMLInputElement>('companyOnlyRecertify');
+        if (onlyRecertCb && onlyRecertCb.checked) {
+          onlyRecertCb.checked = false;
+          ceSyncRecertToggleVisual();
+        }
+      }
+      cb.closest('.ce-multi-item')?.classList.toggle('is-checked', cb.checked);
+      ceRenderMultiSummary('certify');
+      ceScheduleMultiFetch(false);
+    });
+  });
 }
 
 function ceRenderSupCombobox(openIfEmpty: boolean): void {
@@ -4444,8 +4588,12 @@ async function fetchCompanyEmployees(targetPage: number): Promise<void> {
     companySupervisors = Array.isArray(data.supervisors) ? (data.supervisors as string[]) : [];
     const selectedDept = String(data.selectedDept || '');
     cePopulateDeptSelect(selectedDept);
-    cePopulatePositionSelect(String(data.selectedPosition || ''));
-    cePopulateCertifySelect(String(data.selectedCertify || ''));
+    companySelectedPositions = companySelectedPositions.filter((p) => ceHasSelectedValue(companyPositions, p));
+    companySelectedCertifies = companySelectedCertifies.filter(
+      (c) => c === '__NONE__' || ceHasSelectedValue(companyCertifyTypes, c)
+    );
+    ceRenderPositionMulti();
+    ceRenderCertifyMulti();
     const perPage = Number(data.perPage || 75);
     if (metaEl) {
       metaEl.textContent = `Updated ${String(data.updatedAt || '-')} | ${ceFormatNumber(companyTotalRows)} records | ${perPage} per page`;
@@ -4704,8 +4852,18 @@ function initCompanyEmployeesUI(): void {
   const supList = optEl<HTMLElement>('companySupList');
   const supWrap = optEl<HTMLElement>('companySupWrap');
   const deptSelect = optEl<HTMLSelectElement>('companyDeptSelect');
-  const positionSelect = optEl<HTMLSelectElement>('companyPositionSelect');
-  const certSelect = optEl<HTMLSelectElement>('companyCertifySelect');
+  const posMulti = optEl<HTMLElement>('companyPositionMulti');
+  const posTrigger = optEl<HTMLElement>('companyPositionTrigger');
+  const posClear = optEl<HTMLButtonElement>('companyPositionClear');
+  const posSearch = optEl<HTMLInputElement>('companyPositionSearch');
+  const posSelectAll = optEl<HTMLButtonElement>('companyPositionSelectAll');
+  const posClearAll = optEl<HTMLButtonElement>('companyPositionClearAll');
+  const certMulti = optEl<HTMLElement>('companyCertifyMulti');
+  const certTrigger = optEl<HTMLElement>('companyCertifyTrigger');
+  const certClear = optEl<HTMLButtonElement>('companyCertifyClear');
+  const certSearch = optEl<HTMLInputElement>('companyCertifySearch');
+  const certSelectAll = optEl<HTMLButtonElement>('companyCertifySelectAll');
+  const certClearAll = optEl<HTMLButtonElement>('companyCertifyClearAll');
   const onlyRecertCb = optEl<HTMLInputElement>('companyOnlyRecertify');
   const resetBtn = optEl<HTMLButtonElement>('companyResetBtn');
   const exportBtn = optEl<HTMLButtonElement>('companyExportCsvBtn');
@@ -4714,23 +4872,99 @@ function initCompanyEmployeesUI(): void {
   const addRecertBtn = optEl<HTMLButtonElement>('ceModalAddRecertBtn');
   const recertBtn = optEl<HTMLButtonElement>('ceModalRecertBtn');
 
+  const bindMultiToggle = (
+    wrapEl: HTMLElement | null,
+    triggerEl: HTMLElement | null,
+    searchEl: HTMLInputElement | null,
+    id: string
+  ): void => {
+    if (!wrapEl || !triggerEl) return;
+    const toggleOpen = (): void => {
+      const willOpen = !wrapEl.classList.contains('open');
+      ceCloseMultiDropdowns(willOpen ? id : '');
+      wrapEl.classList.toggle('open', willOpen);
+      triggerEl.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      if (willOpen && searchEl) {
+        window.setTimeout(() => searchEl.focus(), 30);
+      }
+    };
+    triggerEl.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('.ce-multi-clear') || target?.closest('.ce-multi-chip-x')) return;
+      toggleOpen();
+    });
+    triggerEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggleOpen();
+      } else if (e.key === 'Escape') {
+        ceCloseMultiDropdowns('');
+      }
+    });
+  };
+  bindMultiToggle(posMulti, posTrigger, posSearch, 'companyPositionMulti');
+  bindMultiToggle(certMulti, certTrigger, certSearch, 'companyCertifyMulti');
+
+  posSearch?.addEventListener('input', () => ceRenderPositionMulti());
+  posSearch?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') ceCloseMultiDropdowns('');
+  });
+  certSearch?.addEventListener('input', () => ceRenderCertifyMulti());
+  certSearch?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') ceCloseMultiDropdowns('');
+  });
+
+  posClear?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    companySelectedPositions = [];
+    ceRenderPositionMulti();
+    ceScheduleMultiFetch(true);
+  });
+  certClear?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    companySelectedCertifies = [];
+    ceRenderCertifyMulti();
+    ceScheduleMultiFetch(true);
+  });
+
+  posSelectAll?.addEventListener('click', () => {
+    const q = posSearch ? posSearch.value.trim().toLowerCase() : '';
+    const visible = companyPositions.filter((p) => !q || p.toLowerCase().includes(q));
+    visible.forEach((p) => {
+      if (!ceHasSelectedValue(companySelectedPositions, p)) companySelectedPositions.push(p);
+    });
+    ceRenderPositionMulti();
+    ceScheduleMultiFetch(true);
+  });
+  posClearAll?.addEventListener('click', () => {
+    companySelectedPositions = [];
+    ceRenderPositionMulti();
+    ceScheduleMultiFetch(true);
+  });
+
+  certSelectAll?.addEventListener('click', () => {
+    const q = certSearch ? certSearch.value.trim().toLowerCase() : '';
+    const visible = companyCertifyTypes.filter((c) => !q || c.toLowerCase().includes(q));
+    visible.forEach((c) => {
+      if (!ceHasSelectedValue(companySelectedCertifies, c)) companySelectedCertifies.push(c);
+    });
+    ceRenderCertifyMulti();
+    ceScheduleMultiFetch(true);
+  });
+  certClearAll?.addEventListener('click', () => {
+    companySelectedCertifies = [];
+    ceRenderCertifyMulti();
+    ceScheduleMultiFetch(true);
+  });
+
   onlyRecertCb?.addEventListener('change', () => {
-    if (onlyRecertCb.checked && certSelect && certSelect.value === '__NONE__') {
-      certSelect.value = '';
+    if (onlyRecertCb.checked && ceHasSelectedValue(companySelectedCertifies, '__NONE__')) {
+      companySelectedCertifies = companySelectedCertifies.filter((c) => c !== '__NONE__');
+      ceRenderCertifyMulti();
     }
     ceSyncRecertToggleVisual();
-    void fetchCompanyEmployees(1);
-  });
-
-  positionSelect?.addEventListener('change', () => {
-    void fetchCompanyEmployees(1);
-  });
-
-  certSelect?.addEventListener('change', () => {
-    if (certSelect.value === '__NONE__' && onlyRecertCb?.checked) {
-      onlyRecertCb.checked = false;
-      ceSyncRecertToggleVisual();
-    }
     void fetchCompanyEmployees(1);
   });
 
@@ -4798,14 +5032,25 @@ function initCompanyEmployeesUI(): void {
   });
 
   document.addEventListener('click', (e) => {
-    if (supWrap && supList && !supWrap.contains(e.target as Node)) {
+    const target = e.target as Node;
+    if (supWrap && supList && !supWrap.contains(target)) {
       supList.classList.remove('open');
+    }
+    if (posMulti && !posMulti.contains(target) && posMulti.classList.contains('open')) {
+      posMulti.classList.remove('open');
+      posTrigger?.setAttribute('aria-expanded', 'false');
+    }
+    if (certMulti && !certMulti.contains(target) && certMulti.classList.contains('open')) {
+      certMulti.classList.remove('open');
+      certTrigger?.setAttribute('aria-expanded', 'false');
     }
   });
 
   deptSelect?.addEventListener('change', () => {
     if (supInput) supInput.value = '';
-    if (positionSelect) positionSelect.value = '';
+    companySelectedPositions = [];
+    if (posSearch) posSearch.value = '';
+    ceRenderPositionMulti();
     ceSyncClearButtons();
     void fetchCompanyEmployees(1);
   });
@@ -4814,8 +5059,13 @@ function initCompanyEmployeesUI(): void {
     if (searchInput) searchInput.value = '';
     if (supInput) supInput.value = '';
     if (deptSelect) deptSelect.value = '';
-    if (positionSelect) positionSelect.value = '';
-    if (certSelect) certSelect.value = '';
+    companySelectedPositions = [];
+    companySelectedCertifies = [];
+    if (posSearch) posSearch.value = '';
+    if (certSearch) certSearch.value = '';
+    ceCloseMultiDropdowns('');
+    ceRenderPositionMulti();
+    ceRenderCertifyMulti();
     if (onlyRecertCb) onlyRecertCb.checked = false;
     ceSyncRecertToggleVisual();
     companySortKey = '';

@@ -601,6 +601,322 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             margin-top: 0.85rem;
         }
 
+        .ce-multi {
+            position: relative;
+            width: 100%;
+        }
+
+        .ce-multi-trigger {
+            width: 100%;
+            min-height: 40px;
+            padding: 0.3rem 0.65rem 0.3rem 0.75rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            background: #f8fafc;
+            color: #0f172a;
+            font-size: 0.86rem;
+            font-family: inherit;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.45rem;
+            cursor: pointer;
+            text-align: left;
+            transition: all 0.2s ease;
+        }
+
+        .ce-multi-trigger:hover {
+            border-color: #818cf8;
+            background: #fff;
+        }
+
+        .ce-multi.open .ce-multi-trigger {
+            background: #fff;
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+        }
+
+        .ce-multi-summary {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.3rem;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .ce-multi-placeholder {
+            color: #475569;
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .ce-multi-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.28rem;
+            max-width: 190px;
+            padding: 0.16rem 0.48rem;
+            border-radius: 999px;
+            background: #eef2ff;
+            border: 1px solid #c7d2fe;
+            color: #3730a3;
+            font-size: 0.74rem;
+            font-weight: 700;
+            line-height: 1.25;
+        }
+
+        .ce-multi-chip-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .ce-multi-chip-none {
+            background: #f1f5f9;
+            border-color: #cbd5e1;
+            color: #475569;
+        }
+
+        .ce-multi-chip-x {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 14px;
+            height: 14px;
+            border-radius: 999px;
+            background: rgba(55, 48, 163, 0.14);
+            color: #312e81;
+            font-size: 0.72rem;
+            line-height: 1;
+            flex-shrink: 0;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .ce-multi-chip-x:hover {
+            background: rgba(55, 48, 163, 0.28);
+        }
+
+        .ce-multi-chip.ce-cert-chip {
+            border-width: 1px;
+            padding: 0.14rem 0.46rem;
+        }
+
+        .ce-multi-chip.ce-cert-chip .ce-multi-chip-x {
+            background: rgba(255, 255, 255, 0.28);
+            color: inherit;
+        }
+
+        .ce-multi-chip.ce-cert-chip .ce-multi-chip-x:hover {
+            background: rgba(255, 255, 255, 0.45);
+        }
+
+        .ce-multi-more {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.15rem 0.48rem;
+            border-radius: 999px;
+            background: #4f46e5;
+            color: #fff;
+            font-size: 0.72rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .ce-multi-controls {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.28rem;
+            flex-shrink: 0;
+        }
+
+        .ce-multi-clear {
+            width: 20px;
+            height: 20px;
+            border: none;
+            border-radius: 999px;
+            background: #e2e8f0;
+            color: #475569;
+            font-size: 0.85rem;
+            line-height: 1;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            transition: all 0.15s ease;
+        }
+
+        .ce-multi-clear.visible {
+            display: inline-flex;
+        }
+
+        .ce-multi-clear:hover {
+            background: #cbd5e1;
+            color: #0f172a;
+        }
+
+        .ce-multi-arrow {
+            font-size: 0.75rem;
+            color: #64748b;
+            line-height: 1;
+            transition: transform 0.18s ease;
+        }
+
+        .ce-multi.open .ce-multi-arrow {
+            transform: rotate(180deg);
+            color: #4f46e5;
+        }
+
+        .ce-multi-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            right: 0;
+            min-width: 260px;
+            background: #fff;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            box-shadow: 0 18px 36px rgba(15, 23, 42, 0.16);
+            z-index: 650;
+            overflow: hidden;
+        }
+
+        .ce-multi.open .ce-multi-menu {
+            display: block;
+            animation: ceDropFade 0.14s ease both;
+        }
+
+        @keyframes ceDropFade {
+            from { opacity: 0; transform: translateY(-4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .ce-multi-search-wrap {
+            padding: 0.55rem;
+            border-bottom: 1px solid #e2e8f0;
+            background: #f8fafc;
+        }
+
+        .ce-multi-search {
+            width: 100%;
+            height: 34px;
+            padding: 0 0.7rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #fff;
+            color: #0f172a;
+            font-size: 0.82rem;
+            font-family: inherit;
+        }
+
+        .ce-multi-search:focus {
+            outline: none;
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.14);
+        }
+
+        .ce-multi-actions {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.4rem;
+            padding: 0.4rem 0.65rem;
+            background: #eef2ff;
+            border-bottom: 1px solid #e0e7ff;
+            flex-wrap: wrap;
+        }
+
+        .ce-multi-action-btns {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.55rem;
+        }
+
+        .ce-multi-action {
+            border: none;
+            background: transparent;
+            color: #4338ca;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            padding: 0.12rem 0.25rem;
+            border-radius: 6px;
+            transition: background 0.15s ease;
+        }
+
+        .ce-multi-action:hover {
+            background: rgba(79, 70, 229, 0.1);
+            text-decoration: none;
+        }
+
+        .ce-multi-count {
+            font-size: 0.73rem;
+            font-weight: 700;
+            color: #4f46e5;
+        }
+
+        .ce-multi-list {
+            max-height: 250px;
+            overflow-y: auto;
+            padding: 0.28rem 0;
+        }
+
+        .ce-multi-item {
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            padding: 0.44rem 0.75rem;
+            font-size: 0.83rem;
+            color: #1e293b;
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.12s ease;
+            margin: 0;
+        }
+
+        .ce-multi-item:hover {
+            background: #eef2ff;
+        }
+
+        .ce-multi-item.is-checked {
+            background: #f5f3ff;
+            font-weight: 600;
+        }
+
+        .ce-multi-item-sep {
+            border-top: 1px dashed #cbd5e1;
+            margin-top: 0.22rem;
+            padding-top: 0.56rem;
+        }
+
+        .ce-multi-item input[type="checkbox"] {
+            width: 15px;
+            height: 15px;
+            margin: 0;
+            flex-shrink: 0;
+            accent-color: #4f46e5;
+            cursor: pointer;
+        }
+
+        .ce-multi-item-label {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+        }
+
+        .ce-multi-empty {
+            padding: 0.9rem 0.75rem;
+            font-size: 0.8rem;
+            color: #94a3b8;
+            text-align: center;
+        }
+
         .company-field label {
             display: block;
             font-size: 0.78rem;
@@ -5150,16 +5466,54 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             </div>
                             <div class="company-filter-row2">
                                 <div class="company-field">
-                                    <label for="companyPositionSelect">Position</label>
-                                    <select id="companyPositionSelect" class="company-select">
-                                        <option value="">All Positions</option>
-                                    </select>
+                                    <label for="companyPositionTrigger">Position</label>
+                                    <div class="ce-multi" id="companyPositionMulti">
+                                        <div id="companyPositionTrigger" class="ce-multi-trigger" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
+                                            <span class="ce-multi-summary" id="companyPositionSummary"><span class="ce-multi-placeholder">All Positions</span></span>
+                                            <span class="ce-multi-controls">
+                                                <button type="button" class="ce-multi-clear" id="companyPositionClear" title="ล้าง Position">&times;</button>
+                                                <span class="ce-multi-arrow">&#9662;</span>
+                                            </span>
+                                        </div>
+                                        <div class="ce-multi-menu" id="companyPositionMenu">
+                                            <div class="ce-multi-search-wrap">
+                                                <input type="text" class="ce-multi-search" id="companyPositionSearch" placeholder="ค้นหา Position..." autocomplete="off">
+                                            </div>
+                                            <div class="ce-multi-actions">
+                                                <span class="ce-multi-action-btns">
+                                                    <button type="button" class="ce-multi-action" id="companyPositionSelectAll">เลือกทั้งหมด</button>
+                                                    <button type="button" class="ce-multi-action" id="companyPositionClearAll">ล้างค่า</button>
+                                                </span>
+                                                <span class="ce-multi-count" id="companyPositionCount">0 รายการ</span>
+                                            </div>
+                                            <div class="ce-multi-list" id="companyPositionList" role="listbox" aria-multiselectable="true"></div>
+                                        </div>
+                                    </div>
                                 </div>
                                 <div class="company-field">
-                                    <label for="companyCertifySelect">Certify (Certification System 2.0)</label>
-                                    <select id="companyCertifySelect" class="company-select">
-                                        <option value="">All Certify Types</option>
-                                    </select>
+                                    <label for="companyCertifyTrigger">Certify (Certification System 2.0)</label>
+                                    <div class="ce-multi" id="companyCertifyMulti">
+                                        <div id="companyCertifyTrigger" class="ce-multi-trigger" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
+                                            <span class="ce-multi-summary" id="companyCertifySummary"><span class="ce-multi-placeholder">All Certify Types</span></span>
+                                            <span class="ce-multi-controls">
+                                                <button type="button" class="ce-multi-clear" id="companyCertifyClear" title="ล้าง Certify">&times;</button>
+                                                <span class="ce-multi-arrow">&#9662;</span>
+                                            </span>
+                                        </div>
+                                        <div class="ce-multi-menu" id="companyCertifyMenu">
+                                            <div class="ce-multi-search-wrap">
+                                                <input type="text" class="ce-multi-search" id="companyCertifySearch" placeholder="ค้นหา Certify..." autocomplete="off">
+                                            </div>
+                                            <div class="ce-multi-actions">
+                                                <span class="ce-multi-action-btns">
+                                                    <button type="button" class="ce-multi-action" id="companyCertifySelectAll">เลือกทั้งหมด</button>
+                                                    <button type="button" class="ce-multi-action" id="companyCertifyClearAll">ล้างค่า</button>
+                                                </span>
+                                                <span class="ce-multi-count" id="companyCertifyCount">0 รายการ</span>
+                                            </div>
+                                            <div class="ce-multi-list" id="companyCertifyList" role="listbox" aria-multiselectable="true"></div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                             <div class="company-filter-subrow">
