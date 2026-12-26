@@ -3662,6 +3662,8 @@ let companyTotalPages = 1;
 let companyTotalRows = 0;
 let companyRows: CompanyEmployeeRecord[] = [];
 let companyDepartments: string[] = [];
+let companyPositions: string[] = [];
+let companyCertifyTypes: string[] = [];
 let companySupervisors: string[] = [];
 let companySortKey: keyof CompanyEmployeeRecord | '' = '';
 let companySortDir: 'asc' | 'desc' = 'asc';
@@ -3825,15 +3827,21 @@ function ceBuildQuery(page: number): string {
   const searchEl = optEl<HTMLInputElement>('companySearchInput');
   const supEl = optEl<HTMLInputElement>('companySupInput');
   const deptEl = optEl<HTMLSelectElement>('companyDeptSelect');
+  const posEl = optEl<HTMLSelectElement>('companyPositionSelect');
+  const certEl = optEl<HTMLSelectElement>('companyCertifySelect');
   const onlyRecertEl = optEl<HTMLInputElement>('companyOnlyRecertify');
   const params = new URLSearchParams();
   params.set('page', String(page));
   const txten = searchEl ? searchEl.value.trim() : '';
   const sup = supEl ? supEl.value.trim() : '';
   const dept = deptEl ? deptEl.value.trim() : '';
+  const pos = posEl ? posEl.value.trim() : '';
+  const cert = certEl ? certEl.value.trim() : '';
   if (txten) params.set('txten', txten);
   if (sup) params.set('sup_code', sup);
   if (dept) params.set('Dept', dept);
+  if (pos) params.set('position', pos);
+  if (cert) params.set('certify', cert);
   if (onlyRecertEl?.checked) params.set('only_recertify', '1');
   return params.toString();
 }
@@ -3916,7 +3924,15 @@ function ceResolveCertInfo(emp: CompanyEmployeeRecord): ResolvedCertInfo {
     });
   }
   if (records.length > 1) {
+    const certFilterEl = optEl<HTMLSelectElement>('companyCertifySelect');
+    const activeCertFilter = certFilterEl ? certFilterEl.value.trim().toUpperCase() : '';
+    const prioritizeCert = activeCertFilter && activeCertFilter !== '__NONE__' ? activeCertFilter : '';
     records.sort((a, b) => {
+      if (prioritizeCert) {
+        const am = String(a.certify || '').trim().toUpperCase() === prioritizeCert ? 0 : 1;
+        const bm = String(b.certify || '').trim().toUpperCase() === prioritizeCert ? 0 : 1;
+        if (am !== bm) return am - bm;
+      }
       const da = a.daysLeft === null || a.daysLeft === undefined ? 999999 : Number(a.daysLeft);
       const db = b.daysLeft === null || b.daysLeft === undefined ? 999999 : Number(b.daysLeft);
       return da - db;
@@ -4013,6 +4029,40 @@ function cePopulateDeptSelect(selectedDept?: string): void {
     opts.push(`<option value="${escapeHtml(d)}"${sel}>${escapeHtml(d)}</option>`);
   });
   select.innerHTML = opts.join('');
+}
+
+function cePopulatePositionSelect(selectedPos?: string): void {
+  const select = optEl<HTMLSelectElement>('companyPositionSelect');
+  if (!select) return;
+  const prev = selectedPos !== undefined ? String(selectedPos) : select.value;
+  const hasPrev = prev !== '' && companyPositions.includes(prev);
+  const effective = hasPrev ? prev : '';
+  const opts = ['<option value="">All Positions</option>'];
+  companyPositions.forEach((p) => {
+    const sel = p === effective ? ' selected' : '';
+    opts.push(`<option value="${escapeHtml(p)}"${sel}>${escapeHtml(p)}</option>`);
+  });
+  select.innerHTML = opts.join('');
+  select.value = effective;
+}
+
+function cePopulateCertifySelect(selectedCert?: string): void {
+  const select = optEl<HTMLSelectElement>('companyCertifySelect');
+  if (!select) return;
+  const prev = selectedCert !== undefined ? String(selectedCert) : select.value;
+  const prevUpper = prev.trim().toUpperCase();
+  const opts = ['<option value="">All Certify Types</option>'];
+  let matchedVal = prev === '__NONE__' ? '__NONE__' : '';
+  companyCertifyTypes.forEach((c) => {
+    const isMatch = Boolean(prevUpper) && prevUpper !== '__NONE__' && c.trim().toUpperCase() === prevUpper;
+    if (isMatch) matchedVal = c;
+    const sel = isMatch ? ' selected' : '';
+    opts.push(`<option value="${escapeHtml(c)}"${sel}>${escapeHtml(c)}</option>`);
+  });
+  const noneSel = prev === '__NONE__' ? ' selected' : '';
+  opts.push(`<option value="__NONE__"${noneSel}>ยังไม่มี Certify (No Certify)</option>`);
+  select.innerHTML = opts.join('');
+  select.value = matchedVal;
 }
 
 function ceRenderSupCombobox(openIfEmpty: boolean): void {
@@ -4389,9 +4439,13 @@ async function fetchCompanyEmployees(targetPage: number): Promise<void> {
     companyTotalRows = Number(data.totalRows || 0);
     companyRows = Array.isArray(data.employees) ? (data.employees as CompanyEmployeeRecord[]) : [];
     companyDepartments = Array.isArray(data.departments) ? (data.departments as string[]) : [];
+    companyPositions = Array.isArray(data.positions) ? (data.positions as string[]) : [];
+    companyCertifyTypes = Array.isArray(data.certifyTypes) ? (data.certifyTypes as string[]) : [];
     companySupervisors = Array.isArray(data.supervisors) ? (data.supervisors as string[]) : [];
     const selectedDept = String(data.selectedDept || '');
     cePopulateDeptSelect(selectedDept);
+    cePopulatePositionSelect(String(data.selectedPosition || ''));
+    cePopulateCertifySelect(String(data.selectedCertify || ''));
     const perPage = Number(data.perPage || 75);
     if (metaEl) {
       metaEl.textContent = `Updated ${String(data.updatedAt || '-')} | ${ceFormatNumber(companyTotalRows)} records | ${perPage} per page`;
@@ -4650,6 +4704,8 @@ function initCompanyEmployeesUI(): void {
   const supList = optEl<HTMLElement>('companySupList');
   const supWrap = optEl<HTMLElement>('companySupWrap');
   const deptSelect = optEl<HTMLSelectElement>('companyDeptSelect');
+  const positionSelect = optEl<HTMLSelectElement>('companyPositionSelect');
+  const certSelect = optEl<HTMLSelectElement>('companyCertifySelect');
   const onlyRecertCb = optEl<HTMLInputElement>('companyOnlyRecertify');
   const resetBtn = optEl<HTMLButtonElement>('companyResetBtn');
   const exportBtn = optEl<HTMLButtonElement>('companyExportCsvBtn');
@@ -4659,7 +4715,22 @@ function initCompanyEmployeesUI(): void {
   const recertBtn = optEl<HTMLButtonElement>('ceModalRecertBtn');
 
   onlyRecertCb?.addEventListener('change', () => {
+    if (onlyRecertCb.checked && certSelect && certSelect.value === '__NONE__') {
+      certSelect.value = '';
+    }
     ceSyncRecertToggleVisual();
+    void fetchCompanyEmployees(1);
+  });
+
+  positionSelect?.addEventListener('change', () => {
+    void fetchCompanyEmployees(1);
+  });
+
+  certSelect?.addEventListener('change', () => {
+    if (certSelect.value === '__NONE__' && onlyRecertCb?.checked) {
+      onlyRecertCb.checked = false;
+      ceSyncRecertToggleVisual();
+    }
     void fetchCompanyEmployees(1);
   });
 
@@ -4734,6 +4805,7 @@ function initCompanyEmployeesUI(): void {
 
   deptSelect?.addEventListener('change', () => {
     if (supInput) supInput.value = '';
+    if (positionSelect) positionSelect.value = '';
     ceSyncClearButtons();
     void fetchCompanyEmployees(1);
   });
@@ -4742,6 +4814,8 @@ function initCompanyEmployeesUI(): void {
     if (searchInput) searchInput.value = '';
     if (supInput) supInput.value = '';
     if (deptSelect) deptSelect.value = '';
+    if (positionSelect) positionSelect.value = '';
+    if (certSelect) certSelect.value = '';
     if (onlyRecertCb) onlyRecertCb.checked = false;
     ceSyncRecertToggleVisual();
     companySortKey = '';

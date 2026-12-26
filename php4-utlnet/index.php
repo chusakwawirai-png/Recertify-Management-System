@@ -593,6 +593,14 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             align-items: end;
         }
 
+        .company-filter-row2 {
+            display: grid;
+            grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr);
+            gap: 0.9rem;
+            align-items: end;
+            margin-top: 0.85rem;
+        }
+
         .company-field label {
             display: block;
             font-size: 0.78rem;
@@ -1848,6 +1856,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         @media (max-width: 640px) {
             .company-filter-grid,
+            .company-filter-row2,
             .company-stats-grid {
                 grid-template-columns: 1fr;
             }
@@ -5137,6 +5146,20 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                                 <div class="company-filter-btns">
                                     <button type="submit" class="company-action-btn primary">🔍 Submit</button>
                                     <button type="button" id="companyResetBtn" class="company-action-btn">↺ Reset</button>
+                                </div>
+                            </div>
+                            <div class="company-filter-row2">
+                                <div class="company-field">
+                                    <label for="companyPositionSelect">Position</label>
+                                    <select id="companyPositionSelect" class="company-select">
+                                        <option value="">All Positions</option>
+                                    </select>
+                                </div>
+                                <div class="company-field">
+                                    <label for="companyCertifySelect">Certify (Certification System 2.0)</label>
+                                    <select id="companyCertifySelect" class="company-select">
+                                        <option value="">All Certify Types</option>
+                                    </select>
                                 </div>
                             </div>
                             <div class="company-filter-subrow">

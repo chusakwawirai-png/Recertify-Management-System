@@ -3080,6 +3080,8 @@
   var companyTotalRows = 0;
   var companyRows = [];
   var companyDepartments = [];
+  var companyPositions = [];
+  var companyCertifyTypes = [];
   var companySupervisors = [];
   var companySortKey = "";
   var companySortDir = "asc";
@@ -3242,15 +3244,21 @@
     const searchEl = optEl("companySearchInput");
     const supEl = optEl("companySupInput");
     const deptEl = optEl("companyDeptSelect");
+    const posEl = optEl("companyPositionSelect");
+    const certEl = optEl("companyCertifySelect");
     const onlyRecertEl = optEl("companyOnlyRecertify");
     const params = new URLSearchParams();
     params.set("page", String(page));
     const txten = searchEl ? searchEl.value.trim() : "";
     const sup = supEl ? supEl.value.trim() : "";
     const dept = deptEl ? deptEl.value.trim() : "";
+    const pos = posEl ? posEl.value.trim() : "";
+    const cert = certEl ? certEl.value.trim() : "";
     if (txten) params.set("txten", txten);
     if (sup) params.set("sup_code", sup);
     if (dept) params.set("Dept", dept);
+    if (pos) params.set("position", pos);
+    if (cert) params.set("certify", cert);
     if (onlyRecertEl && onlyRecertEl.checked) params.set("only_recertify", "1");
     return params.toString();
   }
@@ -3315,7 +3323,15 @@
       });
     }
     if (records.length > 1) {
+      const certFilterEl = optEl("companyCertifySelect");
+      const activeCertFilter = certFilterEl ? certFilterEl.value.trim().toUpperCase() : "";
+      const prioritizeCert = activeCertFilter && activeCertFilter !== "__NONE__" ? activeCertFilter : "";
       records.sort((a, b) => {
+        if (prioritizeCert) {
+          const am = String(a.certify || "").trim().toUpperCase() === prioritizeCert ? 0 : 1;
+          const bm = String(b.certify || "").trim().toUpperCase() === prioritizeCert ? 0 : 1;
+          if (am !== bm) return am - bm;
+        }
         const da = a.daysLeft === null ? 999999 : a.daysLeft;
         const db = b.daysLeft === null ? 999999 : b.daysLeft;
         return da - db;
@@ -3403,6 +3419,38 @@
       opts.push(`<option value="${escapeHtml(d)}"${sel}>${escapeHtml(d)}</option>`);
     });
     select.innerHTML = opts.join("");
+  }
+  function cePopulatePositionSelect(selectedPos) {
+    const select = optEl("companyPositionSelect");
+    if (!select) return;
+    const prev = selectedPos !== void 0 ? String(selectedPos) : select.value;
+    const hasPrev = prev !== "" && companyPositions.indexOf(prev) >= 0;
+    const effective = hasPrev ? prev : "";
+    const opts = ['<option value="">All Positions</option>'];
+    companyPositions.forEach((p) => {
+      const sel = p === effective ? " selected" : "";
+      opts.push(`<option value="${escapeHtml(p)}"${sel}>${escapeHtml(p)}</option>`);
+    });
+    select.innerHTML = opts.join("");
+    select.value = effective;
+  }
+  function cePopulateCertifySelect(selectedCert) {
+    const select = optEl("companyCertifySelect");
+    if (!select) return;
+    const prev = selectedCert !== void 0 ? String(selectedCert) : select.value;
+    const prevUpper = prev.trim().toUpperCase();
+    const opts = ['<option value="">All Certify Types</option>'];
+    let matchedVal = prev === "__NONE__" ? "__NONE__" : "";
+    companyCertifyTypes.forEach((c) => {
+      const isMatch = prevUpper && prevUpper !== "__NONE__" && c.trim().toUpperCase() === prevUpper;
+      if (isMatch) matchedVal = c;
+      const sel = isMatch ? " selected" : "";
+      opts.push(`<option value="${escapeHtml(c)}"${sel}>${escapeHtml(c)}</option>`);
+    });
+    const noneSel = prev === "__NONE__" ? " selected" : "";
+    opts.push(`<option value="__NONE__"${noneSel}>ยังไม่มี Certify (No Certify)</option>`);
+    select.innerHTML = opts.join("");
+    select.value = matchedVal;
   }
   function ceRenderSupCombobox(openIfEmpty) {
     const input = optEl("companySupInput");
@@ -3754,8 +3802,12 @@
       companyTotalRows = Number(data.totalRows || 0);
       companyRows = Array.isArray(data.employees) ? data.employees : [];
       companyDepartments = Array.isArray(data.departments) ? data.departments : [];
+      companyPositions = Array.isArray(data.positions) ? data.positions : [];
+      companyCertifyTypes = Array.isArray(data.certifyTypes) ? data.certifyTypes : [];
       companySupervisors = Array.isArray(data.supervisors) ? data.supervisors : [];
       cePopulateDeptSelect(data.selectedDept || "");
+      cePopulatePositionSelect(data.selectedPosition || "");
+      cePopulateCertifySelect(data.selectedCertify || "");
       const perPage = Number(data.perPage || 75);
       if (metaEl) {
         metaEl.textContent = `Updated ${data.updatedAt || "-"} | ${ceFormatNumber(companyTotalRows)} records | ${perPage} per page`;
@@ -4051,6 +4103,8 @@
     const supList = optEl("companySupList");
     const supWrap = optEl("companySupWrap");
     const deptSelect = optEl("companyDeptSelect");
+    const positionSelect = optEl("companyPositionSelect");
+    const certSelect = optEl("companyCertifySelect");
     const onlyRecertCb = optEl("companyOnlyRecertify");
     const resetBtn = optEl("companyResetBtn");
     const exportBtn = optEl("companyExportCsvBtn");
@@ -4060,7 +4114,24 @@
     const recertBtn = optEl("ceModalRecertBtn");
     if (onlyRecertCb) {
       onlyRecertCb.addEventListener("change", () => {
+        if (onlyRecertCb.checked && certSelect && certSelect.value === "__NONE__") {
+          certSelect.value = "";
+        }
         ceSyncRecertToggleVisual();
+        void fetchCompanyEmployees(1);
+      });
+    }
+    if (positionSelect) {
+      positionSelect.addEventListener("change", () => {
+        void fetchCompanyEmployees(1);
+      });
+    }
+    if (certSelect) {
+      certSelect.addEventListener("change", () => {
+        if (certSelect.value === "__NONE__" && onlyRecertCb && onlyRecertCb.checked) {
+          onlyRecertCb.checked = false;
+          ceSyncRecertToggleVisual();
+        }
         void fetchCompanyEmployees(1);
       });
     }
@@ -4131,6 +4202,7 @@
     if (deptSelect) {
       deptSelect.addEventListener("change", () => {
         if (supInput) supInput.value = "";
+        if (positionSelect) positionSelect.value = "";
         ceSyncClearButtons();
         void fetchCompanyEmployees(1);
       });
@@ -4140,6 +4212,8 @@
         if (searchInput) searchInput.value = "";
         if (supInput) supInput.value = "";
         if (deptSelect) deptSelect.value = "";
+        if (positionSelect) positionSelect.value = "";
+        if (certSelect) certSelect.value = "";
         if (onlyRecertCb) onlyRecertCb.checked = false;
         ceSyncRecertToggleVisual();
         companySortKey = "";
