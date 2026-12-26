@@ -1059,6 +1059,8 @@ if ($action === 'subordinates') {
                 WHERE level = 'YES' AND Supervisor IN (" . implode(',', $in_parts) . ")
                 ORDER BY Supervisor ASC, doh ASC, en ASC";
     $sub_res = @mysql_query($sub_sql);
+    $recert_all_sub = ce_build_recert_sql_clause($recertify_map, array());
+    $sub_index_nested = ce_build_subordinate_index($recertify_map, $recert_all_sub);
     $sub_employees = array();
     $sub_cert_count = 0;
     $sub_alert_count = 0;
@@ -1078,9 +1080,11 @@ if ($action === 'subordinates') {
                 }
             }
             $pic_url = ($en_clean !== '') ? (CE_PHOTO_BASE . urlencode($en_clean) . '.jpg') : '';
+            $eng_name_utf8 = ce_tis620_to_utf8($row['firstname']);
+            $child_sub = ce_match_subordinates($sub_index_nested, $en_clean, $eng_name_utf8);
             $sub_employees[] = array(
                 'en' => $en_clean,
-                'name' => ce_tis620_to_utf8($row['firstname']),
+                'name' => $eng_name_utf8,
                 'thaiName' => ce_tis620_to_utf8($row['thai_name']),
                 'group' => ce_tis620_to_utf8($row['Groups']),
                 'position' => ce_tis620_to_utf8($row['position']),
@@ -1100,7 +1104,10 @@ if ($action === 'subordinates') {
                 'daysLeft' => ($cert_info !== null) ? $cert_info['daysLeft'] : null,
                 'certStatus' => ($cert_info !== null) ? $cert_info['status'] : '',
                 'certCount' => ($cert_info !== null) ? count($cert_info['certRecords']) : 0,
-                'certRecords' => ($cert_info !== null) ? $cert_info['certRecords'] : array()
+                'certRecords' => ($cert_info !== null) ? $cert_info['certRecords'] : array(),
+                'subordinateCount' => (int)$child_sub['count'],
+                'subordinateCertCount' => (int)$child_sub['certCount'],
+                'subordinateSupLabels' => $child_sub['supLabels']
             );
         }
     }

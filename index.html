@@ -1316,9 +1316,13 @@
                         <div id="ceSubListSub" class="ce-certlist-sub">-</div>
                     </div>
                 </div>
-                <button type="button" class="ce-modal-close" onclick="closeCeSubListModal()" aria-label="Close">&times;</button>
+                <div class="ce-sublist-topbar-actions">
+                    <button type="button" id="ceSubListBackBtn" class="ce-sublist-back-btn" style="display: none;">← ย้อนกลับ</button>
+                    <button type="button" class="ce-modal-close" onclick="closeCeSubListModal()" aria-label="Close">&times;</button>
+                </div>
             </div>
             <div class="ce-sublist-body">
+                <div id="ceSubListBreadcrumb" class="ce-sublist-breadcrumb" style="display: none;"></div>
                 <div class="ce-sublist-stats">
                     <div class="ce-sublist-stat st-total">
                         <span class="ce-sublist-stat-label">👥 ลูกน้องทั้งหมด</span>

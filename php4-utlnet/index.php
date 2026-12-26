@@ -1805,6 +1805,85 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             overflow-y: auto;
         }
 
+        .ce-sublist-topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-shrink: 0;
+        }
+
+        .ce-sublist-back-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.32rem;
+            height: 34px;
+            padding: 0 0.78rem;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.32);
+            background: rgba(255, 255, 255, 0.16);
+            color: #fff;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.16s ease, transform 0.16s ease, border-color 0.16s ease;
+        }
+
+        .ce-sublist-back-btn:hover {
+            background: rgba(255, 255, 255, 0.28);
+            border-color: rgba(255, 255, 255, 0.55);
+            transform: translateX(-2px);
+        }
+
+        .ce-sublist-back-btn:active {
+            transform: scale(0.96);
+        }
+
+        .ce-sublist-breadcrumb {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.3rem;
+            margin-bottom: 0.75rem;
+            padding: 0.42rem 0.72rem;
+            background: #eef2ff;
+            border: 1px solid #c7d2fe;
+            border-radius: 10px;
+            font-size: 0.76rem;
+            color: #475569;
+        }
+
+        .ce-sublist-crumb {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.12rem 0.48rem;
+            border-radius: 999px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #3730a3;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+        }
+
+        .ce-sublist-crumb:hover {
+            background: #fff;
+            border-color: #a5b4fc;
+        }
+
+        .ce-sublist-crumb.is-current {
+            background: #4f46e5;
+            color: #fff;
+            cursor: default;
+        }
+
+        .ce-sublist-crumb-sep {
+            color: #94a3b8;
+            font-weight: 700;
+            user-select: none;
+        }
+
         .ce-sublist-stats {
             display: grid;
             grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -6274,9 +6353,13 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                         <div id="ceSubListSub" class="ce-certlist-sub">-</div>
                     </div>
                 </div>
-                <button type="button" class="ce-modal-close" onclick="closeCeSubListModal()" aria-label="Close">&times;</button>
+                <div class="ce-sublist-topbar-actions">
+                    <button type="button" id="ceSubListBackBtn" class="ce-sublist-back-btn" style="display: none;">← ย้อนกลับ</button>
+                    <button type="button" class="ce-modal-close" onclick="closeCeSubListModal()" aria-label="Close">&times;</button>
+                </div>
             </div>
             <div class="ce-sublist-body">
+                <div id="ceSubListBreadcrumb" class="ce-sublist-breadcrumb" style="display: none;"></div>
                 <div class="ce-sublist-stats">
                     <div class="ce-sublist-stat st-total">
                         <span class="ce-sublist-stat-label">👥 ลูกน้องทั้งหมด</span>

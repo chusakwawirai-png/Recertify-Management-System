@@ -4529,7 +4529,54 @@
   }
   var ceSubListActiveEmp = null;
   var ceSubListRows = [];
+  var ceSubListHistory = [];
   var ceSubListFetchSeq = 0;
+  function renderCeSubListNav() {
+    const backBtn = optEl("ceSubListBackBtn");
+    const crumbEl = optEl("ceSubListBreadcrumb");
+    const hasHistory = ceSubListHistory.length > 0;
+    if (backBtn) {
+      backBtn.style.display = hasHistory ? "inline-flex" : "none";
+      if (hasHistory) {
+        const prev = ceSubListHistory[ceSubListHistory.length - 1];
+        backBtn.title = `ย้อนกลับไปดูรายชื่อลูกน้องของ ${prev && prev.name ? prev.name : "-"}`;
+      }
+    }
+    if (crumbEl) {
+      crumbEl.innerHTML = "";
+      if (!hasHistory || !ceSubListActiveEmp) {
+        crumbEl.style.display = "none";
+        return;
+      }
+      crumbEl.style.display = "flex";
+      ceSubListHistory.forEach((ancestor, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "ce-sublist-crumb";
+        btn.textContent = (ancestor && (ancestor.name || ancestor.en)) || "-";
+        btn.title = `กลับไปดูรายชื่อลูกน้องของ ${btn.textContent}`;
+        btn.addEventListener("click", () => {
+          const target = ceSubListHistory[idx];
+          ceSubListHistory = ceSubListHistory.slice(0, idx);
+          if (target) void openCeSubListModal(target, { fromHistory: true });
+        });
+        crumbEl.appendChild(btn);
+        const sep = document.createElement("span");
+        sep.className = "ce-sublist-crumb-sep";
+        sep.textContent = "›";
+        crumbEl.appendChild(sep);
+      });
+      const cur = document.createElement("span");
+      cur.className = "ce-sublist-crumb is-current";
+      cur.textContent = ceSubListActiveEmp.name || ceSubListActiveEmp.en || "-";
+      crumbEl.appendChild(cur);
+    }
+  }
+  function goBackCeSubListModal() {
+    if (ceSubListHistory.length === 0) return;
+    const prev = ceSubListHistory.pop();
+    if (prev) void openCeSubListModal(prev, { fromHistory: true });
+  }
   function ceCreateUsersIconSvg(size) {
     const s = size || 12;
     return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>`;
@@ -4611,6 +4658,20 @@
       const nameSpan = document.createElement("span");
       nameSpan.textContent = emp.name || "-";
       nameRow.appendChild(nameSpan);
+      const childSubCount = Number(emp.subordinateCount || 0);
+      if (childSubCount > 0) {
+        const subBtn = document.createElement("button");
+        subBtn.type = "button";
+        subBtn.className = "ce-sub-chip";
+        const childSubCert = Number(emp.subordinateCertCount || 0);
+        subBtn.title = `มีลูกน้องกำกับดูแล ${ceFormatNumber(childSubCount)} คน` + (childSubCert > 0 ? ` (มีในระบบ CS 2.0: ${ceFormatNumber(childSubCert)} คน)` : "") + " — คลิกเพื่อดูรายชื่อ";
+        subBtn.innerHTML = ceCreateUsersIconSvg(12) + `<span>${ceFormatNumber(childSubCount)}</span>`;
+        subBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          void openCeSubListModal(emp, { pushHistory: true });
+        });
+        nameRow.appendChild(subBtn);
+      }
       if (certInfo.inRecertify) {
         const chip = document.createElement("span");
         chip.className = "company-recert-chip";
@@ -4686,12 +4747,28 @@
       tbody.appendChild(tr);
     });
   }
-  async function openCeSubListModal(emp) {
+  async function openCeSubListModal(emp, opts) {
     const modal = optEl("ceSubListModal");
     if (!modal || !emp) return;
     const seq = ++ceSubListFetchSeq;
+    const isPush = Boolean(opts && opts.pushHistory);
+    const isFromHistory = Boolean(opts && opts.fromHistory);
+    if (isPush && ceSubListActiveEmp) {
+      const targetEn = String(emp.en || "").toUpperCase();
+      const existIdx = targetEn ? ceSubListHistory.findIndex((h) => String(h && h.en || "").toUpperCase() === targetEn) : -1;
+      if (existIdx >= 0) {
+        ceSubListHistory = ceSubListHistory.slice(0, existIdx);
+      } else {
+        ceSubListHistory.push(ceSubListActiveEmp);
+      }
+    } else if (!isFromHistory) {
+      ceSubListHistory = [];
+    }
     ceSubListActiveEmp = emp;
     ceSubListRows = [];
+    renderCeSubListNav();
+    const wrapEl = modal.querySelector(".ce-sublist-table-wrap");
+    if (wrapEl) wrapEl.scrollTop = 0;
     const supLabels = Array.isArray(emp.subordinateSupLabels) ? emp.subordinateSupLabels.filter(Boolean) : [];
     const avatarWrap = optEl("ceSubListAvatarWrap");
     if (avatarWrap) {
@@ -4791,6 +4868,8 @@
     if (modal) modal.classList.remove("active");
     ceSubListActiveEmp = null;
     ceSubListRows = [];
+    ceSubListHistory = [];
+    renderCeSubListNav();
   }
   function ceFilterMainBySupervisor(supLabels) {
     if (!Array.isArray(supLabels) || supLabels.length === 0) return;
@@ -5197,6 +5276,12 @@
           empSearch.value = targetEn;
           searchEmployees();
         }
+      });
+    }
+    const ceSubListBackBtn = optEl("ceSubListBackBtn");
+    if (ceSubListBackBtn) {
+      ceSubListBackBtn.addEventListener("click", () => {
+        goBackCeSubListModal();
       });
     }
     const ceSubListModalEl = optEl("ceSubListModal");
