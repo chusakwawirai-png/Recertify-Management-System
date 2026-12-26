@@ -688,6 +688,14 @@ if ($action === 'logout' && $method === 'POST') {
     api_send_json(array('ok' => true), 200, 'OK');
 }
 
+if ($action === 'me') {
+    $session = api_require_auth($db);
+    $username = $session['username'];
+    api_send_json(array(
+        'user' => api_sanitize_user($username, $db['users'][$username])
+    ), 200, 'OK');
+}
+
 if ($action === 'data') {
     $session = api_require_auth($db);
     api_output_full_data($db, $session['role']);

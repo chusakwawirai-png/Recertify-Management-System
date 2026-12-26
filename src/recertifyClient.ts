@@ -77,7 +77,7 @@ const DEFAULT_LISTS: ListsData = {
   supervisors: [],
 };
 
-// In-memory session state (never stored in localStorage/sessionStorage)
+// Session token persisted in localStorage so F5 reloads stay logged in (validated server-side via /api/auth/me)
 let authToken: string | null = null;
 let eventStreamAbort: AbortController | null = null;
 let reconnectTimer: number | null = null;
@@ -498,11 +498,97 @@ async function startEventStream(): Promise<void> {
   }
 }
 
+const AUTH_TOKEN_KEY = 'cs2_auth_token';
+const ACTIVE_PAGE_KEY = 'cs2_active_page';
+
+function getStoredToken(): string {
+  try {
+    return window.localStorage.getItem(AUTH_TOKEN_KEY) || window.sessionStorage.getItem(AUTH_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function saveStoredToken(token: string): void {
+  try {
+    if (token) window.localStorage.setItem(AUTH_TOKEN_KEY, token);
+    else window.localStorage.removeItem(AUTH_TOKEN_KEY);
+  } catch {
+    try {
+      if (token) window.sessionStorage.setItem(AUTH_TOKEN_KEY, token);
+      else window.sessionStorage.removeItem(AUTH_TOKEN_KEY);
+    } catch {
+      // ignore storage quota / privacy mode errors
+    }
+  }
+}
+
+function clearStoredSession(): void {
+  try {
+    window.localStorage.removeItem(AUTH_TOKEN_KEY);
+    window.localStorage.removeItem(ACTIVE_PAGE_KEY);
+  } catch {
+    // ignore
+  }
+  try {
+    window.sessionStorage.removeItem(AUTH_TOKEN_KEY);
+    window.sessionStorage.removeItem(ACTIVE_PAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function getStoredActivePage(): string {
+  try {
+    return window.localStorage.getItem(ACTIVE_PAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function saveActivePage(pageName: string): void {
+  try {
+    if (pageName) window.localStorage.setItem(ACTIVE_PAGE_KEY, pageName);
+  } catch {
+    // ignore
+  }
+}
+
+async function tryRestoreSession(): Promise<boolean> {
+  const savedToken = getStoredToken();
+  if (!savedToken) return false;
+  try {
+    const res = await fetch('/api/auth/me', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${savedToken}` },
+    });
+    if (res.status === 401 || res.status === 403) {
+      clearStoredSession();
+      return false;
+    }
+    if (!res.ok) return false;
+    const data = (await res.json()) as { user?: UserRecord & { username?: string } };
+    if (data?.user?.username) {
+      enterApp(data.user.username, data.user, savedToken, true);
+      return true;
+    }
+    clearStoredSession();
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 // Auth UI helpers
-async function checkAuthStatus(): Promise<void> {
+async function checkAuthStatus(skipRestore = false): Promise<void> {
   const setupForm = optEl<HTMLFormElement>('setupForm');
   const loginForm = optEl<HTMLFormElement>('loginForm');
   if (!setupForm || !loginForm) return;
+
+  if (!skipRestore && getStoredToken()) {
+    const restored = await tryRestoreSession();
+    if (restored) return;
+  }
 
   try {
     const status = await apiRequest<{ needsSetup: boolean }>('/api/auth/status');
@@ -519,8 +605,9 @@ async function checkAuthStatus(): Promise<void> {
   }
 }
 
-function enterApp(username: string, userData: UserRecord, token: string): void {
+function enterApp(username: string, userData: UserRecord, token: string, isRestore = false): void {
   authToken = token;
+  saveStoredToken(token);
   currentUser = username;
   currentUserRole = userData.role;
 
@@ -539,18 +626,27 @@ function enterApp(username: string, userData: UserRecord, token: string): void {
   el<HTMLElement>('appContainer').style.display = 'block';
 
   updateUIBasedOnRole();
+  const targetPage = isRestore ? getStoredActivePage() : '';
+  if (targetPage && targetPage !== 'dashboard') {
+    const tab = document.querySelector<HTMLElement>(`[data-page="${targetPage}"]`);
+    const pageEl = optEl<HTMLElement>(targetPage);
+    if (tab && pageEl && tab.style.display !== 'none') {
+      switchPage(targetPage);
+    }
+  }
   void fetchAllData().then(() => startEventStream());
 }
 
 function handleForceLogout(): void {
   stopEventStream();
+  clearStoredSession();
   authToken = null;
   currentUser = null;
   currentUserRole = null;
   el<HTMLElement>('loginContainer').style.display = 'flex';
   el<HTMLElement>('appContainer').style.display = 'none';
   el<HTMLFormElement>('loginForm').reset();
-  void checkAuthStatus();
+  void checkAuthStatus(true);
 }
 
 async function logout(): Promise<void> {
@@ -2458,6 +2554,7 @@ function switchPage(pageName: string): void {
 
   document.querySelectorAll('.page').forEach((page) => page.classList.remove('active'));
   optEl<HTMLElement>(pageName)?.classList.add('active');
+  saveActivePage(pageName);
 
   if (pageName === 'employees') {
     employeesPage = 1;

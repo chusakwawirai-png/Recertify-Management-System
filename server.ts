@@ -811,6 +811,17 @@ app.post('/api/auth/logout', requireAuth, async (req: AuthenticatedRequest, res)
   res.json({ ok: true });
 });
 
+// Verify current session token on page reload
+app.get('/api/auth/me', requireAuth, (req: AuthenticatedRequest, res) => {
+  const username = req.session?.username || '';
+  const record = username ? db.users[username] : undefined;
+  if (!username || !record) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+  res.json({ user: sanitizeUserRecord(username, record) });
+});
+
 // Real-time event stream (Bearer token header via fetch streaming)
 app.get('/api/events', requireAuth, (req: AuthenticatedRequest, res) => {
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');

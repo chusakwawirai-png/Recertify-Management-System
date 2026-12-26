@@ -73,6 +73,7 @@
       options: { ...options, method: "POST", body: JSON.stringify({ ...bodyObj || {}, ...extra }) }
     });
     if (url === "/api/auth/status") return { url: "api.php?action=auth_status", options: { ...options, method: "GET" } };
+    if (url === "/api/auth/me") return { url: "api.php?action=me", options: { ...options, method: "GET" } };
     if (url === "/api/auth/setup") return postWith("setup");
     if (url === "/api/auth/login") return postWith("login");
     if (url === "/api/auth/logout") return postWith("logout");
@@ -370,10 +371,86 @@
       }
     }, 8e3);
   }
-  async function checkAuthStatus() {
+  var AUTH_TOKEN_KEY = "cs2_auth_token";
+  var ACTIVE_PAGE_KEY = "cs2_active_page";
+  function getStoredToken() {
+    try {
+      return window.localStorage.getItem(AUTH_TOKEN_KEY) || window.sessionStorage.getItem(AUTH_TOKEN_KEY) || "";
+    } catch (e) {
+      return "";
+    }
+  }
+  function saveStoredToken(token) {
+    try {
+      if (token) window.localStorage.setItem(AUTH_TOKEN_KEY, token);
+      else window.localStorage.removeItem(AUTH_TOKEN_KEY);
+    } catch (e) {
+      try {
+        if (token) window.sessionStorage.setItem(AUTH_TOKEN_KEY, token);
+        else window.sessionStorage.removeItem(AUTH_TOKEN_KEY);
+      } catch (e2) {
+      }
+    }
+  }
+  function clearStoredSession() {
+    try {
+      window.localStorage.removeItem(AUTH_TOKEN_KEY);
+      window.localStorage.removeItem(ACTIVE_PAGE_KEY);
+    } catch (e) {
+    }
+    try {
+      window.sessionStorage.removeItem(AUTH_TOKEN_KEY);
+      window.sessionStorage.removeItem(ACTIVE_PAGE_KEY);
+    } catch (e) {
+    }
+  }
+  function getStoredActivePage() {
+    try {
+      return window.localStorage.getItem(ACTIVE_PAGE_KEY) || "";
+    } catch (e) {
+      return "";
+    }
+  }
+  function saveActivePage(pageName) {
+    try {
+      if (pageName) window.localStorage.setItem(ACTIVE_PAGE_KEY, pageName);
+    } catch (e) {
+    }
+  }
+  async function tryRestoreSession() {
+    const savedToken = getStoredToken();
+    if (!savedToken) return false;
+    try {
+      const headers = new Headers();
+      headers.set("Authorization", `Bearer ${savedToken}`);
+      headers.set("X-Auth-Token", savedToken);
+      const res = await fetch("api.php?action=me", { method: "GET", headers });
+      if (res.status === 401 || res.status === 403) {
+        clearStoredSession();
+        return false;
+      }
+      if (!res.ok) return false;
+      const text = await res.text();
+      if (!text) return false;
+      const data = JSON.parse(text);
+      if (data && data.user && data.user.username) {
+        enterApp(data.user.username, data.user, savedToken, true);
+        return true;
+      }
+      clearStoredSession();
+      return false;
+    } catch (e) {
+      return false;
+    }
+  }
+  async function checkAuthStatus(skipRestore) {
     const setupForm = optEl("setupForm");
     const loginForm = optEl("loginForm");
     if (!setupForm || !loginForm) return;
+    if (!skipRestore && getStoredToken()) {
+      const restored = await tryRestoreSession();
+      if (restored) return;
+    }
     try {
       const status = await apiRequest("/api/auth/status");
       if (status.dbError) {
@@ -396,8 +473,9 @@
       loginForm.style.display = "block";
     }
   }
-  function enterApp(username, userData, token) {
+  function enterApp(username, userData, token, isRestore) {
     authToken = token;
+    saveStoredToken(token);
     currentUser = username;
     currentUserRole = userData.role;
     const roleDisplayNames = {
@@ -412,17 +490,26 @@
     el("loginContainer").style.display = "none";
     el("appContainer").style.display = "block";
     updateUIBasedOnRole();
+    const targetPage = isRestore ? getStoredActivePage() : "";
+    if (targetPage && targetPage !== "dashboard") {
+      const tab = document.querySelector(`[data-page="${targetPage}"]`);
+      const pageEl = optEl(targetPage);
+      if (tab && pageEl && tab.style.display !== "none") {
+        switchPage(targetPage);
+      }
+    }
     void fetchAllData().then(() => startEventStream());
   }
   function handleForceLogout() {
     stopEventStream();
+    clearStoredSession();
     authToken = null;
     currentUser = null;
     currentUserRole = null;
     el("loginContainer").style.display = "flex";
     el("appContainer").style.display = "none";
     el("loginForm").reset();
-    void checkAuthStatus();
+    void checkAuthStatus(true);
   }
   async function logout() {
     try {
@@ -2031,6 +2118,7 @@
     (_a = document.querySelector(`[data-page="${pageName}"]`)) == null ? void 0 : _a.classList.add("active");
     document.querySelectorAll(".page").forEach((page) => page.classList.remove("active"));
     (_b = optEl(pageName)) == null ? void 0 : _b.classList.add("active");
+    saveActivePage(pageName);
     if (pageName === "employees") {
       employeesPage = 1;
       updateEmployeesTable();
