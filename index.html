@@ -835,9 +835,9 @@
                                         <th class="sortable" data-ce-sort="doh" style="width: 112px;">Employ <span class="company-sort-ind">↕</span></th>
                                         <th class="sortable" data-ce-sort="workingYears" style="width: 100px;">Working <span class="company-sort-ind">↕</span></th>
                                         <th class="sortable" data-ce-sort="dept" style="width: 86px;">Dept <span class="company-sort-ind">↕</span></th>
-                                        <th class="sortable" data-ce-sort="certify" style="width: 96px;">Certify <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="certify" style="width: 112px;">Certify <span class="company-sort-ind">↕</span></th>
                                         <th class="sortable" data-ce-sort="expireDate" style="width: 98px;">Expire Date <span class="company-sort-ind">↕</span></th>
-                                        <th class="sortable" data-ce-sort="daysLeft" style="width: 108px;">Days Left <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="daysLeft" style="width: 148px;">Days Left <span class="company-sort-ind">↕</span></th>
                                     </tr>
                                 </thead>
                                 <tbody id="companyEmployeesBody"></tbody>
@@ -1153,6 +1153,62 @@
                 <button type="button" id="ceModalCopyBtn" class="company-action-btn">📋 คัดลอก E/N</button>
                 <button type="button" id="ceModalAddRecertBtn" class="company-action-btn" style="border-color: #10b981; color: #047857;">➕ เพิ่มเข้า Recertify</button>
                 <button type="button" id="ceModalRecertBtn" class="company-action-btn primary">🔍 เช็คในระบบ Recertify</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Company Multi-Cert List Modal (+1 / +N) -->
+    <div id="ceCertListModal" class="modal">
+        <div class="modal-content">
+            <div class="ce-certlist-topbar">
+                <div class="ce-certlist-head">
+                    <div id="ceCertListAvatarWrap"></div>
+                    <div style="min-width: 0;">
+                        <h3 class="ce-certlist-title">
+                            <span>🛡️ รายการ Certify ทั้งหมด</span>
+                            <span id="ceCertListCountBadge" class="ce-modal-badge recert">0 รายการ</span>
+                        </h3>
+                        <div id="ceCertListSub" class="ce-certlist-sub">-</div>
+                    </div>
+                </div>
+                <button type="button" class="ce-modal-close" onclick="closeCeCertListModal()" aria-label="Close">&times;</button>
+            </div>
+            <div class="ce-certlist-body">
+                <div class="ce-certlist-stats">
+                    <div class="ce-certlist-stat st-active">
+                        <span class="ce-certlist-stat-label">✅ Active</span>
+                        <span id="ceCertListActive" class="ce-certlist-stat-val">0</span>
+                    </div>
+                    <div class="ce-certlist-stat st-warn">
+                        <span class="ce-certlist-stat-label">⏳ Expiring Soon</span>
+                        <span id="ceCertListWarn" class="ce-certlist-stat-val">0</span>
+                    </div>
+                    <div class="ce-certlist-stat st-expired">
+                        <span class="ce-certlist-stat-label">⚠️ Expired</span>
+                        <span id="ceCertListExpired" class="ce-certlist-stat-val">0</span>
+                    </div>
+                </div>
+                <div class="ce-certlist-table-wrap">
+                    <table class="ce-certlist-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 44px;">#</th>
+                                <th>Certify</th>
+                                <th>Site</th>
+                                <th>Line</th>
+                                <th>Expire Date</th>
+                                <th>Days Left</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ceCertListBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="ce-certlist-footer">
+                <button type="button" id="ceCertListDetailBtn" class="company-action-btn">👤 ดูข้อมูลพนักงาน</button>
+                <button type="button" id="ceCertListRecertBtn" class="company-action-btn primary">🔍 เช็คในระบบ Recertify</button>
+                <button type="button" class="company-action-btn" onclick="closeCeCertListModal()">ปิด</button>
             </div>
         </div>
     </div>

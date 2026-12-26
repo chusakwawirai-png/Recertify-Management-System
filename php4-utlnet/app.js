@@ -1136,6 +1136,11 @@
         closeAllMultiDropdowns();
         const alertModal = optEl("siteAlertModal");
         if (alertModal && alertModal.classList.contains("active")) closeSiteAlertModal();
+        const ceCertModal = optEl("ceCertListModal");
+        if (ceCertModal && ceCertModal.classList.contains("active")) {
+          closeCeCertListModal();
+          return;
+        }
         const ceModal = optEl("companyEmpModal");
         if (ceModal && ceModal.classList.contains("active")) closeCompanyEmpModal();
         const ceSupList = optEl("companySupList");
@@ -2791,6 +2796,7 @@
       openStatusDetailModal,
       openCurrentUserProfile,
       closeCompanyEmpModal,
+      closeCeCertListModal,
       autoFillFromCompanyData
     });
     initCompanyEmployeesUI();
@@ -3326,18 +3332,22 @@
       certRecords: records
     };
   }
-  function ceBuildDaysLeftPillHtml(daysLeft, status) {
+  function ceBuildDaysLeftPillHtml(daysLeft, status, certifyName) {
     if (daysLeft === null || daysLeft === undefined || Number.isNaN(Number(daysLeft))) {
       return '<span class="company-days-pill d-na">-</span>';
     }
     const d = Number(daysLeft);
+    const certLabel = String(certifyName || "").trim();
+    const certTagHtml = certLabel
+      ? `<span class="ce-days-cert-tag ${escapeHtml(getRecertifyClass(certLabel))}">${escapeHtml(certLabel)}</span>`
+      : "";
     if (d < 0) {
-      return `<span class="company-days-pill d-expired" title="${escapeHtml(status || "Expired")}"><span class="company-days-dot"></span>Expired (${d}d)</span>`;
+      return `<span class="company-days-pill d-expired" title="${escapeHtml((certLabel ? certLabel + ": " : "") + (status || "Expired"))}"><span class="company-days-dot"></span>${certTagHtml}<span>Expired (${d}d)</span></span>`;
     }
     if (d <= 30) {
-      return `<span class="company-days-pill d-warn" title="${escapeHtml(status || "Expiring Soon")}"><span class="company-days-dot"></span>${d}d left</span>`;
+      return `<span class="company-days-pill d-warn" title="${escapeHtml((certLabel ? certLabel + ": " : "") + (status || "Expiring Soon"))}"><span class="company-days-dot"></span>${certTagHtml}<span>${d}d left</span></span>`;
     }
-    return `<span class="company-days-pill d-active" title="${escapeHtml(status || "Active")}"><span class="company-days-dot"></span>${d}d</span>`;
+    return `<span class="company-days-pill d-active" title="${escapeHtml((certLabel ? certLabel + ": " : "") + (status || "Active"))}"><span class="company-days-dot"></span>${certTagHtml}<span>${d}d</span></span>`;
   }
   function ceSyncClearButtons() {
     const sIn = optEl("companySearchInput");
@@ -3593,14 +3603,19 @@
       const tdCert = document.createElement("td");
       if (certInfo.certify) {
         const cBadge = document.createElement("span");
-        cBadge.className = "company-certify-badge";
+        cBadge.className = "company-certify-badge " + getRecertifyClass(certInfo.certify);
         cBadge.textContent = certInfo.certify;
         tdCert.appendChild(cBadge);
         if (certInfo.certCount > 1) {
-          const extra = document.createElement("span");
+          const extra = document.createElement("button");
+          extra.type = "button";
           extra.className = "company-cert-extra";
           extra.textContent = `+${certInfo.certCount - 1}`;
-          extra.title = `มีทั้งหมด ${certInfo.certCount} รายการในระบบ Certification System 2.0`;
+          extra.title = `คลิกดูรายการ Certify ทั้งหมด (${certInfo.certCount} รายการ)`;
+          extra.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            openCeCertListModal(emp, certInfo);
+          });
           tdCert.appendChild(extra);
         }
       } else {
@@ -3618,7 +3633,7 @@
       }
       tr.appendChild(tdExp);
       const tdDays = document.createElement("td");
-      tdDays.innerHTML = ceBuildDaysLeftPillHtml(certInfo.daysLeft, certInfo.status);
+      tdDays.innerHTML = ceBuildDaysLeftPillHtml(certInfo.daysLeft, certInfo.status, certInfo.certify);
       tr.appendChild(tdDays);
       tbody.appendChild(tr);
     });
@@ -3892,9 +3907,13 @@
     const daysEl = optEl("ceModalDaysLeft");
     if (certEl) {
       if (certInfo.certRecords.length > 1) {
-        certEl.innerHTML = `<div class="ce-cert-stack">${certInfo.certRecords.map((r) => `<span class="company-certify-badge">${escapeHtml(r.certify || "N/A")}</span>`).join("")}</div>`;
+        certEl.innerHTML = `<div class="ce-cert-stack">${certInfo.certRecords.map((r) => `<span class="company-certify-badge ${escapeHtml(getRecertifyClass(r.certify))}">${escapeHtml(r.certify || "N/A")}</span>`).join("")}<button type="button" class="ce-cert-more-link" id="ceModalViewAllCertsBtn">📋 ดูทั้งหมด (${certInfo.certRecords.length})</button></div>`;
+        const viewAllBtn = optEl("ceModalViewAllCertsBtn");
+        if (viewAllBtn) {
+          viewAllBtn.addEventListener("click", () => openCeCertListModal(emp, certInfo));
+        }
       } else if (certInfo.certify) {
-        certEl.innerHTML = `<span class="company-certify-badge">${escapeHtml(certInfo.certify)}</span>`;
+        certEl.innerHTML = `<span class="company-certify-badge ${escapeHtml(getRecertifyClass(certInfo.certify))}">${escapeHtml(certInfo.certify)}</span>`;
       } else {
         certEl.innerHTML = '<span class="ce-muted-cell">ยังไม่มีข้อมูลในระบบ Certification System 2.0</span>';
       }
@@ -3910,9 +3929,9 @@
     }
     if (daysEl) {
       if (certInfo.certRecords.length > 1) {
-        daysEl.innerHTML = `<div class="ce-cert-stack">${certInfo.certRecords.map((r) => ceBuildDaysLeftPillHtml(r.daysLeft, r.status)).join("")}</div>`;
+        daysEl.innerHTML = `<div class="ce-cert-stack">${certInfo.certRecords.map((r) => ceBuildDaysLeftPillHtml(r.daysLeft, r.status, r.certify)).join("")}</div>`;
       } else {
-        daysEl.innerHTML = ceBuildDaysLeftPillHtml(certInfo.daysLeft, certInfo.status);
+        daysEl.innerHTML = ceBuildDaysLeftPillHtml(certInfo.daysLeft, certInfo.status, certInfo.certify);
       }
     }
     modal.classList.add("active");
@@ -3921,6 +3940,80 @@
     const modal = optEl("companyEmpModal");
     if (modal) modal.classList.remove("active");
     companyActiveEmp = null;
+  }
+  var ceCertListActiveEmp = null;
+  function openCeCertListModal(emp, certInfoInput) {
+    const modal = optEl("ceCertListModal");
+    if (!modal || !emp) return;
+    const certInfo = certInfoInput || ceResolveCertInfo(emp);
+    ceCertListActiveEmp = emp;
+    const avatarWrap = optEl("ceCertListAvatarWrap");
+    if (avatarWrap) {
+      avatarWrap.innerHTML = "";
+      const initials = ceGetInitials(emp.name, emp.en);
+      const safePic = sanitizeImageUrl(emp.picture || "", "");
+      if (safePic) {
+        const img = document.createElement("img");
+        img.className = "ce-certlist-avatar";
+        img.src = safePic;
+        img.alt = emp.name || emp.en || "";
+        img.referrerPolicy = "no-referrer";
+        ceAttachAvatarFallback(img, initials, "ce-certlist-avatar-fb");
+        avatarWrap.appendChild(img);
+      } else {
+        const fb = document.createElement("div");
+        fb.className = "ce-certlist-avatar-fb";
+        fb.textContent = initials;
+        avatarWrap.appendChild(fb);
+      }
+    }
+    const countBadge = optEl("ceCertListCountBadge");
+    if (countBadge) countBadge.textContent = `${certInfo.certRecords.length} รายการ`;
+    const subEl = optEl("ceCertListSub");
+    if (subEl) {
+      subEl.textContent = `${emp.name || "-"}${emp.en ? " • E/N " + emp.en : ""}${emp.dept ? " • " + emp.dept : ""}`;
+    }
+    let cntActive = 0;
+    let cntWarn = 0;
+    let cntExpired = 0;
+    certInfo.certRecords.forEach((r) => {
+      if (r.status === "Expired") cntExpired++;
+      else if (r.status === "Expiring Soon") cntWarn++;
+      else if (r.status === "Active") cntActive++;
+    });
+    if (optEl("ceCertListActive")) optEl("ceCertListActive").textContent = String(cntActive);
+    if (optEl("ceCertListWarn")) optEl("ceCertListWarn").textContent = String(cntWarn);
+    if (optEl("ceCertListExpired")) optEl("ceCertListExpired").textContent = String(cntExpired);
+    const tbody = optEl("ceCertListBody");
+    if (tbody) {
+      if (certInfo.certRecords.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="padding:1.25rem;color:#94a3b8;">ไม่พบรายการ Certify ในระบบ Certification System 2.0</td></tr>';
+      } else {
+        tbody.innerHTML = certInfo.certRecords.map((r, idx) => {
+          const st = r.status || (r.daysLeft !== null && r.daysLeft !== void 0 ? getStatus(r.daysLeft) : "");
+          const stClass = st === "Expired" ? "expired" : st === "Expiring Soon" ? "expiring" : "active";
+          const statusHtml = st ? `<span class="status-badge status-${stClass}">${escapeHtml(st)}</span>` : '<span class="ce-muted-cell">-</span>';
+          const certHtml = r.certify
+            ? `<span class="company-certify-badge ${escapeHtml(getRecertifyClass(r.certify))}">${escapeHtml(r.certify)}</span>`
+            : '<span class="ce-muted-cell">-</span>';
+          return `<tr>
+            <td>${idx + 1}</td>
+            <td>${certHtml}</td>
+            <td>${escapeHtml(r.site || "-")}</td>
+            <td>${escapeHtml(r.line || "-")}</td>
+            <td><span class="company-expire-text">${escapeHtml(r.expireDate || "-")}</span></td>
+            <td>${ceBuildDaysLeftPillHtml(r.daysLeft, st, r.certify)}</td>
+            <td>${statusHtml}</td>
+          </tr>`;
+        }).join("");
+      }
+    }
+    modal.classList.add("active");
+  }
+  function closeCeCertListModal() {
+    const modal = optEl("ceCertListModal");
+    if (modal) modal.classList.remove("active");
+    ceCertListActiveEmp = null;
   }
   function copyTextSafe(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -4100,6 +4193,36 @@
       recertBtn.addEventListener("click", () => {
         if (!companyActiveEmp || !companyActiveEmp.en) return;
         const targetEn = companyActiveEmp.en;
+        closeCompanyEmpModal();
+        switchPage("employees");
+        const empSearch = optEl("searchInput");
+        if (empSearch) {
+          empSearch.value = targetEn;
+          searchEmployees();
+        }
+      });
+    }
+    const ceCertListModalEl = optEl("ceCertListModal");
+    if (ceCertListModalEl) {
+      ceCertListModalEl.addEventListener("click", (e) => {
+        if (e.target === ceCertListModalEl) closeCeCertListModal();
+      });
+    }
+    const ceCertListDetailBtn = optEl("ceCertListDetailBtn");
+    if (ceCertListDetailBtn) {
+      ceCertListDetailBtn.addEventListener("click", () => {
+        const empSnap = ceCertListActiveEmp;
+        if (!empSnap) return;
+        closeCeCertListModal();
+        openCompanyEmpModal(empSnap);
+      });
+    }
+    const ceCertListRecertBtn = optEl("ceCertListRecertBtn");
+    if (ceCertListRecertBtn) {
+      ceCertListRecertBtn.addEventListener("click", () => {
+        if (!ceCertListActiveEmp || !ceCertListActiveEmp.en) return;
+        const targetEn = ceCertListActiveEmp.en;
+        closeCeCertListModal();
         closeCompanyEmpModal();
         switchPage("employees");
         const empSearch = optEl("searchInput");

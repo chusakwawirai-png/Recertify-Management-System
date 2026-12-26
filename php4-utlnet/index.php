@@ -1134,27 +1134,255 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             display: inline-flex;
             align-items: center;
             gap: 0.25rem;
-            padding: 0.14rem 0.48rem;
-            border-radius: 8px;
-            font-size: 0.69rem;
-            font-weight: 800;
-            background: linear-gradient(135deg, #eef2ff 0%, #f3e8ff 100%);
-            color: #4338ca;
-            border: 1px solid #c4b5fd;
+            padding: 0.17rem 0.54rem !important;
+            border-radius: 7px !important;
+            font-size: 0.69rem !important;
+            font-weight: 800 !important;
             white-space: nowrap;
-            letter-spacing: 0.01em;
+            letter-spacing: 0.02em;
+            line-height: 1.25;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
         }
 
         .company-cert-extra {
-            display: inline-block;
-            margin-left: 0.2rem;
-            padding: 0.04rem 0.32rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-left: 0.28rem;
+            padding: 0.1rem 0.42rem;
             border-radius: 999px;
-            font-size: 0.62rem;
+            border: 1.5px solid #c7d2fe;
+            font-size: 0.63rem;
             font-weight: 800;
-            background: #4f46e5;
+            background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
             color: #fff;
             vertical-align: middle;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.28);
+            transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+        }
+
+        .company-cert-extra:hover {
+            transform: translateY(-1px) scale(1.08);
+            background: linear-gradient(135deg, #4338ca 0%, #4f46e5 100%);
+            box-shadow: 0 5px 12px rgba(79, 70, 229, 0.42);
+        }
+
+        .company-cert-extra:active {
+            transform: scale(0.96);
+        }
+
+        .ce-days-cert-tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.06rem 0.36rem !important;
+            border-radius: 5px !important;
+            font-size: 0.6rem !important;
+            font-weight: 800 !important;
+            letter-spacing: 0.02em;
+            line-height: 1.25;
+            white-space: nowrap;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+        }
+
+        /* Company Multi-Cert List Pop-up (+1 / +N) */
+        #ceCertListModal {
+            z-index: 1500;
+        }
+
+        #ceCertListModal .modal-content {
+            max-width: 780px;
+            width: 94%;
+            padding: 0;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 24px 64px rgba(15, 23, 42, 0.32);
+            border: 1px solid rgba(99, 102, 241, 0.24);
+            animation: ceModalPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        @keyframes ceModalPop {
+            from { opacity: 0; transform: translateY(12px) scale(0.96); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .ce-certlist-topbar {
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #065f46 100%);
+            color: #fff;
+            padding: 1rem 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.85rem;
+        }
+
+        .ce-certlist-head {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            min-width: 0;
+        }
+
+        .ce-certlist-avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            object-fit: cover;
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            flex-shrink: 0;
+            background: rgba(255, 255, 255, 0.16);
+        }
+
+        .ce-certlist-avatar-fb {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 0.95rem;
+            color: #fff;
+            background: rgba(255, 255, 255, 0.22);
+            border: 2px solid rgba(255, 255, 255, 0.45);
+            flex-shrink: 0;
+        }
+
+        .ce-certlist-title {
+            margin: 0;
+            font-size: 1.02rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            flex-wrap: wrap;
+        }
+
+        .ce-certlist-sub {
+            font-size: 0.8rem;
+            opacity: 0.9;
+            margin-top: 0.14rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .ce-certlist-body {
+            padding: 1.1rem 1.25rem;
+            background: #f8fafc;
+        }
+
+        .ce-certlist-stats {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.65rem;
+            margin-bottom: 0.95rem;
+        }
+
+        .ce-certlist-stat {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 0.6rem 0.8rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        }
+
+        .ce-certlist-stat-label {
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: #475569;
+        }
+
+        .ce-certlist-stat-val {
+            font-size: 1.08rem;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .ce-certlist-stat.st-active .ce-certlist-stat-val { color: #16a34a; }
+        .ce-certlist-stat.st-warn .ce-certlist-stat-val { color: #d97706; }
+        .ce-certlist-stat.st-expired .ce-certlist-stat-val { color: #dc2626; }
+
+        .ce-certlist-table-wrap {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            overflow-x: auto;
+            max-height: 52vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+        }
+
+        .ce-certlist-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 580px;
+            font-size: 0.8rem;
+        }
+
+        .ce-certlist-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.74rem;
+            padding: 0.56rem 0.65rem;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .ce-certlist-table tbody td {
+            padding: 0.58rem 0.65rem;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: center;
+            vertical-align: middle;
+            color: #1e293b;
+            font-weight: 600;
+        }
+
+        .ce-certlist-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .ce-certlist-table tbody tr:hover td {
+            background: #eef2ff;
+        }
+
+        .ce-certlist-footer {
+            padding: 0.85rem 1.25rem;
+            background: #fff;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 0.55rem;
+            flex-wrap: wrap;
+        }
+
+        .ce-cert-more-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.14rem 0.48rem;
+            border-radius: 999px;
+            border: 1px solid #a5b4fc;
+            background: #eef2ff;
+            color: #3730a3;
+            font-size: 0.67rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all 0.16s ease;
+        }
+
+        .ce-cert-more-link:hover {
+            background: #4f46e5;
+            color: #fff;
+            border-color: #4f46e5;
         }
 
         .company-expire-text {
@@ -4969,9 +5197,9 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                                         <th class="sortable" data-ce-sort="doh" style="width: 112px;">Employ <span class="company-sort-ind">↕</span></th>
                                         <th class="sortable" data-ce-sort="workingYears" style="width: 100px;">Working <span class="company-sort-ind">↕</span></th>
                                         <th class="sortable" data-ce-sort="dept" style="width: 86px;">Dept <span class="company-sort-ind">↕</span></th>
-                                        <th class="sortable" data-ce-sort="certify" style="width: 96px;">Certify <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="certify" style="width: 112px;">Certify <span class="company-sort-ind">↕</span></th>
                                         <th class="sortable" data-ce-sort="expireDate" style="width: 98px;">Expire Date <span class="company-sort-ind">↕</span></th>
-                                        <th class="sortable" data-ce-sort="daysLeft" style="width: 108px;">Days Left <span class="company-sort-ind">↕</span></th>
+                                        <th class="sortable" data-ce-sort="daysLeft" style="width: 148px;">Days Left <span class="company-sort-ind">↕</span></th>
                                     </tr>
                                 </thead>
                                 <tbody id="companyEmployeesBody"></tbody>
@@ -5287,6 +5515,62 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 <button type="button" id="ceModalCopyBtn" class="company-action-btn">📋 คัดลอก E/N</button>
                 <button type="button" id="ceModalAddRecertBtn" class="company-action-btn" style="border-color: #10b981; color: #047857;">➕ เพิ่มเข้า Recertify</button>
                 <button type="button" id="ceModalRecertBtn" class="company-action-btn primary">🔍 เช็คในระบบ Recertify</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Company Multi-Cert List Modal (+1 / +N) -->
+    <div id="ceCertListModal" class="modal">
+        <div class="modal-content">
+            <div class="ce-certlist-topbar">
+                <div class="ce-certlist-head">
+                    <div id="ceCertListAvatarWrap"></div>
+                    <div style="min-width: 0;">
+                        <h3 class="ce-certlist-title">
+                            <span>🛡️ รายการ Certify ทั้งหมด</span>
+                            <span id="ceCertListCountBadge" class="ce-modal-badge recert">0 รายการ</span>
+                        </h3>
+                        <div id="ceCertListSub" class="ce-certlist-sub">-</div>
+                    </div>
+                </div>
+                <button type="button" class="ce-modal-close" onclick="closeCeCertListModal()" aria-label="Close">&times;</button>
+            </div>
+            <div class="ce-certlist-body">
+                <div class="ce-certlist-stats">
+                    <div class="ce-certlist-stat st-active">
+                        <span class="ce-certlist-stat-label">✅ Active</span>
+                        <span id="ceCertListActive" class="ce-certlist-stat-val">0</span>
+                    </div>
+                    <div class="ce-certlist-stat st-warn">
+                        <span class="ce-certlist-stat-label">⏳ Expiring Soon</span>
+                        <span id="ceCertListWarn" class="ce-certlist-stat-val">0</span>
+                    </div>
+                    <div class="ce-certlist-stat st-expired">
+                        <span class="ce-certlist-stat-label">⚠️ Expired</span>
+                        <span id="ceCertListExpired" class="ce-certlist-stat-val">0</span>
+                    </div>
+                </div>
+                <div class="ce-certlist-table-wrap">
+                    <table class="ce-certlist-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 44px;">#</th>
+                                <th>Certify</th>
+                                <th>Site</th>
+                                <th>Line</th>
+                                <th>Expire Date</th>
+                                <th>Days Left</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ceCertListBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="ce-certlist-footer">
+                <button type="button" id="ceCertListDetailBtn" class="company-action-btn">👤 ดูข้อมูลพนักงาน</button>
+                <button type="button" id="ceCertListRecertBtn" class="company-action-btn primary">🔍 เช็คในระบบ Recertify</button>
+                <button type="button" class="company-action-btn" onclick="closeCeCertListModal()">ปิด</button>
             </div>
         </div>
     </div>
