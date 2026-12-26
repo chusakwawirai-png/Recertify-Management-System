@@ -759,18 +759,54 @@
                                     </div>
                                 </div>
                                 <div class="company-field">
-                                    <label for="companySupInput">Sup Code</label>
-                                    <div class="company-input-wrap" id="companySupWrap">
-                                        <input type="text" id="companySupInput" class="company-input" placeholder="Type or select Supervisor..." autocomplete="off">
-                                        <button type="button" id="companySupClear" class="company-clear-btn" aria-label="Clear supervisor">&times;</button>
-                                        <div id="companySupList" class="company-combobox-list" role="listbox"></div>
+                                    <label for="companySupTrigger">Sup Code</label>
+                                    <div class="ce-multi" id="companySupMulti">
+                                        <div id="companySupTrigger" class="ce-multi-trigger" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
+                                            <span class="ce-multi-summary" id="companySupSummary"><span class="ce-multi-placeholder">All Supervisors</span></span>
+                                            <span class="ce-multi-controls">
+                                                <button type="button" class="ce-multi-clear" id="companySupClear" title="ล้าง Sup Code">&times;</button>
+                                                <span class="ce-multi-arrow">&#9662;</span>
+                                            </span>
+                                        </div>
+                                        <div class="ce-multi-menu" id="companySupMenu">
+                                            <div class="ce-multi-search-wrap">
+                                                <input type="text" class="ce-multi-search" id="companySupSearch" placeholder="ค้นหา Supervisor..." autocomplete="off">
+                                            </div>
+                                            <div class="ce-multi-actions">
+                                                <span class="ce-multi-action-btns">
+                                                    <button type="button" class="ce-multi-action" id="companySupSelectAll">เลือกทั้งหมด</button>
+                                                    <button type="button" class="ce-multi-action" id="companySupClearAll">ล้างค่า</button>
+                                                </span>
+                                                <span class="ce-multi-count" id="companySupCount">0 รายการ</span>
+                                            </div>
+                                            <div class="ce-multi-list" id="companySupList" role="listbox" aria-multiselectable="true"></div>
+                                        </div>
                                     </div>
                                 </div>
                                 <div class="company-field">
-                                    <label for="companyDeptSelect">Dept</label>
-                                    <select id="companyDeptSelect" class="company-select">
-                                        <option value="">All Departments</option>
-                                    </select>
+                                    <label for="companyDeptTrigger">Dept</label>
+                                    <div class="ce-multi" id="companyDeptMulti">
+                                        <div id="companyDeptTrigger" class="ce-multi-trigger" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
+                                            <span class="ce-multi-summary" id="companyDeptSummary"><span class="ce-multi-placeholder">All Departments</span></span>
+                                            <span class="ce-multi-controls">
+                                                <button type="button" class="ce-multi-clear" id="companyDeptClear" title="ล้าง Dept">&times;</button>
+                                                <span class="ce-multi-arrow">&#9662;</span>
+                                            </span>
+                                        </div>
+                                        <div class="ce-multi-menu" id="companyDeptMenu">
+                                            <div class="ce-multi-search-wrap">
+                                                <input type="text" class="ce-multi-search" id="companyDeptSearch" placeholder="ค้นหา Dept..." autocomplete="off">
+                                            </div>
+                                            <div class="ce-multi-actions">
+                                                <span class="ce-multi-action-btns">
+                                                    <button type="button" class="ce-multi-action" id="companyDeptSelectAll">เลือกทั้งหมด</button>
+                                                    <button type="button" class="ce-multi-action" id="companyDeptClearAll">ล้างค่า</button>
+                                                </span>
+                                                <span class="ce-multi-count" id="companyDeptCount">0 รายการ</span>
+                                            </div>
+                                            <div class="ce-multi-list" id="companyDeptList" role="listbox" aria-multiselectable="true"></div>
+                                        </div>
+                                    </div>
                                 </div>
                                 <div class="company-filter-btns">
                                     <button type="submit" class="company-action-btn primary">🔍 Submit</button>

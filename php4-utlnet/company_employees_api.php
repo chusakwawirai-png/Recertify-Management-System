@@ -651,7 +651,7 @@ $birth_col = ce_detect_birth_column();
 $birth_select = ($birth_col !== '') ? (', `' . str_replace('`', '', $birth_col) . '` AS ce_dob') : '';
 $recertify_map = ce_load_recertify_map();
 
-/* Batch live Position lookup by EN list for syncing Employees & Expire pages */
+/* Batch live profile lookup (EN, Name, Group, Position, Supervisor) for syncing Employees, Expire & Dashboard */
 if ($action === 'positions') {
     $raw_ens = null;
     if (isset($_POST['ens'])) {
@@ -700,6 +700,7 @@ if ($action === 'positions') {
     }
 
     $positions_map = array();
+    $profiles_map = array();
     $chunk_size = 250;
     $total_ens = count($unique_ens);
     for ($i = 0; $i < $total_ens; $i += $chunk_size) {
@@ -712,22 +713,37 @@ if ($action === 'positions') {
         if (count($in_parts) === 0) {
             continue;
         }
-        $pos_batch_sql = "SELECT en, position FROM employee WHERE level = 'YES' AND en IN (" . implode(',', $in_parts) . ")";
+        $pos_batch_sql = "SELECT en, firstname, Groups, position, Supervisor FROM employee WHERE level = 'YES' AND en IN (" . implode(',', $in_parts) . ")";
         $pos_batch_res = @mysql_query($pos_batch_sql);
         if ($pos_batch_res) {
             while ($prow = mysql_fetch_array($pos_batch_res)) {
-                $pen = strtoupper(trim(ce_tis620_to_utf8($prow['en'])));
+                $pen_raw = trim(ce_tis620_to_utf8($prow['en']));
+                $pen = strtoupper($pen_raw);
+                if ($pen === '') {
+                    continue;
+                }
+                $pname = trim(ce_tis620_to_utf8($prow['firstname']));
+                $pgroup = trim(ce_tis620_to_utf8($prow['Groups']));
                 $pval = trim(ce_tis620_to_utf8($prow['position']));
-                if ($pen !== '' && $pval !== '') {
+                $psup = trim(ce_tis620_to_utf8($prow['Supervisor']));
+                if ($pval !== '') {
                     $positions_map[$pen] = $pval;
                 }
+                $profiles_map[$pen] = array(
+                    'en' => $pen_raw,
+                    'name' => $pname,
+                    'group' => $pgroup,
+                    'position' => $pval,
+                    'supervisor' => $psup
+                );
             }
         }
     }
 
     ce_send_json(array(
         'positions' => $positions_map,
-        'count' => count($positions_map),
+        'profiles' => $profiles_map,
+        'count' => count($profiles_map),
         'updatedAt' => date('m-d-Y H:i:s')
     ), 200, 'OK');
 }
@@ -790,24 +806,43 @@ if ($action === 'lookup') {
 }
 
 $raw_txten = isset($_GET['txten']) ? (string)$_GET['txten'] : (isset($_POST['txten']) ? (string)$_POST['txten'] : '');
-$raw_sup = isset($_GET['sup_code']) ? (string)$_GET['sup_code'] : (isset($_POST['sup_code']) ? (string)$_POST['sup_code'] : '');
-$raw_dept = isset($_GET['Dept']) ? (string)$_GET['Dept'] : (isset($_POST['Dept']) ? (string)$_POST['Dept'] : '');
-
 if (get_magic_quotes_gpc()) {
     $raw_txten = stripslashes($raw_txten);
-    $raw_sup = stripslashes($raw_sup);
-    $raw_dept = stripslashes($raw_dept);
 }
 
+$sup_is_array = (isset($_GET['sup_code']) && is_array($_GET['sup_code'])) || (isset($_POST['sup_code']) && is_array($_POST['sup_code']));
+
 $txten_utf8 = trim($raw_txten);
-$sup_utf8 = trim($raw_sup);
-$dept_utf8 = trim($raw_dept);
+$sup_list = ce_read_param_list('sup_code');
+$dept_list = ce_read_param_list('Dept');
 $pos_list = ce_read_param_list('position');
 $cert_list = ce_read_param_list('certify');
 
 $txten_db = ce_escape_sql(ce_utf8_to_tis620($txten_utf8));
-$sup_db = ce_escape_sql(ce_utf8_to_tis620($sup_utf8));
-$dept_db = ce_escape_sql(ce_utf8_to_tis620($dept_utf8));
+
+$dept_clause = '';
+if (count($dept_list) === 1) {
+    $dept_db_one = ce_escape_sql(ce_utf8_to_tis620($dept_list[0]));
+    $dept_clause = "Dept = '$dept_db_one'";
+} else if (count($dept_list) > 1) {
+    $dept_in = array();
+    foreach ($dept_list as $dv_item) {
+        $dept_in[] = "'" . ce_escape_sql(ce_utf8_to_tis620($dv_item)) . "'";
+    }
+    $dept_clause = 'Dept IN (' . implode(',', $dept_in) . ')';
+}
+
+$sup_clause = '';
+if (count($sup_list) === 1) {
+    $sup_db_one = ce_escape_sql(ce_utf8_to_tis620($sup_list[0]));
+    $sup_clause = $sup_is_array ? "Supervisor = '$sup_db_one'" : "Supervisor LIKE '%$sup_db_one%'";
+} else if (count($sup_list) > 1) {
+    $sup_in = array();
+    foreach ($sup_list as $sv_item) {
+        $sup_in[] = "'" . ce_escape_sql(ce_utf8_to_tis620($sv_item)) . "'";
+    }
+    $sup_clause = 'Supervisor IN (' . implode(',', $sup_in) . ')';
+}
 
 $per_page = 75;
 $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
@@ -834,11 +869,11 @@ if ($txten_utf8 !== '') {
     $base_where[] = "(en LIKE '%$txten_db%' OR firstname LIKE '%$txten_db%' OR firstname2 LIKE '%$txten_db%' OR thai_name LIKE '%$txten_db%')";
     $orderBy = 'ORDER BY doh ASC, en ASC';
 } else {
-    if ($dept_utf8 !== '') {
-        $base_where[] = "Dept = '$dept_db'";
+    if ($dept_clause !== '') {
+        $base_where[] = $dept_clause;
     }
-    if ($sup_utf8 !== '') {
-        $base_where[] = "Supervisor LIKE '%$sup_db%'";
+    if ($sup_clause !== '') {
+        $base_where[] = $sup_clause;
     }
     $orderBy = 'ORDER BY Dept ASC, Supervisor ASC, doh ASC, en ASC';
 }
@@ -912,11 +947,11 @@ if ($action === 'export_csv') {
 
 /* Supervisor options (scoped to Dept when selected) */
 $supervisors = array();
-if ($dept_utf8 !== '') {
-    $sup_sql = "SELECT Supervisor FROM employee WHERE Dept = '$dept_db' AND level = 'YES' AND Supervisor IS NOT NULL AND Supervisor <> '' GROUP BY Supervisor ORDER BY Supervisor ASC";
-} else {
-    $sup_sql = "SELECT Supervisor FROM employee WHERE level = 'YES' AND Supervisor IS NOT NULL AND Supervisor <> '' GROUP BY Supervisor ORDER BY Supervisor ASC";
+$sup_where = array("level = 'YES'", "Supervisor IS NOT NULL", "Supervisor <> ''");
+if ($dept_clause !== '') {
+    $sup_where[] = $dept_clause;
 }
+$sup_sql = 'SELECT Supervisor FROM employee WHERE ' . implode(' AND ', $sup_where) . ' GROUP BY Supervisor ORDER BY Supervisor ASC';
 $sup_res = @mysql_query($sup_sql);
 if ($sup_res) {
     while ($r = mysql_fetch_array($sup_res)) {
@@ -936,11 +971,11 @@ if ($dept_res) {
 
 /* Position options (scoped to Dept and Supervisor when selected) */
 $pos_where = array("level = 'YES'", "position IS NOT NULL", "position <> ''");
-if ($dept_utf8 !== '') {
-    $pos_where[] = "Dept = '$dept_db'";
+if ($dept_clause !== '') {
+    $pos_where[] = $dept_clause;
 }
-if ($sup_utf8 !== '') {
-    $pos_where[] = "Supervisor LIKE '%$sup_db%'";
+if ($sup_clause !== '') {
+    $pos_where[] = $sup_clause;
 }
 $positions = array();
 $pos_sql = 'SELECT position FROM employee WHERE ' . implode(' AND ', $pos_where) . ' GROUP BY position ORDER BY position ASC';
@@ -1061,7 +1096,10 @@ ce_send_json(array(
     'page' => $page,
     'perPage' => $per_page,
     'totalPages' => $total_pages,
-    'selectedDept' => $dept_utf8,
+    'selectedDept' => (count($dept_list) > 0) ? $dept_list[0] : '',
+    'selectedDepts' => $dept_list,
+    'selectedSup' => (count($sup_list) > 0) ? $sup_list[0] : '',
+    'selectedSups' => $sup_list,
     'selectedPosition' => (count($pos_list) > 0) ? $pos_list[0] : '',
     'selectedPositions' => $pos_list,
     'selectedCertify' => (count($cert_list) > 0) ? $cert_list[0] : '',

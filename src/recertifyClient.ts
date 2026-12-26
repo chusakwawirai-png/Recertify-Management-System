@@ -696,7 +696,7 @@ function getFilteredEmployeesForDashboard(): EmployeeRecord[] {
     if (emp.deleted || emp.hidden) return false;
     const expireDate = new Date(emp.expire);
     return (
-      (!supervisorFilter || emp.supervisor === supervisorFilter) &&
+      (!supervisorFilter || ceGetLinkedSupervisor(emp) === supervisorFilter) &&
       (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) &&
       (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) &&
       (!lineFilter || (emp.line || emp.Line) === lineFilter) &&
@@ -1025,7 +1025,7 @@ function updateSiteAlerts(filteredEmployees: EmployeeRecord[]): void {
               }
               return `
                 <div class="site-alert-item">
-                  <div class="site-alert-name">${escapeHtml(emp.name)}</div>
+                  <div class="site-alert-name">${escapeHtml(ceGetLinkedName(emp))}</div>
                   <div class="${daysClass}">${escapeHtml(daysText)}</div>
                 </div>
               `;
@@ -1118,22 +1118,30 @@ function updateEmployeesTable(): void {
       const status = getStatus(daysLeft);
       const expireDate = new Date(emp.expire);
 
+      const linkedEn = ceGetLinkedEn(emp);
+      const linkedName = ceGetLinkedName(emp);
+      const linkedGroup = ceGetLinkedGroup(emp);
+      const linkedPos = ceGetLinkedPosition(emp);
+      const linkedSup = ceGetLinkedSupervisor(emp);
       const matchesSearch =
-        (emp.name || '').toLowerCase().includes(searchTerm) ||
+        linkedName.toLowerCase().includes(searchTerm) ||
+        linkedEn.toLowerCase().includes(searchTerm) ||
         Boolean(emp.en && emp.en.toLowerCase().includes(searchTerm)) ||
         Boolean(emp.EN && emp.EN.toLowerCase().includes(searchTerm)) ||
-        Boolean(emp.supervisor && emp.supervisor.toLowerCase().includes(searchTerm));
+        linkedGroup.toLowerCase().includes(searchTerm) ||
+        linkedSup.toLowerCase().includes(searchTerm) ||
+        linkedPos.toLowerCase().includes(searchTerm);
 
       return (
         matchesSearch &&
         (!statusFilter || status === statusFilter) &&
-        (supervisorFilter.length === 0 || supervisorFilter.includes(emp.supervisor || '')) &&
+        (supervisorFilter.length === 0 || supervisorFilter.includes(linkedSup)) &&
         (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) &&
         (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) &&
         (lineFilter.length === 0 || lineFilter.includes(emp.line || emp.Line || '')) &&
         (!siteFilter || emp.site === siteFilter) &&
         (recertifyFilter.length === 0 || recertifyFilter.includes(emp.recertify || '')) &&
-        (!positionFilter || ceGetLinkedPosition(emp) === positionFilter)
+        (!positionFilter || linkedPos === positionFilter)
       );
     })
     .sort(([, a], [, b]) => new Date(a.expire).getTime() - new Date(b.expire).getTime());
@@ -1200,28 +1208,35 @@ function updateEmployeesTable(): void {
       const isUrgent = daysLeft <= 10;
       const isHidden = Boolean(emp.hidden) && !emp.deleted;
       const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
-      const enVal = emp.en || emp.EN || '-';
+      const enVal = ceGetLinkedEn(emp) || '-';
+      const enTitle = ceGetLinkedEnTitle(emp);
+      const nameVal = ceGetLinkedName(emp);
+      const nameTitle = ceGetLinkedNameTitle(emp);
+      const groupVal = ceGetLinkedGroup(emp);
+      const groupTitle = ceGetLinkedGroupTitle(emp);
       const posVal = ceGetLinkedPosition(emp);
       const posTitle = ceGetLinkedPositionTitle(emp);
-      const details = `${enVal} | ${posVal} | ${emp.supervisor || '-'}`;
+      const supVal = ceGetLinkedSupervisor(emp) || '-';
+      const supTitle = ceGetLinkedSupervisorTitle(emp);
+      const details = `${enVal} | ${posVal} | ${supVal}`;
 
       return `
         <tr class="${emp.deleted ? 'deleted-row' : isHidden ? 'hidden-row' : ''} ${isUrgent ? 'urgent-expiry' : ''}">
           <td>
             <img src="${escapeHtml(photoUrl)}"
-                 alt="${escapeHtml(emp.name)}"
+                 alt="${escapeHtml(nameVal)}"
                  class="employee-photo"
                  referrerpolicy="no-referrer"
                  data-photo-url="${escapeHtml(emp.picture ? photoUrl : '')}"
-                 data-photo-name="${escapeHtml(emp.name)}"
+                 data-photo-name="${escapeHtml(nameVal)}"
                  data-photo-details="${escapeHtml(details)}">
           </td>
-          <td>${escapeHtml(enVal)}</td>
-          <td>${escapeHtml(emp.name)}${isHidden ? '<span class="hidden-badge">Hidden</span>' : ''}</td>
-          <td>${escapeHtml(emp.group)}</td>
+          <td${enTitle ? ` title="${escapeHtml(enTitle)}"` : ''}>${escapeHtml(enVal)}</td>
+          <td${nameTitle ? ` title="${escapeHtml(nameTitle)}"` : ''}>${escapeHtml(nameVal)}${isHidden ? '<span class="hidden-badge">Hidden</span>' : ''}</td>
+          <td${groupTitle ? ` title="${escapeHtml(groupTitle)}"` : ''}>${escapeHtml(groupVal)}</td>
           <td${posTitle ? ` title="${escapeHtml(posTitle)}"` : ''}>${escapeHtml(posVal)}</td>
           <td>${escapeHtml(formatDate(emp.doh || emp.dohEmploy))}</td>
-          <td>${escapeHtml(emp.supervisor || '-')}</td>
+          <td${supTitle ? ` title="${escapeHtml(supTitle)}"` : ''}>${escapeHtml(supVal)}</td>
           <td>${escapeHtml(emp.site)}</td>
           <td>${escapeHtml(emp.line || emp.Line || '-')}</td>
           <td><span class="${getRecertifyClass(emp.recertify)}">${escapeHtml(emp.recertify)}</span></td>
@@ -1424,8 +1439,7 @@ function initMultiDropdowns(): void {
       }
       const ceModal = optEl<HTMLElement>('companyEmpModal');
       if (ceModal && ceModal.classList.contains('active')) closeCompanyEmpModal();
-      const ceSupList = optEl<HTMLElement>('companySupList');
-      if (ceSupList) ceSupList.classList.remove('open');
+      ceCloseMultiDropdowns('');
     }
   });
 }
@@ -1435,8 +1449,8 @@ function populateDropdowns(): void {
   const uniqueSorted = (values: Array<string | undefined>): string[] =>
     [...new Set(values.filter((v): v is string => Boolean(v)))].sort();
 
-  const supervisors = uniqueSorted(activeEmps.map((emp) => emp.supervisor));
-  const groupsFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.group));
+  const supervisors = uniqueSorted(activeEmps.map((emp) => ceGetLinkedSupervisor(emp)));
+  const groupsFromEmployees = uniqueSorted(activeEmps.map((emp) => ceGetLinkedGroup(emp)));
   const linesFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.line || emp.Line));
   const sitesFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.site));
   const positionsFromEmployees = uniqueSorted(activeEmps.map((emp) => ceGetLinkedPosition(emp)));
@@ -1635,8 +1649,8 @@ function editEmployee(id: string): void {
   editingEmployee = id;
 
   el<HTMLElement>('employeeModalTitle').textContent = 'Edit Employee';
-  el<HTMLInputElement>('empEN').value = emp.en || emp.EN || '';
-  el<HTMLInputElement>('empName').value = emp.name;
+  el<HTMLInputElement>('empEN').value = ceGetLinkedEn(emp);
+  el<HTMLInputElement>('empName').value = ceGetLinkedName(emp);
 
   const pictureUrl = emp.picture || '';
   let pictureDigits = '';
@@ -1644,9 +1658,9 @@ function editEmployee(id: string): void {
   if (match) pictureDigits = match[1];
   el<HTMLInputElement>('empPicture').value = pictureDigits;
 
-  el<HTMLInputElement>('empGroup').value = emp.group;
+  el<HTMLInputElement>('empGroup').value = ceGetLinkedGroup(emp);
   el<HTMLInputElement>('empPosition').value = ceGetLinkedPosition(emp);
-  el<HTMLInputElement>('empSupervisor').value = emp.supervisor || '';
+  el<HTMLInputElement>('empSupervisor').value = ceGetLinkedSupervisor(emp);
   el<HTMLInputElement>('empLine').value = emp.line || emp.Line || '';
   el<HTMLInputElement>('empSite').value = emp.site;
   el<HTMLInputElement>('empRecertify').value = emp.recertify;
@@ -1747,18 +1761,24 @@ function updateExpireTable(): void {
         matchesRange = rangeValue === -1 ? daysLeft < 0 : daysLeft >= 0 && daysLeft <= rangeValue;
       }
 
+      const linkedEn = ceGetLinkedEn(emp);
+      const linkedName = ceGetLinkedName(emp);
+      const linkedGroup = ceGetLinkedGroup(emp);
       const linkedPos = ceGetLinkedPosition(emp);
+      const linkedSup = ceGetLinkedSupervisor(emp);
       const matchesSearch =
-        (emp.name || '').toLowerCase().includes(searchTerm) ||
+        linkedName.toLowerCase().includes(searchTerm) ||
+        linkedEn.toLowerCase().includes(searchTerm) ||
         Boolean(emp.en && emp.en.toLowerCase().includes(searchTerm)) ||
         Boolean(emp.EN && emp.EN.toLowerCase().includes(searchTerm)) ||
-        Boolean(emp.supervisor && emp.supervisor.toLowerCase().includes(searchTerm)) ||
+        linkedGroup.toLowerCase().includes(searchTerm) ||
+        linkedSup.toLowerCase().includes(searchTerm) ||
         linkedPos.toLowerCase().includes(searchTerm);
 
       return (
         matchesRange &&
         matchesSearch &&
-        (supervisorFilter.length === 0 || supervisorFilter.includes(emp.supervisor || '')) &&
+        (supervisorFilter.length === 0 || supervisorFilter.includes(linkedSup)) &&
         (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) &&
         (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) &&
         (!lineFilter || (emp.line || emp.Line) === lineFilter) &&
@@ -1822,27 +1842,34 @@ function updateExpireTable(): void {
       const statusClass = status.toLowerCase().replace(' ', '-');
       const isUrgent = daysLeft <= 10;
       const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
-      const enVal = emp.en || emp.EN || '-';
+      const enVal = ceGetLinkedEn(emp) || '-';
+      const enTitle = ceGetLinkedEnTitle(emp);
+      const nameVal = ceGetLinkedName(emp);
+      const nameTitle = ceGetLinkedNameTitle(emp);
+      const groupVal = ceGetLinkedGroup(emp);
+      const groupTitle = ceGetLinkedGroupTitle(emp);
       const posVal = ceGetLinkedPosition(emp);
       const posTitle = ceGetLinkedPositionTitle(emp);
-      const details = `${enVal} | ${posVal} | ${emp.supervisor || '-'}`;
+      const supVal = ceGetLinkedSupervisor(emp) || '-';
+      const supTitle = ceGetLinkedSupervisorTitle(emp);
+      const details = `${enVal} | ${posVal} | ${supVal}`;
 
       return `
         <tr class="${isUrgent ? 'urgent-expiry' : ''}">
           <td>
             <img src="${escapeHtml(photoUrl)}"
-                 alt="${escapeHtml(emp.name)}"
+                 alt="${escapeHtml(nameVal)}"
                  class="employee-photo"
                  referrerpolicy="no-referrer"
                  data-photo-url="${escapeHtml(emp.picture ? photoUrl : '')}"
-                 data-photo-name="${escapeHtml(emp.name)}"
+                 data-photo-name="${escapeHtml(nameVal)}"
                  data-photo-details="${escapeHtml(details)}">
           </td>
-          <td>${escapeHtml(enVal)}</td>
-          <td>${escapeHtml(emp.name)}</td>
-          <td>${escapeHtml(emp.group)}</td>
+          <td${enTitle ? ` title="${escapeHtml(enTitle)}"` : ''}>${escapeHtml(enVal)}</td>
+          <td${nameTitle ? ` title="${escapeHtml(nameTitle)}"` : ''}>${escapeHtml(nameVal)}</td>
+          <td${groupTitle ? ` title="${escapeHtml(groupTitle)}"` : ''}>${escapeHtml(groupVal)}</td>
           <td${posTitle ? ` title="${escapeHtml(posTitle)}"` : ''}>${escapeHtml(posVal)}</td>
-          <td>${escapeHtml(emp.supervisor || '-')}</td>
+          <td${supTitle ? ` title="${escapeHtml(supTitle)}"` : ''}>${escapeHtml(supVal)}</td>
           <td>${escapeHtml(emp.line || emp.Line || '-')}</td>
           <td>${escapeHtml(emp.site)}</td>
           <td><span class="${getRecertifyClass(emp.recertify)}">${escapeHtml(emp.recertify)}</span></td>
@@ -2795,7 +2822,10 @@ function buildEmployeeDetailRowsHtml(list: EmployeeRecord[], showSiteBadge: bool
       const statusClass = status.toLowerCase().replace(' ', '-');
       const isUrgent = daysLeft <= 10;
       const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
-      const enVal = emp.en || emp.EN || '-';
+      const enVal = ceGetLinkedEn(emp) || '-';
+      const enTitle = ceGetLinkedEnTitle(emp);
+      const nameVal = ceGetLinkedName(emp);
+      const nameTitle = ceGetLinkedNameTitle(emp);
       const siteVal = emp.site ? String(emp.site).trim() : '';
       const siteChip =
         showSiteBadge && siteVal
@@ -2803,7 +2833,9 @@ function buildEmployeeDetailRowsHtml(list: EmployeeRecord[], showSiteBadge: bool
           : '';
       const posVal = ceGetLinkedPosition(emp);
       const posTitle = ceGetLinkedPositionTitle(emp);
-      const details = `${enVal} | ${posVal} | ${emp.supervisor || '-'}`;
+      const supVal = ceGetLinkedSupervisor(emp) || '-';
+      const supTitle = ceGetLinkedSupervisorTitle(emp);
+      const details = `${enVal} | ${posVal} | ${supVal}`;
       const animClass = idx < 15 ? 'popup-row-anim' : '';
       const animStyle = idx < 15 ? `animation-delay: ${idx * 18}ms;` : '';
 
@@ -2811,18 +2843,18 @@ function buildEmployeeDetailRowsHtml(list: EmployeeRecord[], showSiteBadge: bool
         <tr class="${isUrgent ? 'urgent-expiry ' : ''}${animClass}" style="height: 38px; ${animStyle}">
           <td style="padding: 0.25rem; vertical-align: middle; text-align: center;">
             <img src="${escapeHtml(photoUrl)}"
-                 alt="${escapeHtml(emp.name)}"
+                 alt="${escapeHtml(nameVal)}"
                  class="employee-photo"
                  referrerpolicy="no-referrer"
                  style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover;"
                  data-photo-url="${escapeHtml(emp.picture ? photoUrl : '')}"
-                 data-photo-name="${escapeHtml(emp.name)}"
+                 data-photo-name="${escapeHtml(nameVal)}"
                  data-photo-details="${escapeHtml(details)}">
           </td>
-          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; text-align: center;">${escapeHtml(enVal)}</td>
-          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; color: #1f2937; text-align: left;">${escapeHtml(emp.name)}${siteChip}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; text-align: center;"${enTitle ? ` title="${escapeHtml(enTitle)}"` : ''}>${escapeHtml(enVal)}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; color: #1f2937; text-align: left;"${nameTitle ? ` title="${escapeHtml(nameTitle)}"` : ''}>${escapeHtml(nameVal)}${siteChip}</td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;"${posTitle ? ` title="${escapeHtml(posTitle)}"` : ''}>${escapeHtml(posVal)}</td>
-          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.supervisor || '-')}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;"${supTitle ? ` title="${escapeHtml(supTitle)}"` : ''}>${escapeHtml(supVal)}</td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.line || emp.Line || '-')}</td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; text-align: center;"><span class="${getRecertifyClass(emp.recertify)}" style="font-size: 0.65rem; padding: 0.15rem 0.3rem;">${escapeHtml(emp.recertify)}</span></td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; font-weight: 500; text-align: center;">${escapeHtml(formatDate(emp.expire))}</td>
@@ -2930,7 +2962,7 @@ function openSiteDetailModal(siteName: string, initialTab = 'All'): void {
     const rows = allForSite.filter((emp) => {
       if (activeTab !== 'All' && getStatus(calculateDaysLeft(emp.expire)) !== activeTab) return false;
       if (!q) return true;
-      const hay = `${emp.en || emp.EN || ''} ${emp.name || ''} ${ceGetLinkedPosition(emp)} ${emp.supervisor || ''} ${emp.line || emp.Line || ''}`.toLowerCase();
+      const hay = `${ceGetLinkedEn(emp)} ${emp.en || emp.EN || ''} ${ceGetLinkedName(emp)} ${ceGetLinkedGroup(emp)} ${ceGetLinkedPosition(emp)} ${ceGetLinkedSupervisor(emp)} ${emp.line || emp.Line || ''}`.toLowerCase();
       return hay.includes(q);
     });
     summaryEl.querySelectorAll<HTMLElement>('.popup-tab-card').forEach((btn) => {
@@ -3676,6 +3708,8 @@ let companyRows: CompanyEmployeeRecord[] = [];
 let companyDepartments: string[] = [];
 let companyPositions: string[] = [];
 let companyCertifyTypes: string[] = [];
+let companySelectedSups: string[] = [];
+let companySelectedDepts: string[] = [];
 let companySelectedPositions: string[] = [];
 let companySelectedCertifies: string[] = [];
 let companySupervisors: string[] = [];
@@ -3683,19 +3717,85 @@ let companySortKey: keyof CompanyEmployeeRecord | '' = '';
 let companySortDir: 'asc' | 'desc' = 'asc';
 let companySearchTimer: number | null = null;
 let companyMultiFetchTimer: number | null = null;
-let companyComboIndex = -1;
 let companyActiveEmp: CompanyEmployeeRecord | null = null;
 let companyFetchSeq = 0;
 let lastCompanyLookupData: CompanyEmployeeRecord | null = null;
 let companyLookupTimer: number | null = null;
 let companyLookupSeq = 0;
+
+interface LinkedCompanyProfile {
+  en: string;
+  name: string;
+  group: string;
+  position: string;
+  supervisor: string;
+}
+
 const companyPositionMap: Record<string, string> = {};
+const companyProfileMap: Record<string, LinkedCompanyProfile> = {};
 let companyPositionSyncing = false;
 let companyPositionSyncedAt = 0;
 let companyPositionSyncSig = '';
 
+function ceGetLinkedProfile(emp?: Partial<EmployeeRecord> | null): LinkedCompanyProfile | null {
+  if (!emp) return null;
+  const enKey = String(emp.en || emp.EN || '').trim().toUpperCase();
+  if (!enKey) return null;
+  return companyProfileMap[enKey] || null;
+}
+
+function ceBuildLinkedTitle(savedVal: string, liveVal: string): string {
+  const s = String(savedVal || '').trim();
+  const l = String(liveVal || '').trim();
+  if (s && s !== l) {
+    return `ลิ้งจาก Company Employees (เดิม: ${s})`;
+  }
+  return 'ลิ้งจาก Company Employees';
+}
+
+function ceGetLinkedEn(emp?: Partial<EmployeeRecord> | null): string {
+  if (!emp) return '';
+  const prof = ceGetLinkedProfile(emp);
+  if (prof && prof.en) return prof.en;
+  return String(emp.en || emp.EN || '').trim();
+}
+
+function ceGetLinkedEnTitle(emp?: Partial<EmployeeRecord> | null): string {
+  const prof = ceGetLinkedProfile(emp);
+  if (!prof || !prof.en) return '';
+  return ceBuildLinkedTitle(emp?.en || emp?.EN || '', prof.en);
+}
+
+function ceGetLinkedName(emp?: Partial<EmployeeRecord> | null): string {
+  if (!emp) return '';
+  const prof = ceGetLinkedProfile(emp);
+  if (prof && prof.name) return prof.name;
+  return String(emp.name || '');
+}
+
+function ceGetLinkedNameTitle(emp?: Partial<EmployeeRecord> | null): string {
+  const prof = ceGetLinkedProfile(emp);
+  if (!prof || !prof.name) return '';
+  return ceBuildLinkedTitle(emp?.name || '', prof.name);
+}
+
+function ceGetLinkedGroup(emp?: Partial<EmployeeRecord> | null): string {
+  if (!emp) return '';
+  const prof = ceGetLinkedProfile(emp);
+  if (prof && prof.group) return prof.group;
+  return String(emp.group || '');
+}
+
+function ceGetLinkedGroupTitle(emp?: Partial<EmployeeRecord> | null): string {
+  const prof = ceGetLinkedProfile(emp);
+  if (!prof || !prof.group) return '';
+  return ceBuildLinkedTitle(emp?.group || '', prof.group);
+}
+
 function ceGetLinkedPosition(emp?: Partial<EmployeeRecord> | null): string {
   if (!emp) return '';
+  const prof = ceGetLinkedProfile(emp);
+  if (prof && prof.position) return prof.position;
   const enKey = String(emp.en || emp.EN || '').trim().toUpperCase();
   if (enKey && companyPositionMap[enKey]) {
     return companyPositionMap[enKey];
@@ -3706,13 +3806,56 @@ function ceGetLinkedPosition(emp?: Partial<EmployeeRecord> | null): string {
 function ceGetLinkedPositionTitle(emp?: Partial<EmployeeRecord> | null): string {
   if (!emp) return '';
   const enKey = String(emp.en || emp.EN || '').trim().toUpperCase();
-  if (!enKey || !companyPositionMap[enKey]) return '';
-  const livePos = companyPositionMap[enKey];
-  const savedPos = String(emp.position || '').trim();
-  if (savedPos && savedPos !== livePos) {
-    return `ลิ้งจาก Company Employees (เดิม: ${savedPos})`;
+  const prof = ceGetLinkedProfile(emp);
+  const livePos =
+    prof && prof.position ? prof.position : enKey && companyPositionMap[enKey] ? companyPositionMap[enKey] : '';
+  if (!livePos) return '';
+  return ceBuildLinkedTitle(emp.position || '', livePos);
+}
+
+function ceGetLinkedSupervisor(emp?: Partial<EmployeeRecord> | null): string {
+  if (!emp) return '';
+  const prof = ceGetLinkedProfile(emp);
+  if (prof && prof.supervisor) return prof.supervisor;
+  return String(emp.supervisor || '');
+}
+
+function ceGetLinkedSupervisorTitle(emp?: Partial<EmployeeRecord> | null): string {
+  const prof = ceGetLinkedProfile(emp);
+  if (!prof || !prof.supervisor) return '';
+  return ceBuildLinkedTitle(emp?.supervisor || '', prof.supervisor);
+}
+
+function ceUpsertLinkedProfile(rawKey: string | undefined, rawProf: Partial<LinkedCompanyProfile> | null | undefined): boolean {
+  if (!rawProf || typeof rawProf !== 'object') return false;
+  const enRaw = String(rawProf.en || rawKey || '').trim();
+  const enKey = String(rawKey || enRaw).trim().toUpperCase();
+  if (!enKey) return false;
+  const nextProf: LinkedCompanyProfile = {
+    en: enRaw || enKey,
+    name: String(rawProf.name || '').trim(),
+    group: String(rawProf.group || '').trim(),
+    position: String(rawProf.position || '').trim(),
+    supervisor: String(rawProf.supervisor || '').trim(),
+  };
+  const prev = companyProfileMap[enKey];
+  let changed = false;
+  if (
+    !prev ||
+    prev.en !== nextProf.en ||
+    prev.name !== nextProf.name ||
+    prev.group !== nextProf.group ||
+    prev.position !== nextProf.position ||
+    prev.supervisor !== nextProf.supervisor
+  ) {
+    companyProfileMap[enKey] = nextProf;
+    changed = true;
   }
-  return 'ลิ้งจาก Company Employees';
+  if (nextProf.position && companyPositionMap[enKey] !== nextProf.position) {
+    companyPositionMap[enKey] = nextProf.position;
+    changed = true;
+  }
+  return changed;
 }
 
 function ceMergeCompanyRowsIntoPosMap(rows: CompanyEmployeeRecord[]): boolean {
@@ -3720,10 +3863,7 @@ function ceMergeCompanyRowsIntoPosMap(rows: CompanyEmployeeRecord[]): boolean {
   let changed = false;
   rows.forEach((row) => {
     if (!row) return;
-    const enKey = String(row.en || '').trim().toUpperCase();
-    const posVal = String(row.position || '').trim();
-    if (enKey && posVal && companyPositionMap[enKey] !== posVal) {
-      companyPositionMap[enKey] = posVal;
+    if (ceUpsertLinkedProfile(row.en, row)) {
       changed = true;
     }
   });
@@ -3765,17 +3905,29 @@ async function syncCompanyPositions(force: boolean): Promise<void> {
     const body = `ens=${encodeURIComponent(enList.join(','))}`;
     const res = await fetch('/api/company-employees/positions', { method: 'POST', headers, body });
     if (!res.ok) return;
-    const data = (await res.json()) as { positions?: Record<string, string> };
-    if (!data || !data.positions || typeof data.positions !== 'object') return;
+    const data = (await res.json()) as {
+      positions?: Record<string, string>;
+      profiles?: Record<string, Partial<LinkedCompanyProfile>>;
+    };
+    if (!data || typeof data !== 'object') return;
     let changed = false;
-    Object.keys(data.positions).forEach((rawKey) => {
-      const ek = String(rawKey || '').trim().toUpperCase();
-      const pv = String(data.positions?.[rawKey] || '').trim();
-      if (ek && pv && companyPositionMap[ek] !== pv) {
-        companyPositionMap[ek] = pv;
-        changed = true;
-      }
-    });
+    if (data.profiles && typeof data.profiles === 'object') {
+      Object.keys(data.profiles).forEach((rawKey) => {
+        if (ceUpsertLinkedProfile(rawKey, data.profiles?.[rawKey])) {
+          changed = true;
+        }
+      });
+    }
+    if (data.positions && typeof data.positions === 'object') {
+      Object.keys(data.positions).forEach((rawKey) => {
+        const ek = String(rawKey || '').trim().toUpperCase();
+        const pv = String(data.positions?.[rawKey] || '').trim();
+        if (ek && pv && companyPositionMap[ek] !== pv) {
+          companyPositionMap[ek] = pv;
+          changed = true;
+        }
+      });
+    }
     companyPositionSyncSig = sig;
     companyPositionSyncedAt = Date.now();
     if (changed) {
@@ -3785,7 +3937,7 @@ async function syncCompanyPositions(force: boolean): Promise<void> {
       updateExpireTable();
     }
   } catch {
-    // Silently keep saved positions when company DB is unavailable
+    // Silently keep saved values when company DB is unavailable
   } finally {
     companyPositionSyncing = false;
   }
@@ -3941,17 +4093,19 @@ function ceFormatNumber(val: number | string): string {
 
 function ceBuildQuery(page: number): string {
   const searchEl = optEl<HTMLInputElement>('companySearchInput');
-  const supEl = optEl<HTMLInputElement>('companySupInput');
-  const deptEl = optEl<HTMLSelectElement>('companyDeptSelect');
   const onlyRecertEl = optEl<HTMLInputElement>('companyOnlyRecertify');
   const params = new URLSearchParams();
   params.set('page', String(page));
   const txten = searchEl ? searchEl.value.trim() : '';
-  const sup = supEl ? supEl.value.trim() : '';
-  const dept = deptEl ? deptEl.value.trim() : '';
   if (txten) params.set('txten', txten);
-  if (sup) params.set('sup_code', sup);
-  if (dept) params.set('Dept', dept);
+  companySelectedSups.forEach((s) => {
+    const sv = String(s || '').trim();
+    if (sv) params.append('sup_code[]', sv);
+  });
+  companySelectedDepts.forEach((d) => {
+    const dv = String(d || '').trim();
+    if (dv) params.append('Dept[]', dv);
+  });
   companySelectedPositions.forEach((p) => {
     const pv = String(p || '').trim();
     if (pv) params.append('position[]', pv);
@@ -4100,9 +4254,6 @@ function ceSyncClearButtons(): void {
   const sIn = optEl<HTMLInputElement>('companySearchInput');
   const sBtn = optEl<HTMLElement>('companySearchClear');
   if (sIn && sBtn) sBtn.classList.toggle('visible', sIn.value.trim().length > 0);
-  const supIn = optEl<HTMLInputElement>('companySupInput');
-  const supBtn = optEl<HTMLElement>('companySupClear');
-  if (supIn && supBtn) supBtn.classList.toggle('visible', supIn.value.trim().length > 0);
 }
 
 function ceSetNotice(visible: boolean, title: string, body: string): void {
@@ -4143,18 +4294,6 @@ function ceRenderSkeleton(): void {
   tbody.innerHTML = html;
 }
 
-function cePopulateDeptSelect(selectedDept?: string): void {
-  const select = optEl<HTMLSelectElement>('companyDeptSelect');
-  if (!select) return;
-  const prev = selectedDept !== undefined ? selectedDept : select.value;
-  const opts = ['<option value="">All Departments</option>'];
-  companyDepartments.forEach((d) => {
-    const sel = d === prev ? ' selected' : '';
-    opts.push(`<option value="${escapeHtml(d)}"${sel}>${escapeHtml(d)}</option>`);
-  });
-  select.innerHTML = opts.join('');
-}
-
 function ceScheduleMultiFetch(immediate: boolean): void {
   if (companyMultiFetchTimer !== null) {
     window.clearTimeout(companyMultiFetchTimer);
@@ -4171,7 +4310,7 @@ function ceScheduleMultiFetch(immediate: boolean): void {
 }
 
 function ceCloseMultiDropdowns(exceptId?: string): void {
-  ['companyPositionMulti', 'companyCertifyMulti'].forEach((id) => {
+  ['companySupMulti', 'companyDeptMulti', 'companyPositionMulti', 'companyCertifyMulti'].forEach((id) => {
     if (exceptId && id === exceptId) return;
     const wrap = optEl<HTMLElement>(id);
     if (wrap) {
@@ -4196,20 +4335,106 @@ function ceToggleSelectedValue(list: string[], val: string): string[] {
   return next;
 }
 
-function ceRenderMultiSummary(kind: 'position' | 'certify'): void {
+type CeMultiKind = 'sup' | 'dept' | 'position' | 'certify';
+
+interface CeMultiConfig {
+  summaryId: string;
+  clearId: string;
+  countId: string;
+  listId: string;
+  searchId: string;
+  placeholder: string;
+  emptyText: string;
+  getSelected: () => string[];
+  setSelected: (v: string[]) => void;
+  getItems: () => string[];
+  render: () => void;
+}
+
+function ceGetMultiConfig(kind: CeMultiKind): CeMultiConfig {
+  if (kind === 'sup') {
+    return {
+      summaryId: 'companySupSummary',
+      clearId: 'companySupClear',
+      countId: 'companySupCount',
+      listId: 'companySupList',
+      searchId: 'companySupSearch',
+      placeholder: 'All Supervisors',
+      emptyText: 'ไม่พบ Supervisor ที่ตรงกัน',
+      getSelected: () => companySelectedSups,
+      setSelected: (v) => {
+        companySelectedSups = v;
+      },
+      getItems: () => companySupervisors,
+      render: () => ceRenderSupMulti(),
+    };
+  }
+  if (kind === 'dept') {
+    return {
+      summaryId: 'companyDeptSummary',
+      clearId: 'companyDeptClear',
+      countId: 'companyDeptCount',
+      listId: 'companyDeptList',
+      searchId: 'companyDeptSearch',
+      placeholder: 'All Departments',
+      emptyText: 'ไม่พบ Dept ที่ตรงกัน',
+      getSelected: () => companySelectedDepts,
+      setSelected: (v) => {
+        companySelectedDepts = v;
+      },
+      getItems: () => companyDepartments,
+      render: () => ceRenderDeptMulti(),
+    };
+  }
+  if (kind === 'certify') {
+    return {
+      summaryId: 'companyCertifySummary',
+      clearId: 'companyCertifyClear',
+      countId: 'companyCertifyCount',
+      listId: 'companyCertifyList',
+      searchId: 'companyCertifySearch',
+      placeholder: 'All Certify Types',
+      emptyText: 'ไม่พบ Certify ที่ตรงกัน',
+      getSelected: () => companySelectedCertifies,
+      setSelected: (v) => {
+        companySelectedCertifies = v;
+      },
+      getItems: () => companyCertifyTypes,
+      render: () => ceRenderCertifyMulti(),
+    };
+  }
+  return {
+    summaryId: 'companyPositionSummary',
+    clearId: 'companyPositionClear',
+    countId: 'companyPositionCount',
+    listId: 'companyPositionList',
+    searchId: 'companyPositionSearch',
+    placeholder: 'All Positions',
+    emptyText: 'ไม่พบ Position ที่ตรงกัน',
+    getSelected: () => companySelectedPositions,
+    setSelected: (v) => {
+      companySelectedPositions = v;
+    },
+    getItems: () => companyPositions,
+    render: () => ceRenderPositionMulti(),
+  };
+}
+
+function ceRenderMultiSummary(kind: CeMultiKind): void {
   const isCert = kind === 'certify';
-  const summaryEl = optEl<HTMLElement>(isCert ? 'companyCertifySummary' : 'companyPositionSummary');
-  const clearBtn = optEl<HTMLButtonElement>(isCert ? 'companyCertifyClear' : 'companyPositionClear');
-  const countEl = optEl<HTMLElement>(isCert ? 'companyCertifyCount' : 'companyPositionCount');
-  const selected = isCert ? companySelectedCertifies : companySelectedPositions;
+  const cfg = ceGetMultiConfig(kind);
+  const summaryEl = optEl<HTMLElement>(cfg.summaryId);
+  const clearBtn = optEl<HTMLButtonElement>(cfg.clearId);
+  const countEl = optEl<HTMLElement>(cfg.countId);
+  const selected = cfg.getSelected();
   if (clearBtn) clearBtn.classList.toggle('visible', selected.length > 0);
   if (countEl) countEl.textContent = selected.length > 0 ? `เลือกแล้ว ${selected.length} รายการ` : '0 รายการ';
   if (!summaryEl) return;
   if (selected.length === 0) {
-    summaryEl.innerHTML = `<span class="ce-multi-placeholder">${isCert ? 'All Certify Types' : 'All Positions'}</span>`;
+    summaryEl.innerHTML = `<span class="ce-multi-placeholder">${cfg.placeholder}</span>`;
     return;
   }
-  const maxVisible = 2;
+  const maxVisible = kind === 'position' || isCert ? 2 : 1;
   const parts: string[] = [];
   selected.slice(0, maxVisible).forEach((val) => {
     const isNone = isCert && val === '__NONE__';
@@ -4232,46 +4457,55 @@ function ceRenderMultiSummary(kind: 'position' | 'certify'): void {
       e.preventDefault();
       e.stopPropagation();
       const rVal = btn.getAttribute('data-ce-remove-val') || '';
-      if (isCert) {
-        companySelectedCertifies = companySelectedCertifies.filter((v) => v.toUpperCase() !== rVal.toUpperCase());
-        ceRenderCertifyMulti();
-      } else {
-        companySelectedPositions = companySelectedPositions.filter((v) => v.toUpperCase() !== rVal.toUpperCase());
-        ceRenderPositionMulti();
-      }
+      cfg.setSelected(cfg.getSelected().filter((v) => v.toUpperCase() !== rVal.toUpperCase()));
+      cfg.render();
       ceScheduleMultiFetch(true);
     });
   });
 }
 
-function ceRenderPositionMulti(): void {
-  ceRenderMultiSummary('position');
-  const listEl = optEl<HTMLElement>('companyPositionList');
-  const searchEl = optEl<HTMLInputElement>('companyPositionSearch');
+function ceRenderTextMulti(kind: 'sup' | 'dept' | 'position'): void {
+  ceRenderMultiSummary(kind);
+  const cfg = ceGetMultiConfig(kind);
+  const listEl = optEl<HTMLElement>(cfg.listId);
+  const searchEl = optEl<HTMLInputElement>(cfg.searchId);
   if (!listEl) return;
   const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
-  const items = companyPositions.filter((p) => !q || p.toLowerCase().includes(q));
+  const items = cfg.getItems().filter((item) => !q || item.toLowerCase().includes(q));
   if (items.length === 0) {
-    listEl.innerHTML = '<div class="ce-multi-empty">ไม่พบ Position ที่ตรงกัน</div>';
+    listEl.innerHTML = `<div class="ce-multi-empty">${cfg.emptyText}</div>`;
     return;
   }
+  const selected = cfg.getSelected();
   listEl.innerHTML = items
-    .map((p) => {
-      const checked = ceHasSelectedValue(companySelectedPositions, p);
+    .map((item) => {
+      const checked = ceHasSelectedValue(selected, item);
       return `<label class="ce-multi-item${checked ? ' is-checked' : ''}">
-        <input type="checkbox" value="${escapeHtml(p)}"${checked ? ' checked' : ''}>
-        <span class="ce-multi-item-label" title="${escapeHtml(p)}">${escapeHtml(p)}</span>
+        <input type="checkbox" value="${escapeHtml(item)}"${checked ? ' checked' : ''}>
+        <span class="ce-multi-item-label" title="${escapeHtml(item)}">${escapeHtml(item)}</span>
       </label>`;
     })
     .join('');
   listEl.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((cb) => {
     cb.addEventListener('change', () => {
-      companySelectedPositions = ceToggleSelectedValue(companySelectedPositions, cb.value);
+      cfg.setSelected(ceToggleSelectedValue(cfg.getSelected(), cb.value));
       cb.closest('.ce-multi-item')?.classList.toggle('is-checked', cb.checked);
-      ceRenderMultiSummary('position');
+      ceRenderMultiSummary(kind);
       ceScheduleMultiFetch(false);
     });
   });
+}
+
+function ceRenderSupMulti(): void {
+  ceRenderTextMulti('sup');
+}
+
+function ceRenderDeptMulti(): void {
+  ceRenderTextMulti('dept');
+}
+
+function ceRenderPositionMulti(): void {
+  ceRenderTextMulti('position');
 }
 
 function ceRenderCertifyMulti(): void {
@@ -4320,37 +4554,6 @@ function ceRenderCertifyMulti(): void {
       ceScheduleMultiFetch(false);
     });
   });
-}
-
-function ceRenderSupCombobox(openIfEmpty: boolean): void {
-  const input = optEl<HTMLInputElement>('companySupInput');
-  const list = optEl<HTMLElement>('companySupList');
-  if (!input || !list) return;
-  const q = input.value.trim().toLowerCase();
-  const matches = companySupervisors.filter((s) => !q || s.toLowerCase().includes(q)).slice(0, 80);
-  companyComboIndex = -1;
-  if (matches.length === 0) {
-    list.innerHTML = '<div class="company-combo-empty">ไม่พบ Supervisor ที่ตรงกัน</div>';
-  } else {
-    list.innerHTML = matches
-      .map(
-        (s, idx) =>
-          `<div class="company-combo-item" data-ce-sup="${escapeHtml(s)}" data-ce-idx="${idx}" role="option">${escapeHtml(s)}</div>`
-      )
-      .join('');
-    list.querySelectorAll('.company-combo-item').forEach((item) => {
-      item.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        input.value = item.getAttribute('data-ce-sup') || '';
-        list.classList.remove('open');
-        ceSyncClearButtons();
-        void fetchCompanyEmployees(1);
-      });
-    });
-  }
-  if (openIfEmpty || q.length > 0 || companySupervisors.length > 0) {
-    list.classList.add('open');
-  }
 }
 
 function ceGetSortedRows(): CompanyEmployeeRecord[] {
@@ -4705,12 +4908,14 @@ async function fetchCompanyEmployees(targetPage: number): Promise<void> {
     companyPositions = Array.isArray(data.positions) ? (data.positions as string[]) : [];
     companyCertifyTypes = Array.isArray(data.certifyTypes) ? (data.certifyTypes as string[]) : [];
     companySupervisors = Array.isArray(data.supervisors) ? (data.supervisors as string[]) : [];
-    const selectedDept = String(data.selectedDept || '');
-    cePopulateDeptSelect(selectedDept);
+    companySelectedDepts = companySelectedDepts.filter((d) => ceHasSelectedValue(companyDepartments, d));
+    companySelectedSups = companySelectedSups.filter((s) => ceHasSelectedValue(companySupervisors, s));
     companySelectedPositions = companySelectedPositions.filter((p) => ceHasSelectedValue(companyPositions, p));
     companySelectedCertifies = companySelectedCertifies.filter(
       (c) => c === '__NONE__' || ceHasSelectedValue(companyCertifyTypes, c)
     );
+    ceRenderDeptMulti();
+    ceRenderSupMulti();
     ceRenderPositionMulti();
     ceRenderCertifyMulti();
     const perPage = Number(data.perPage || 75);
@@ -4722,7 +4927,18 @@ async function fetchCompanyEmployees(targetPage: number): Promise<void> {
     const supEl = optEl<HTMLElement>('companyStatSups');
     const tenureEl = optEl<HTMLElement>('companyStatTenure');
     if (totalEl) totalEl.textContent = ceFormatNumber(companyTotalRows);
-    if (deptEl) deptEl.textContent = selectedDept || 'All';
+    if (deptEl) {
+      if (companySelectedDepts.length === 0) {
+        deptEl.textContent = 'All';
+        deptEl.removeAttribute('title');
+      } else if (companySelectedDepts.length === 1) {
+        deptEl.textContent = companySelectedDepts[0];
+        deptEl.setAttribute('title', companySelectedDepts[0]);
+      } else {
+        deptEl.textContent = `${companySelectedDepts.length} Depts`;
+        deptEl.setAttribute('title', companySelectedDepts.join(', '));
+      }
+    }
     if (supEl) supEl.textContent = ceFormatNumber(Number(data.totalSups || 0));
     if (tenureEl) tenureEl.textContent = String(data.avgTenure || '-');
     const rcBadge = optEl<HTMLElement>('companyRecertCountBadge');
@@ -4966,11 +5182,18 @@ function initCompanyEmployeesUI(): void {
   if (!form) return;
   const searchInput = optEl<HTMLInputElement>('companySearchInput');
   const searchClear = optEl<HTMLButtonElement>('companySearchClear');
-  const supInput = optEl<HTMLInputElement>('companySupInput');
+  const supMulti = optEl<HTMLElement>('companySupMulti');
+  const supTrigger = optEl<HTMLElement>('companySupTrigger');
   const supClear = optEl<HTMLButtonElement>('companySupClear');
-  const supList = optEl<HTMLElement>('companySupList');
-  const supWrap = optEl<HTMLElement>('companySupWrap');
-  const deptSelect = optEl<HTMLSelectElement>('companyDeptSelect');
+  const supSearch = optEl<HTMLInputElement>('companySupSearch');
+  const supSelectAll = optEl<HTMLButtonElement>('companySupSelectAll');
+  const supClearAll = optEl<HTMLButtonElement>('companySupClearAll');
+  const deptMulti = optEl<HTMLElement>('companyDeptMulti');
+  const deptTrigger = optEl<HTMLElement>('companyDeptTrigger');
+  const deptClear = optEl<HTMLButtonElement>('companyDeptClear');
+  const deptSearch = optEl<HTMLInputElement>('companyDeptSearch');
+  const deptSelectAll = optEl<HTMLButtonElement>('companyDeptSelectAll');
+  const deptClearAll = optEl<HTMLButtonElement>('companyDeptClearAll');
   const posMulti = optEl<HTMLElement>('companyPositionMulti');
   const posTrigger = optEl<HTMLElement>('companyPositionTrigger');
   const posClear = optEl<HTMLButtonElement>('companyPositionClear');
@@ -5021,9 +5244,19 @@ function initCompanyEmployeesUI(): void {
       }
     });
   };
+  bindMultiToggle(supMulti, supTrigger, supSearch, 'companySupMulti');
+  bindMultiToggle(deptMulti, deptTrigger, deptSearch, 'companyDeptMulti');
   bindMultiToggle(posMulti, posTrigger, posSearch, 'companyPositionMulti');
   bindMultiToggle(certMulti, certTrigger, certSearch, 'companyCertifyMulti');
 
+  supSearch?.addEventListener('input', () => ceRenderSupMulti());
+  supSearch?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') ceCloseMultiDropdowns('');
+  });
+  deptSearch?.addEventListener('input', () => ceRenderDeptMulti());
+  deptSearch?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') ceCloseMultiDropdowns('');
+  });
   posSearch?.addEventListener('input', () => ceRenderPositionMulti());
   posSearch?.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') ceCloseMultiDropdowns('');
@@ -5033,6 +5266,20 @@ function initCompanyEmployeesUI(): void {
     if (e.key === 'Escape') ceCloseMultiDropdowns('');
   });
 
+  supClear?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    companySelectedSups = [];
+    ceRenderSupMulti();
+    ceScheduleMultiFetch(true);
+  });
+  deptClear?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    companySelectedDepts = [];
+    ceRenderDeptMulti();
+    ceScheduleMultiFetch(true);
+  });
   posClear?.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -5045,6 +5292,36 @@ function initCompanyEmployeesUI(): void {
     e.stopPropagation();
     companySelectedCertifies = [];
     ceRenderCertifyMulti();
+    ceScheduleMultiFetch(true);
+  });
+
+  supSelectAll?.addEventListener('click', () => {
+    const q = supSearch ? supSearch.value.trim().toLowerCase() : '';
+    const visible = companySupervisors.filter((s) => !q || s.toLowerCase().includes(q));
+    visible.forEach((s) => {
+      if (!ceHasSelectedValue(companySelectedSups, s)) companySelectedSups.push(s);
+    });
+    ceRenderSupMulti();
+    ceScheduleMultiFetch(true);
+  });
+  supClearAll?.addEventListener('click', () => {
+    companySelectedSups = [];
+    ceRenderSupMulti();
+    ceScheduleMultiFetch(true);
+  });
+
+  deptSelectAll?.addEventListener('click', () => {
+    const q = deptSearch ? deptSearch.value.trim().toLowerCase() : '';
+    const visible = companyDepartments.filter((d) => !q || d.toLowerCase().includes(q));
+    visible.forEach((d) => {
+      if (!ceHasSelectedValue(companySelectedDepts, d)) companySelectedDepts.push(d);
+    });
+    ceRenderDeptMulti();
+    ceScheduleMultiFetch(true);
+  });
+  deptClearAll?.addEventListener('click', () => {
+    companySelectedDepts = [];
+    ceRenderDeptMulti();
     ceScheduleMultiFetch(true);
   });
 
@@ -5089,7 +5366,7 @@ function initCompanyEmployeesUI(): void {
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    supList?.classList.remove('open');
+    ceCloseMultiDropdowns('');
     void fetchCompanyEmployees(1);
   });
 
@@ -5107,82 +5384,35 @@ function initCompanyEmployeesUI(): void {
     void fetchCompanyEmployees(1);
   });
 
-  if (supInput && supList) {
-    supInput.addEventListener('focus', () => ceRenderSupCombobox(true));
-    supInput.addEventListener('input', () => {
-      ceSyncClearButtons();
-      ceRenderSupCombobox(true);
-    });
-    supInput.addEventListener('keydown', (e) => {
-      const items = supList.querySelectorAll('.company-combo-item');
-      if (e.key === 'ArrowDown' && items.length > 0) {
-        e.preventDefault();
-        supList.classList.add('open');
-        companyComboIndex = Math.min(companyComboIndex + 1, items.length - 1);
-        items.forEach((it, i) => it.classList.toggle('active', i === companyComboIndex));
-        items[companyComboIndex].scrollIntoView({ block: 'nearest' });
-      } else if (e.key === 'ArrowUp' && items.length > 0) {
-        e.preventDefault();
-        companyComboIndex = Math.max(companyComboIndex - 1, 0);
-        items.forEach((it, i) => it.classList.toggle('active', i === companyComboIndex));
-        items[companyComboIndex].scrollIntoView({ block: 'nearest' });
-      } else if (
-        e.key === 'Enter' &&
-        supList.classList.contains('open') &&
-        companyComboIndex >= 0 &&
-        items[companyComboIndex]
-      ) {
-        e.preventDefault();
-        supInput.value = items[companyComboIndex].getAttribute('data-ce-sup') || '';
-        supList.classList.remove('open');
-        ceSyncClearButtons();
-        void fetchCompanyEmployees(1);
-      } else if (e.key === 'Escape') {
-        supList.classList.remove('open');
-      }
-    });
-  }
-
-  supClear?.addEventListener('click', () => {
-    if (supInput) supInput.value = '';
-    ceSyncClearButtons();
-    supList?.classList.remove('open');
-    void fetchCompanyEmployees(1);
-  });
-
   document.addEventListener('click', (e) => {
     const target = e.target as Node;
-    if (supWrap && supList && !supWrap.contains(target)) {
-      supList.classList.remove('open');
-    }
-    if (posMulti && !posMulti.contains(target) && posMulti.classList.contains('open')) {
-      posMulti.classList.remove('open');
-      posTrigger?.setAttribute('aria-expanded', 'false');
-    }
-    if (certMulti && !certMulti.contains(target) && certMulti.classList.contains('open')) {
-      certMulti.classList.remove('open');
-      certTrigger?.setAttribute('aria-expanded', 'false');
-    }
-  });
-
-  deptSelect?.addEventListener('change', () => {
-    if (supInput) supInput.value = '';
-    companySelectedPositions = [];
-    if (posSearch) posSearch.value = '';
-    ceRenderPositionMulti();
-    ceSyncClearButtons();
-    void fetchCompanyEmployees(1);
+    const multiPairs: Array<[HTMLElement | null, HTMLElement | null]> = [
+      [supMulti, supTrigger],
+      [deptMulti, deptTrigger],
+      [posMulti, posTrigger],
+      [certMulti, certTrigger],
+    ];
+    multiPairs.forEach(([wrapEl, trigEl]) => {
+      if (wrapEl && !wrapEl.contains(target) && wrapEl.classList.contains('open')) {
+        wrapEl.classList.remove('open');
+        trigEl?.setAttribute('aria-expanded', 'false');
+      }
+    });
   });
 
   resetBtn?.addEventListener('click', () => {
     if (searchInput) searchInput.value = '';
-    if (supInput) supInput.value = '';
-    if (deptSelect) deptSelect.value = '';
+    companySelectedSups = [];
+    companySelectedDepts = [];
     companySelectedPositions = [];
     companySelectedCertifies = [];
+    if (supSearch) supSearch.value = '';
+    if (deptSearch) deptSearch.value = '';
     if (posSearch) posSearch.value = '';
     if (certSearch) certSearch.value = '';
     ceCloseMultiDropdowns('');
+    ceRenderSupMulti();
+    ceRenderDeptMulti();
     ceRenderPositionMulti();
     ceRenderCertifyMulti();
     if (onlyRecertCb) onlyRecertCb.checked = false;
@@ -5190,7 +5420,6 @@ function initCompanyEmployeesUI(): void {
     companySortKey = '';
     companySortDir = 'asc';
     ceSyncClearButtons();
-    supList?.classList.remove('open');
     void fetchCompanyEmployees(1);
   });
 

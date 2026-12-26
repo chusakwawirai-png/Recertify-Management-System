@@ -868,7 +868,7 @@ app.get('/api/company-employees/lookup', requireAuth, (_req, res) => {
 app.post('/api/company-employees/positions', requireAuth, (_req, res) => {
   res.status(503).json({
     error:
-      'การซิงค์ Position จากฐานข้อมูลพนักงานบริษัทต้องรันผ่าน PHP 4 บนเซิร์ฟเวอร์ utlnet (วางไฟล์ dbconnect.php ในโฟลเดอร์ php4-utlnet/)',
+      'การซิงค์ข้อมูลพนักงาน (EN, Name, Group, Position, Supervisor) จากฐานข้อมูลพนักงานบริษัทต้องรันผ่าน PHP 4 บนเซิร์ฟเวอร์ utlnet (วางไฟล์ dbconnect.php ในโฟลเดอร์ php4-utlnet/)',
     setupRequired: true,
   });
 });

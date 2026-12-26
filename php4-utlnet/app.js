@@ -552,7 +552,7 @@
     return Object.values(employees).filter((emp) => {
       if (emp.deleted || emp.hidden) return false;
       const expireDate = new Date(emp.expire);
-      return (!supervisorFilter || emp.supervisor === supervisorFilter) && (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) && (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) && (!lineFilter || (emp.line || emp.Line) === lineFilter) && (!siteFilter || emp.site === siteFilter) && (!recertifyFilter || emp.recertify === recertifyFilter) && (!positionFilter || ceGetLinkedPosition(emp) === positionFilter);
+      return (!supervisorFilter || ceGetLinkedSupervisor(emp) === supervisorFilter) && (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) && (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) && (!lineFilter || (emp.line || emp.Line) === lineFilter) && (!siteFilter || emp.site === siteFilter) && (!recertifyFilter || emp.recertify === recertifyFilter) && (!positionFilter || ceGetLinkedPosition(emp) === positionFilter);
     });
   }
   function getExpireYearMonth(expireDate) {
@@ -833,7 +833,7 @@
         }
         return `
                 <div class="site-alert-item">
-                  <div class="site-alert-name">${escapeHtml(emp.name)}</div>
+                  <div class="site-alert-name">${escapeHtml(ceGetLinkedName(emp))}</div>
                   <div class="${daysClass}">${escapeHtml(daysText)}</div>
                 </div>
               `;
@@ -904,9 +904,13 @@
       const daysLeft = calculateDaysLeft(emp.expire);
       const status = getStatus(daysLeft);
       const expireDate = new Date(emp.expire);
+      const linkedEn = ceGetLinkedEn(emp);
+      const linkedName = ceGetLinkedName(emp);
+      const linkedGroup = ceGetLinkedGroup(emp);
       const linkedPos = ceGetLinkedPosition(emp);
-      const matchesSearch = (emp.name || "").toLowerCase().includes(searchTerm) || Boolean(emp.en && emp.en.toLowerCase().includes(searchTerm)) || Boolean(emp.EN && emp.EN.toLowerCase().includes(searchTerm)) || Boolean(emp.supervisor && emp.supervisor.toLowerCase().includes(searchTerm)) || linkedPos.toLowerCase().includes(searchTerm);
-      return matchesSearch && (!statusFilter || status === statusFilter) && (supervisorFilter.length === 0 || supervisorFilter.includes(emp.supervisor || "")) && (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) && (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) && (lineFilter.length === 0 || lineFilter.includes(emp.line || emp.Line || "")) && (!siteFilter || emp.site === siteFilter) && (recertifyFilter.length === 0 || recertifyFilter.includes(emp.recertify || "")) && (!positionFilter || linkedPos === positionFilter);
+      const linkedSup = ceGetLinkedSupervisor(emp);
+      const matchesSearch = linkedName.toLowerCase().includes(searchTerm) || linkedEn.toLowerCase().includes(searchTerm) || Boolean(emp.en && emp.en.toLowerCase().includes(searchTerm)) || Boolean(emp.EN && emp.EN.toLowerCase().includes(searchTerm)) || linkedGroup.toLowerCase().includes(searchTerm) || linkedSup.toLowerCase().includes(searchTerm) || linkedPos.toLowerCase().includes(searchTerm);
+      return matchesSearch && (!statusFilter || status === statusFilter) && (supervisorFilter.length === 0 || supervisorFilter.includes(linkedSup)) && (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) && (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) && (lineFilter.length === 0 || lineFilter.includes(emp.line || emp.Line || "")) && (!siteFilter || emp.site === siteFilter) && (recertifyFilter.length === 0 || recertifyFilter.includes(emp.recertify || "")) && (!positionFilter || linkedPos === positionFilter);
     }).sort(([, a], [, b]) => new Date(a.expire).getTime() - new Date(b.expire).getTime());
     const countEl = el("employeeCount");
     const totalCount = filteredEmployees.length;
@@ -950,27 +954,34 @@
       const isUrgent = daysLeft <= 10;
       const isHidden = Boolean(emp.hidden) && !emp.deleted;
       const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
-      const enVal = emp.en || emp.EN || "-";
+      const enVal = ceGetLinkedEn(emp) || "-";
+      const enTitle = ceGetLinkedEnTitle(emp);
+      const nameVal = ceGetLinkedName(emp);
+      const nameTitle = ceGetLinkedNameTitle(emp);
+      const groupVal = ceGetLinkedGroup(emp);
+      const groupTitle = ceGetLinkedGroupTitle(emp);
       const posVal = ceGetLinkedPosition(emp);
       const posTitle = ceGetLinkedPositionTitle(emp);
-      const details = `${enVal} | ${posVal} | ${emp.supervisor || "-"}`;
+      const supVal = ceGetLinkedSupervisor(emp) || "-";
+      const supTitle = ceGetLinkedSupervisorTitle(emp);
+      const details = `${enVal} | ${posVal} | ${supVal}`;
       return `
         <tr class="${emp.deleted ? "deleted-row" : isHidden ? "hidden-row" : ""} ${isUrgent ? "urgent-expiry" : ""}">
           <td>
             <img src="${escapeHtml(photoUrl)}"
-                 alt="${escapeHtml(emp.name)}"
+                 alt="${escapeHtml(nameVal)}"
                  class="employee-photo"
                  referrerpolicy="no-referrer"
                  data-photo-url="${escapeHtml(emp.picture ? photoUrl : "")}"
-                 data-photo-name="${escapeHtml(emp.name)}"
+                 data-photo-name="${escapeHtml(nameVal)}"
                  data-photo-details="${escapeHtml(details)}">
           </td>
-          <td>${escapeHtml(enVal)}</td>
-          <td>${escapeHtml(emp.name)}${isHidden ? '<span class="hidden-badge">Hidden</span>' : ""}</td>
-          <td>${escapeHtml(emp.group)}</td>
+          <td${enTitle ? ` title="${escapeHtml(enTitle)}"` : ""}>${escapeHtml(enVal)}</td>
+          <td${nameTitle ? ` title="${escapeHtml(nameTitle)}"` : ""}>${escapeHtml(nameVal)}${isHidden ? '<span class="hidden-badge">Hidden</span>' : ""}</td>
+          <td${groupTitle ? ` title="${escapeHtml(groupTitle)}"` : ""}>${escapeHtml(groupVal)}</td>
           <td${posTitle ? ` title="${escapeHtml(posTitle)}"` : ""}>${escapeHtml(posVal)}</td>
           <td>${escapeHtml(formatDate(emp.doh || emp.dohEmploy))}</td>
-          <td>${escapeHtml(emp.supervisor || "-")}</td>
+          <td${supTitle ? ` title="${escapeHtml(supTitle)}"` : ""}>${escapeHtml(supVal)}</td>
           <td>${escapeHtml(emp.site)}</td>
           <td>${escapeHtml(emp.line || emp.Line || "-")}</td>
           <td><span class="${getRecertifyClass(emp.recertify)}">${escapeHtml(emp.recertify)}</span></td>
@@ -1153,16 +1164,15 @@
         }
         const ceModal = optEl("companyEmpModal");
         if (ceModal && ceModal.classList.contains("active")) closeCompanyEmpModal();
-        const ceSupList = optEl("companySupList");
-        if (ceSupList) ceSupList.classList.remove("open");
+        ceCloseMultiDropdowns("");
       }
     });
   }
   function populateDropdowns() {
     const activeEmps = Object.values(employees).filter((emp) => !emp.deleted && !emp.hidden);
     const uniqueSorted = (values) => [...new Set(values.filter((v) => Boolean(v)))].sort();
-    const supervisors = uniqueSorted(activeEmps.map((emp) => emp.supervisor));
-    const groupsFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.group));
+    const supervisors = uniqueSorted(activeEmps.map((emp) => ceGetLinkedSupervisor(emp)));
+    const groupsFromEmployees = uniqueSorted(activeEmps.map((emp) => ceGetLinkedGroup(emp)));
     const linesFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.line || emp.Line));
     const sitesFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.site));
     const positionsFromEmployees = uniqueSorted(activeEmps.map((emp) => ceGetLinkedPosition(emp)));
@@ -1361,16 +1371,16 @@
     if (!emp) return;
     editingEmployee = id;
     el("employeeModalTitle").textContent = "Edit Employee";
-    el("empEN").value = emp.en || emp.EN || "";
-    el("empName").value = emp.name;
+    el("empEN").value = ceGetLinkedEn(emp);
+    el("empName").value = ceGetLinkedName(emp);
     const pictureUrl = emp.picture || "";
     let pictureDigits = "";
     const match = pictureUrl.match(/\/(\d{6})\.jpg$/);
     if (match) pictureDigits = match[1];
     el("empPicture").value = pictureDigits;
-    el("empGroup").value = emp.group;
+    el("empGroup").value = ceGetLinkedGroup(emp);
     el("empPosition").value = ceGetLinkedPosition(emp);
-    el("empSupervisor").value = emp.supervisor || "";
+    el("empSupervisor").value = ceGetLinkedSupervisor(emp);
     el("empLine").value = emp.line || emp.Line || "";
     el("empSite").value = emp.site;
     el("empRecertify").value = emp.recertify;
@@ -1456,9 +1466,13 @@
         const rangeValue = parseInt(rangeFilter, 10);
         matchesRange = rangeValue === -1 ? daysLeft < 0 : daysLeft >= 0 && daysLeft <= rangeValue;
       }
+      const linkedEn = ceGetLinkedEn(emp);
+      const linkedName = ceGetLinkedName(emp);
+      const linkedGroup = ceGetLinkedGroup(emp);
       const linkedPos = ceGetLinkedPosition(emp);
-      const matchesSearch = (emp.name || "").toLowerCase().includes(searchTerm) || Boolean(emp.en && emp.en.toLowerCase().includes(searchTerm)) || Boolean(emp.EN && emp.EN.toLowerCase().includes(searchTerm)) || Boolean(emp.supervisor && emp.supervisor.toLowerCase().includes(searchTerm)) || linkedPos.toLowerCase().includes(searchTerm);
-      return matchesRange && matchesSearch && (supervisorFilter.length === 0 || supervisorFilter.includes(emp.supervisor || "")) && (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) && (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) && (!lineFilter || (emp.line || emp.Line) === lineFilter) && (!siteFilter || emp.site === siteFilter) && (recertifyFilter.length === 0 || recertifyFilter.includes(emp.recertify)) && (!positionFilter || linkedPos === positionFilter);
+      const linkedSup = ceGetLinkedSupervisor(emp);
+      const matchesSearch = linkedName.toLowerCase().includes(searchTerm) || linkedEn.toLowerCase().includes(searchTerm) || Boolean(emp.en && emp.en.toLowerCase().includes(searchTerm)) || Boolean(emp.EN && emp.EN.toLowerCase().includes(searchTerm)) || linkedGroup.toLowerCase().includes(searchTerm) || linkedSup.toLowerCase().includes(searchTerm) || linkedPos.toLowerCase().includes(searchTerm);
+      return matchesRange && matchesSearch && (supervisorFilter.length === 0 || supervisorFilter.includes(linkedSup)) && (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) && (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) && (!lineFilter || (emp.line || emp.Line) === lineFilter) && (!siteFilter || emp.site === siteFilter) && (recertifyFilter.length === 0 || recertifyFilter.includes(emp.recertify)) && (!positionFilter || linkedPos === positionFilter);
     }).sort(([, a], [, b]) => calculateDaysLeft(a.expire) - calculateDaysLeft(b.expire));
     const expireCountEl = el("expireCount");
     const totalCount = filteredEmployees.length;
@@ -1498,26 +1512,33 @@
       const statusClass = status.toLowerCase().replace(" ", "-");
       const isUrgent = daysLeft <= 10;
       const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
-      const enVal = emp.en || emp.EN || "-";
+      const enVal = ceGetLinkedEn(emp) || "-";
+      const enTitle = ceGetLinkedEnTitle(emp);
+      const nameVal = ceGetLinkedName(emp);
+      const nameTitle = ceGetLinkedNameTitle(emp);
+      const groupVal = ceGetLinkedGroup(emp);
+      const groupTitle = ceGetLinkedGroupTitle(emp);
       const posVal = ceGetLinkedPosition(emp);
       const posTitle = ceGetLinkedPositionTitle(emp);
-      const details = `${enVal} | ${posVal} | ${emp.supervisor || "-"}`;
+      const supVal = ceGetLinkedSupervisor(emp) || "-";
+      const supTitle = ceGetLinkedSupervisorTitle(emp);
+      const details = `${enVal} | ${posVal} | ${supVal}`;
       return `
         <tr class="${isUrgent ? "urgent-expiry" : ""}">
           <td>
             <img src="${escapeHtml(photoUrl)}"
-                 alt="${escapeHtml(emp.name)}"
+                 alt="${escapeHtml(nameVal)}"
                  class="employee-photo"
                  referrerpolicy="no-referrer"
                  data-photo-url="${escapeHtml(emp.picture ? photoUrl : "")}"
-                 data-photo-name="${escapeHtml(emp.name)}"
+                 data-photo-name="${escapeHtml(nameVal)}"
                  data-photo-details="${escapeHtml(details)}">
           </td>
-          <td>${escapeHtml(enVal)}</td>
-          <td>${escapeHtml(emp.name)}</td>
-          <td>${escapeHtml(emp.group)}</td>
+          <td${enTitle ? ` title="${escapeHtml(enTitle)}"` : ""}>${escapeHtml(enVal)}</td>
+          <td${nameTitle ? ` title="${escapeHtml(nameTitle)}"` : ""}>${escapeHtml(nameVal)}</td>
+          <td${groupTitle ? ` title="${escapeHtml(groupTitle)}"` : ""}>${escapeHtml(groupVal)}</td>
           <td${posTitle ? ` title="${escapeHtml(posTitle)}"` : ""}>${escapeHtml(posVal)}</td>
-          <td>${escapeHtml(emp.supervisor || "-")}</td>
+          <td${supTitle ? ` title="${escapeHtml(supTitle)}"` : ""}>${escapeHtml(supVal)}</td>
           <td>${escapeHtml(emp.line || emp.Line || "-")}</td>
           <td>${escapeHtml(emp.site)}</td>
           <td><span class="${getRecertifyClass(emp.recertify)}">${escapeHtml(emp.recertify)}</span></td>
@@ -2353,32 +2374,37 @@
       const statusClass = status.toLowerCase().replace(" ", "-");
       const isUrgent = daysLeft <= 10;
       const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
-      const enVal = emp.en || emp.EN || "-";
+      const enVal = ceGetLinkedEn(emp) || "-";
+      const enTitle = ceGetLinkedEnTitle(emp);
+      const nameVal = ceGetLinkedName(emp);
+      const nameTitle = ceGetLinkedNameTitle(emp);
       const siteVal = emp.site ? String(emp.site).trim() : "";
       const siteChip = showSiteBadge && siteVal
         ? ` <span style="display: inline-block; margin-left: 0.35rem; font-size: 0.62rem; font-weight: 700; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; padding: 0.06rem 0.36rem; border-radius: 999px; vertical-align: middle;">${escapeHtml(siteVal)}</span>`
         : "";
       const posVal = ceGetLinkedPosition(emp);
       const posTitle = ceGetLinkedPositionTitle(emp);
-      const details = `${enVal} | ${posVal} | ${emp.supervisor || "-"}`;
+      const supVal = ceGetLinkedSupervisor(emp) || "-";
+      const supTitle = ceGetLinkedSupervisorTitle(emp);
+      const details = `${enVal} | ${posVal} | ${supVal}`;
       const animClass = idx < 15 ? "popup-row-anim" : "";
       const animStyle = idx < 15 ? `animation-delay: ${idx * 18}ms;` : "";
       return `
         <tr class="${isUrgent ? "urgent-expiry " : ""}${animClass}" style="height: 38px; ${animStyle}">
           <td style="padding: 0.25rem; vertical-align: middle; text-align: center;">
             <img src="${escapeHtml(photoUrl)}"
-                 alt="${escapeHtml(emp.name)}"
+                 alt="${escapeHtml(nameVal)}"
                  class="employee-photo"
                  referrerpolicy="no-referrer"
                  style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover;"
                  data-photo-url="${escapeHtml(emp.picture ? photoUrl : "")}"
-                 data-photo-name="${escapeHtml(emp.name)}"
+                 data-photo-name="${escapeHtml(nameVal)}"
                  data-photo-details="${escapeHtml(details)}">
           </td>
-          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; text-align: center;">${escapeHtml(enVal)}</td>
-          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; color: #1f2937; text-align: left;">${escapeHtml(emp.name)}${siteChip}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; text-align: center;"${enTitle ? ` title="${escapeHtml(enTitle)}"` : ""}>${escapeHtml(enVal)}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; color: #1f2937; text-align: left;"${nameTitle ? ` title="${escapeHtml(nameTitle)}"` : ""}>${escapeHtml(nameVal)}${siteChip}</td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;"${posTitle ? ` title="${escapeHtml(posTitle)}"` : ""}>${escapeHtml(posVal)}</td>
-          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.supervisor || "-")}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;"${supTitle ? ` title="${escapeHtml(supTitle)}"` : ""}>${escapeHtml(supVal)}</td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.line || emp.Line || "-")}</td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; text-align: center;"><span class="${getRecertifyClass(emp.recertify)}" style="font-size: 0.65rem; padding: 0.15rem 0.3rem;">${escapeHtml(emp.recertify)}</span></td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; font-weight: 500; text-align: center;">${escapeHtml(formatDate(emp.expire))}</td>
@@ -2477,7 +2503,7 @@
       const rows = allForSite.filter((emp) => {
         if (activeTab !== "All" && getStatus(calculateDaysLeft(emp.expire)) !== activeTab) return false;
         if (!q) return true;
-        const hay = `${emp.en || emp.EN || ""} ${emp.name || ""} ${ceGetLinkedPosition(emp)} ${emp.supervisor || ""} ${emp.line || emp.Line || ""}`.toLowerCase();
+        const hay = `${ceGetLinkedEn(emp)} ${emp.en || emp.EN || ""} ${ceGetLinkedName(emp)} ${ceGetLinkedGroup(emp)} ${ceGetLinkedPosition(emp)} ${ceGetLinkedSupervisor(emp)} ${emp.line || emp.Line || ""}`.toLowerCase();
         return hay.includes(q);
       });
       summaryEl.querySelectorAll(".popup-tab-card").forEach((btn) => {
@@ -3100,6 +3126,8 @@
   var companyDepartments = [];
   var companyPositions = [];
   var companyCertifyTypes = [];
+  var companySelectedSups = [];
+  var companySelectedDepts = [];
   var companySelectedPositions = [];
   var companySelectedCertifies = [];
   var companySupervisors = [];
@@ -3107,18 +3135,67 @@
   var companySortDir = "asc";
   var companySearchTimer = null;
   var companyMultiFetchTimer = null;
-  var companyComboIndex = -1;
   var companyActiveEmp = null;
   var companyFetchSeq = 0;
   var lastCompanyLookupData = null;
   var companyLookupTimer = null;
   var companyLookupSeq = 0;
   var companyPositionMap = {};
+  var companyProfileMap = {};
   var companyPositionSyncing = false;
   var companyPositionSyncedAt = 0;
   var companyPositionSyncSig = "";
+  function ceGetLinkedProfile(emp) {
+    if (!emp) return null;
+    const enKey = String(emp.en || emp.EN || "").trim().toUpperCase();
+    if (!enKey) return null;
+    return companyProfileMap[enKey] || null;
+  }
+  function ceBuildLinkedTitle(savedVal, liveVal) {
+    const s = String(savedVal || "").trim();
+    const l = String(liveVal || "").trim();
+    if (s && s !== l) {
+      return `ลิ้งจาก Company Employees (เดิม: ${s})`;
+    }
+    return "ลิ้งจาก Company Employees";
+  }
+  function ceGetLinkedEn(emp) {
+    if (!emp) return "";
+    const prof = ceGetLinkedProfile(emp);
+    if (prof && prof.en) return prof.en;
+    return String(emp.en || emp.EN || "").trim();
+  }
+  function ceGetLinkedEnTitle(emp) {
+    const prof = ceGetLinkedProfile(emp);
+    if (!prof || !prof.en) return "";
+    return ceBuildLinkedTitle(emp.en || emp.EN || "", prof.en);
+  }
+  function ceGetLinkedName(emp) {
+    if (!emp) return "";
+    const prof = ceGetLinkedProfile(emp);
+    if (prof && prof.name) return prof.name;
+    return String(emp.name || "");
+  }
+  function ceGetLinkedNameTitle(emp) {
+    const prof = ceGetLinkedProfile(emp);
+    if (!prof || !prof.name) return "";
+    return ceBuildLinkedTitle(emp.name || "", prof.name);
+  }
+  function ceGetLinkedGroup(emp) {
+    if (!emp) return "";
+    const prof = ceGetLinkedProfile(emp);
+    if (prof && prof.group) return prof.group;
+    return String(emp.group || "");
+  }
+  function ceGetLinkedGroupTitle(emp) {
+    const prof = ceGetLinkedProfile(emp);
+    if (!prof || !prof.group) return "";
+    return ceBuildLinkedTitle(emp.group || "", prof.group);
+  }
   function ceGetLinkedPosition(emp) {
     if (!emp) return "";
+    const prof = ceGetLinkedProfile(emp);
+    if (prof && prof.position) return prof.position;
     const enKey = String(emp.en || emp.EN || "").trim().toUpperCase();
     if (enKey && companyPositionMap[enKey]) {
       return companyPositionMap[enKey];
@@ -3128,23 +3205,52 @@
   function ceGetLinkedPositionTitle(emp) {
     if (!emp) return "";
     const enKey = String(emp.en || emp.EN || "").trim().toUpperCase();
-    if (!enKey || !companyPositionMap[enKey]) return "";
-    const livePos = companyPositionMap[enKey];
-    const savedPos = String(emp.position || "").trim();
-    if (savedPos && savedPos !== livePos) {
-      return `ลิ้งจาก Company Employees (เดิม: ${savedPos})`;
+    const prof = ceGetLinkedProfile(emp);
+    const livePos = (prof && prof.position) ? prof.position : (enKey && companyPositionMap[enKey] ? companyPositionMap[enKey] : "");
+    if (!livePos) return "";
+    return ceBuildLinkedTitle(emp.position || "", livePos);
+  }
+  function ceGetLinkedSupervisor(emp) {
+    if (!emp) return "";
+    const prof = ceGetLinkedProfile(emp);
+    if (prof && prof.supervisor) return prof.supervisor;
+    return String(emp.supervisor || "");
+  }
+  function ceGetLinkedSupervisorTitle(emp) {
+    const prof = ceGetLinkedProfile(emp);
+    if (!prof || !prof.supervisor) return "";
+    return ceBuildLinkedTitle(emp.supervisor || "", prof.supervisor);
+  }
+  function ceUpsertLinkedProfile(rawKey, rawProf) {
+    if (!rawProf || typeof rawProf !== "object") return false;
+    const enRaw = String(rawProf.en || rawKey || "").trim();
+    const enKey = String(rawKey || enRaw).trim().toUpperCase();
+    if (!enKey) return false;
+    const nextProf = {
+      en: enRaw || enKey,
+      name: String(rawProf.name || "").trim(),
+      group: String(rawProf.group || "").trim(),
+      position: String(rawProf.position || "").trim(),
+      supervisor: String(rawProf.supervisor || "").trim()
+    };
+    const prev = companyProfileMap[enKey];
+    let changed = false;
+    if (!prev || prev.en !== nextProf.en || prev.name !== nextProf.name || prev.group !== nextProf.group || prev.position !== nextProf.position || prev.supervisor !== nextProf.supervisor) {
+      companyProfileMap[enKey] = nextProf;
+      changed = true;
     }
-    return "ลิ้งจาก Company Employees";
+    if (nextProf.position && companyPositionMap[enKey] !== nextProf.position) {
+      companyPositionMap[enKey] = nextProf.position;
+      changed = true;
+    }
+    return changed;
   }
   function ceMergeCompanyRowsIntoPosMap(rows) {
     if (!Array.isArray(rows) || rows.length === 0) return false;
     let changed = false;
     rows.forEach((row) => {
       if (!row) return;
-      const enKey = String(row.en || "").trim().toUpperCase();
-      const posVal = String(row.position || "").trim();
-      if (enKey && posVal && companyPositionMap[enKey] !== posVal) {
-        companyPositionMap[enKey] = posVal;
+      if (ceUpsertLinkedProfile(row.en, row)) {
         changed = true;
       }
     });
@@ -3182,16 +3288,25 @@
       const res = await fetch(mapped.url, { method: "POST", headers, body });
       if (!res.ok) return;
       const data = await res.json();
-      if (!data || !data.positions || typeof data.positions !== "object") return;
+      if (!data || typeof data !== "object") return;
       let changed = false;
-      Object.keys(data.positions).forEach((rawKey) => {
-        const ek = String(rawKey || "").trim().toUpperCase();
-        const pv = String(data.positions[rawKey] || "").trim();
-        if (ek && pv && companyPositionMap[ek] !== pv) {
-          companyPositionMap[ek] = pv;
-          changed = true;
-        }
-      });
+      if (data.profiles && typeof data.profiles === "object") {
+        Object.keys(data.profiles).forEach((rawKey) => {
+          if (ceUpsertLinkedProfile(rawKey, data.profiles[rawKey])) {
+            changed = true;
+          }
+        });
+      }
+      if (data.positions && typeof data.positions === "object") {
+        Object.keys(data.positions).forEach((rawKey) => {
+          const ek = String(rawKey || "").trim().toUpperCase();
+          const pv = String(data.positions[rawKey] || "").trim();
+          if (ek && pv && companyPositionMap[ek] !== pv) {
+            companyPositionMap[ek] = pv;
+            changed = true;
+          }
+        });
+      }
       companyPositionSyncSig = sig;
       companyPositionSyncedAt = Date.now();
       if (changed) {
@@ -3201,7 +3316,7 @@
         updateExpireTable();
       }
     } catch (_err) {
-      // Silently keep saved positions when company DB is unavailable
+      // Silently keep saved values when company DB is unavailable
     } finally {
       companyPositionSyncing = false;
     }
@@ -3356,17 +3471,17 @@
   }
   function ceBuildQuery(page) {
     const searchEl = optEl("companySearchInput");
-    const supEl = optEl("companySupInput");
-    const deptEl = optEl("companyDeptSelect");
     const onlyRecertEl = optEl("companyOnlyRecertify");
     const params = new URLSearchParams();
     params.set("page", String(page));
     const txten = searchEl ? searchEl.value.trim() : "";
-    const sup = supEl ? supEl.value.trim() : "";
-    const dept = deptEl ? deptEl.value.trim() : "";
     if (txten) params.set("txten", txten);
-    if (sup) params.set("sup_code", sup);
-    if (dept) params.set("Dept", dept);
+    companySelectedSups.forEach((s) => {
+      if (String(s || "").trim()) params.append("sup_code[]", String(s).trim());
+    });
+    companySelectedDepts.forEach((d) => {
+      if (String(d || "").trim()) params.append("Dept[]", String(d).trim());
+    });
     companySelectedPositions.forEach((p) => {
       if (String(p || "").trim()) params.append("position[]", String(p).trim());
     });
@@ -3489,9 +3604,6 @@
     const sIn = optEl("companySearchInput");
     const sBtn = optEl("companySearchClear");
     if (sIn && sBtn) sBtn.classList.toggle("visible", sIn.value.trim().length > 0);
-    const supIn = optEl("companySupInput");
-    const supBtn = optEl("companySupClear");
-    if (supIn && supBtn) supBtn.classList.toggle("visible", supIn.value.trim().length > 0);
   }
   function ceSetNotice(visible, title, body) {
     const box = optEl("companyNotice");
@@ -3529,17 +3641,6 @@
     }
     tbody.innerHTML = html;
   }
-  function cePopulateDeptSelect(selectedDept) {
-    const select = optEl("companyDeptSelect");
-    if (!select) return;
-    const prev = selectedDept !== void 0 ? selectedDept : select.value;
-    const opts = ['<option value="">All Departments</option>'];
-    companyDepartments.forEach((d) => {
-      const sel = d === prev ? " selected" : "";
-      opts.push(`<option value="${escapeHtml(d)}"${sel}>${escapeHtml(d)}</option>`);
-    });
-    select.innerHTML = opts.join("");
-  }
   function ceScheduleMultiFetch(immediate) {
     if (companyMultiFetchTimer) {
       window.clearTimeout(companyMultiFetchTimer);
@@ -3555,7 +3656,7 @@
     }, 150);
   }
   function ceCloseMultiDropdowns(exceptId) {
-    ["companyPositionMulti", "companyCertifyMulti"].forEach((id) => {
+    ["companySupMulti", "companyDeptMulti", "companyPositionMulti", "companyCertifyMulti"].forEach((id) => {
       if (exceptId && id === exceptId) return;
       const wrap = optEl(id);
       if (wrap) {
@@ -3580,20 +3681,81 @@
     }
     return next;
   }
+  function ceGetMultiConfig(kind) {
+    if (kind === "sup") {
+      return {
+        summaryId: "companySupSummary",
+        clearId: "companySupClear",
+        countId: "companySupCount",
+        listId: "companySupList",
+        searchId: "companySupSearch",
+        placeholder: "All Supervisors",
+        emptyText: "ไม่พบ Supervisor ที่ตรงกัน",
+        getSelected: () => companySelectedSups,
+        setSelected: (v) => { companySelectedSups = v; },
+        getItems: () => companySupervisors,
+        render: () => ceRenderSupMulti()
+      };
+    }
+    if (kind === "dept") {
+      return {
+        summaryId: "companyDeptSummary",
+        clearId: "companyDeptClear",
+        countId: "companyDeptCount",
+        listId: "companyDeptList",
+        searchId: "companyDeptSearch",
+        placeholder: "All Departments",
+        emptyText: "ไม่พบ Dept ที่ตรงกัน",
+        getSelected: () => companySelectedDepts,
+        setSelected: (v) => { companySelectedDepts = v; },
+        getItems: () => companyDepartments,
+        render: () => ceRenderDeptMulti()
+      };
+    }
+    if (kind === "certify") {
+      return {
+        summaryId: "companyCertifySummary",
+        clearId: "companyCertifyClear",
+        countId: "companyCertifyCount",
+        listId: "companyCertifyList",
+        searchId: "companyCertifySearch",
+        placeholder: "All Certify Types",
+        emptyText: "ไม่พบ Certify ที่ตรงกัน",
+        getSelected: () => companySelectedCertifies,
+        setSelected: (v) => { companySelectedCertifies = v; },
+        getItems: () => companyCertifyTypes,
+        render: () => ceRenderCertifyMulti()
+      };
+    }
+    return {
+      summaryId: "companyPositionSummary",
+      clearId: "companyPositionClear",
+      countId: "companyPositionCount",
+      listId: "companyPositionList",
+      searchId: "companyPositionSearch",
+      placeholder: "All Positions",
+      emptyText: "ไม่พบ Position ที่ตรงกัน",
+      getSelected: () => companySelectedPositions,
+      setSelected: (v) => { companySelectedPositions = v; },
+      getItems: () => companyPositions,
+      render: () => ceRenderPositionMulti()
+    };
+  }
   function ceRenderMultiSummary(kind) {
     const isCert = kind === "certify";
-    const summaryEl = optEl(isCert ? "companyCertifySummary" : "companyPositionSummary");
-    const clearBtn = optEl(isCert ? "companyCertifyClear" : "companyPositionClear");
-    const countEl = optEl(isCert ? "companyCertifyCount" : "companyPositionCount");
-    const selected = isCert ? companySelectedCertifies : companySelectedPositions;
+    const cfg = ceGetMultiConfig(kind);
+    const summaryEl = optEl(cfg.summaryId);
+    const clearBtn = optEl(cfg.clearId);
+    const countEl = optEl(cfg.countId);
+    const selected = cfg.getSelected();
     if (clearBtn) clearBtn.classList.toggle("visible", selected.length > 0);
     if (countEl) countEl.textContent = selected.length > 0 ? `เลือกแล้ว ${selected.length} รายการ` : "0 รายการ";
     if (!summaryEl) return;
     if (selected.length === 0) {
-      summaryEl.innerHTML = `<span class="ce-multi-placeholder">${isCert ? "All Certify Types" : "All Positions"}</span>`;
+      summaryEl.innerHTML = `<span class="ce-multi-placeholder">${cfg.placeholder}</span>`;
       return;
     }
-    const maxVisible = 2;
+    const maxVisible = kind === "position" || isCert ? 2 : 1;
     const parts = [];
     selected.slice(0, maxVisible).forEach((val) => {
       const isNone = isCert && val === "__NONE__";
@@ -3612,45 +3774,50 @@
         e.preventDefault();
         e.stopPropagation();
         const rVal = btn.getAttribute("data-ce-remove-val") || "";
-        if (isCert) {
-          companySelectedCertifies = companySelectedCertifies.filter((v) => v.toUpperCase() !== rVal.toUpperCase());
-          ceRenderCertifyMulti();
-        } else {
-          companySelectedPositions = companySelectedPositions.filter((v) => v.toUpperCase() !== rVal.toUpperCase());
-          ceRenderPositionMulti();
-        }
+        cfg.setSelected(cfg.getSelected().filter((v) => v.toUpperCase() !== rVal.toUpperCase()));
+        cfg.render();
         ceScheduleMultiFetch(true);
       });
     });
   }
-  function ceRenderPositionMulti() {
-    ceRenderMultiSummary("position");
-    const listEl = optEl("companyPositionList");
-    const searchEl = optEl("companyPositionSearch");
+  function ceRenderTextMulti(kind) {
+    ceRenderMultiSummary(kind);
+    const cfg = ceGetMultiConfig(kind);
+    const listEl = optEl(cfg.listId);
+    const searchEl = optEl(cfg.searchId);
     if (!listEl) return;
     const q = searchEl ? searchEl.value.trim().toLowerCase() : "";
-    const items = companyPositions.filter((p) => !q || p.toLowerCase().indexOf(q) >= 0);
+    const items = cfg.getItems().filter((item) => !q || item.toLowerCase().indexOf(q) >= 0);
     if (items.length === 0) {
-      listEl.innerHTML = '<div class="ce-multi-empty">ไม่พบ Position ที่ตรงกัน</div>';
+      listEl.innerHTML = `<div class="ce-multi-empty">${cfg.emptyText}</div>`;
       return;
     }
-    listEl.innerHTML = items.map((p) => {
-      const checked = ceHasSelectedValue(companySelectedPositions, p);
+    const selected = cfg.getSelected();
+    listEl.innerHTML = items.map((item) => {
+      const checked = ceHasSelectedValue(selected, item);
       return `<label class="ce-multi-item${checked ? " is-checked" : ""}">
-        <input type="checkbox" value="${escapeHtml(p)}"${checked ? " checked" : ""}>
-        <span class="ce-multi-item-label" title="${escapeHtml(p)}">${escapeHtml(p)}</span>
+        <input type="checkbox" value="${escapeHtml(item)}"${checked ? " checked" : ""}>
+        <span class="ce-multi-item-label" title="${escapeHtml(item)}">${escapeHtml(item)}</span>
       </label>`;
     }).join("");
     listEl.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
       cb.addEventListener("change", () => {
-        const val = cb.value;
-        companySelectedPositions = ceToggleSelectedValue(companySelectedPositions, val);
+        cfg.setSelected(ceToggleSelectedValue(cfg.getSelected(), cb.value));
         const lbl = cb.closest(".ce-multi-item");
         if (lbl) lbl.classList.toggle("is-checked", cb.checked);
-        ceRenderMultiSummary("position");
+        ceRenderMultiSummary(kind);
         ceScheduleMultiFetch(false);
       });
     });
+  }
+  function ceRenderSupMulti() {
+    ceRenderTextMulti("sup");
+  }
+  function ceRenderDeptMulti() {
+    ceRenderTextMulti("dept");
+  }
+  function ceRenderPositionMulti() {
+    ceRenderTextMulti("position");
   }
   function ceRenderCertifyMulti() {
     ceRenderMultiSummary("certify");
@@ -3698,32 +3865,6 @@
         ceScheduleMultiFetch(false);
       });
     });
-  }
-  function ceRenderSupCombobox(openIfEmpty) {
-    const input = optEl("companySupInput");
-    const list = optEl("companySupList");
-    if (!input || !list) return;
-    const q = input.value.trim().toLowerCase();
-    const matches = companySupervisors.filter((s) => !q || s.toLowerCase().indexOf(q) >= 0).slice(0, 80);
-    companyComboIndex = -1;
-    if (matches.length === 0) {
-      list.innerHTML = '<div class="company-combo-empty">ไม่พบ Supervisor ที่ตรงกัน</div>';
-    } else {
-      list.innerHTML = matches.map((s, idx) => `<div class="company-combo-item" data-ce-sup="${escapeHtml(s)}" data-ce-idx="${idx}" role="option">${escapeHtml(s)}</div>`).join("");
-      list.querySelectorAll(".company-combo-item").forEach((item) => {
-        item.addEventListener("mousedown", (e) => {
-          e.preventDefault();
-          const val = item.getAttribute("data-ce-sup") || "";
-          input.value = val;
-          list.classList.remove("open");
-          ceSyncClearButtons();
-          void fetchCompanyEmployees(1);
-        });
-      });
-    }
-    if (openIfEmpty || q.length > 0 || companySupervisors.length > 0) {
-      list.classList.add("open");
-    }
   }
   function ceGetSortedRows() {
     const copy = companyRows.slice();
@@ -4052,9 +4193,12 @@
       companyPositions = Array.isArray(data.positions) ? data.positions : [];
       companyCertifyTypes = Array.isArray(data.certifyTypes) ? data.certifyTypes : [];
       companySupervisors = Array.isArray(data.supervisors) ? data.supervisors : [];
-      cePopulateDeptSelect(data.selectedDept || "");
+      companySelectedDepts = companySelectedDepts.filter((d) => ceHasSelectedValue(companyDepartments, d));
+      companySelectedSups = companySelectedSups.filter((s) => ceHasSelectedValue(companySupervisors, s));
       companySelectedPositions = companySelectedPositions.filter((p) => ceHasSelectedValue(companyPositions, p));
       companySelectedCertifies = companySelectedCertifies.filter((c) => c === "__NONE__" || ceHasSelectedValue(companyCertifyTypes, c));
+      ceRenderDeptMulti();
+      ceRenderSupMulti();
       ceRenderPositionMulti();
       ceRenderCertifyMulti();
       const perPage = Number(data.perPage || 75);
@@ -4062,7 +4206,19 @@
         metaEl.textContent = `Updated ${data.updatedAt || "-"} | ${ceFormatNumber(companyTotalRows)} records | ${perPage} per page`;
       }
       if (optEl("companyStatTotal")) optEl("companyStatTotal").textContent = ceFormatNumber(companyTotalRows);
-      if (optEl("companyStatDept")) optEl("companyStatDept").textContent = data.selectedDept ? data.selectedDept : "All";
+      const statDeptEl = optEl("companyStatDept");
+      if (statDeptEl) {
+        if (companySelectedDepts.length === 0) {
+          statDeptEl.textContent = "All";
+          statDeptEl.removeAttribute("title");
+        } else if (companySelectedDepts.length === 1) {
+          statDeptEl.textContent = companySelectedDepts[0];
+          statDeptEl.setAttribute("title", companySelectedDepts[0]);
+        } else {
+          statDeptEl.textContent = `${companySelectedDepts.length} Depts`;
+          statDeptEl.setAttribute("title", companySelectedDepts.join(", "));
+        }
+      }
       if (optEl("companyStatSups")) optEl("companyStatSups").textContent = ceFormatNumber(data.totalSups || 0);
       if (optEl("companyStatTenure")) optEl("companyStatTenure").textContent = data.avgTenure || "-";
       const rcBadge = optEl("companyRecertCountBadge");
@@ -4353,11 +4509,18 @@
     if (!form) return;
     const searchInput = optEl("companySearchInput");
     const searchClear = optEl("companySearchClear");
-    const supInput = optEl("companySupInput");
+    const supMulti = optEl("companySupMulti");
+    const supTrigger = optEl("companySupTrigger");
     const supClear = optEl("companySupClear");
-    const supList = optEl("companySupList");
-    const supWrap = optEl("companySupWrap");
-    const deptSelect = optEl("companyDeptSelect");
+    const supSearch = optEl("companySupSearch");
+    const supSelectAll = optEl("companySupSelectAll");
+    const supClearAll = optEl("companySupClearAll");
+    const deptMulti = optEl("companyDeptMulti");
+    const deptTrigger = optEl("companyDeptTrigger");
+    const deptClear = optEl("companyDeptClear");
+    const deptSearch = optEl("companyDeptSearch");
+    const deptSelectAll = optEl("companyDeptSelectAll");
+    const deptClearAll = optEl("companyDeptClearAll");
     const posMulti = optEl("companyPositionMulti");
     const posTrigger = optEl("companyPositionTrigger");
     const posClear = optEl("companyPositionClear");
@@ -4401,8 +4564,22 @@
         }
       });
     }
+    bindMultiToggle(supMulti, supTrigger, supSearch, "companySupMulti");
+    bindMultiToggle(deptMulti, deptTrigger, deptSearch, "companyDeptMulti");
     bindMultiToggle(posMulti, posTrigger, posSearch, "companyPositionMulti");
     bindMultiToggle(certMulti, certTrigger, certSearch, "companyCertifyMulti");
+    if (supSearch) {
+      supSearch.addEventListener("input", () => ceRenderSupMulti());
+      supSearch.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") ceCloseMultiDropdowns("");
+      });
+    }
+    if (deptSearch) {
+      deptSearch.addEventListener("input", () => ceRenderDeptMulti());
+      deptSearch.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") ceCloseMultiDropdowns("");
+      });
+    }
     if (posSearch) {
       posSearch.addEventListener("input", () => ceRenderPositionMulti());
       posSearch.addEventListener("keydown", (e) => {
@@ -4413,6 +4590,24 @@
       certSearch.addEventListener("input", () => ceRenderCertifyMulti());
       certSearch.addEventListener("keydown", (e) => {
         if (e.key === "Escape") ceCloseMultiDropdowns("");
+      });
+    }
+    if (supClear) {
+      supClear.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        companySelectedSups = [];
+        ceRenderSupMulti();
+        ceScheduleMultiFetch(true);
+      });
+    }
+    if (deptClear) {
+      deptClear.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        companySelectedDepts = [];
+        ceRenderDeptMulti();
+        ceScheduleMultiFetch(true);
       });
     }
     if (posClear) {
@@ -4430,6 +4625,42 @@
         e.stopPropagation();
         companySelectedCertifies = [];
         ceRenderCertifyMulti();
+        ceScheduleMultiFetch(true);
+      });
+    }
+    if (supSelectAll) {
+      supSelectAll.addEventListener("click", () => {
+        const q = supSearch ? supSearch.value.trim().toLowerCase() : "";
+        const visible = companySupervisors.filter((s) => !q || s.toLowerCase().indexOf(q) >= 0);
+        visible.forEach((s) => {
+          if (!ceHasSelectedValue(companySelectedSups, s)) companySelectedSups.push(s);
+        });
+        ceRenderSupMulti();
+        ceScheduleMultiFetch(true);
+      });
+    }
+    if (supClearAll) {
+      supClearAll.addEventListener("click", () => {
+        companySelectedSups = [];
+        ceRenderSupMulti();
+        ceScheduleMultiFetch(true);
+      });
+    }
+    if (deptSelectAll) {
+      deptSelectAll.addEventListener("click", () => {
+        const q = deptSearch ? deptSearch.value.trim().toLowerCase() : "";
+        const visible = companyDepartments.filter((d) => !q || d.toLowerCase().indexOf(q) >= 0);
+        visible.forEach((d) => {
+          if (!ceHasSelectedValue(companySelectedDepts, d)) companySelectedDepts.push(d);
+        });
+        ceRenderDeptMulti();
+        ceScheduleMultiFetch(true);
+      });
+    }
+    if (deptClearAll) {
+      deptClearAll.addEventListener("click", () => {
+        companySelectedDepts = [];
+        ceRenderDeptMulti();
         ceScheduleMultiFetch(true);
       });
     }
@@ -4481,7 +4712,7 @@
     }
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      if (supList) supList.classList.remove("open");
+      ceCloseMultiDropdowns("");
       void fetchCompanyEmployees(1);
     });
     if (searchInput) {
@@ -4500,78 +4731,34 @@
         void fetchCompanyEmployees(1);
       });
     }
-    if (supInput && supList) {
-      supInput.addEventListener("focus", () => ceRenderSupCombobox(true));
-      supInput.addEventListener("input", () => {
-        ceSyncClearButtons();
-        ceRenderSupCombobox(true);
-      });
-      supInput.addEventListener("keydown", (e) => {
-        const items = supList.querySelectorAll(".company-combo-item");
-        if (e.key === "ArrowDown" && items.length > 0) {
-          e.preventDefault();
-          supList.classList.add("open");
-          companyComboIndex = Math.min(companyComboIndex + 1, items.length - 1);
-          items.forEach((it, i) => it.classList.toggle("active", i === companyComboIndex));
-          items[companyComboIndex].scrollIntoView({ block: "nearest" });
-        } else if (e.key === "ArrowUp" && items.length > 0) {
-          e.preventDefault();
-          companyComboIndex = Math.max(companyComboIndex - 1, 0);
-          items.forEach((it, i) => it.classList.toggle("active", i === companyComboIndex));
-          items[companyComboIndex].scrollIntoView({ block: "nearest" });
-        } else if (e.key === "Enter" && supList.classList.contains("open") && companyComboIndex >= 0 && items[companyComboIndex]) {
-          e.preventDefault();
-          supInput.value = items[companyComboIndex].getAttribute("data-ce-sup") || "";
-          supList.classList.remove("open");
-          ceSyncClearButtons();
-          void fetchCompanyEmployees(1);
-        } else if (e.key === "Escape") {
-          supList.classList.remove("open");
+    document.addEventListener("click", (e) => {
+      const multiPairs = [
+        [supMulti, supTrigger],
+        [deptMulti, deptTrigger],
+        [posMulti, posTrigger],
+        [certMulti, certTrigger]
+      ];
+      multiPairs.forEach(([wrapEl, trigEl]) => {
+        if (wrapEl && !wrapEl.contains(e.target) && wrapEl.classList.contains("open")) {
+          wrapEl.classList.remove("open");
+          if (trigEl) trigEl.setAttribute("aria-expanded", "false");
         }
       });
-    }
-    if (supClear && supInput) {
-      supClear.addEventListener("click", () => {
-        supInput.value = "";
-        ceSyncClearButtons();
-        if (supList) supList.classList.remove("open");
-        void fetchCompanyEmployees(1);
-      });
-    }
-    document.addEventListener("click", (e) => {
-      if (supWrap && supList && !supWrap.contains(e.target)) {
-        supList.classList.remove("open");
-      }
-      if (posMulti && !posMulti.contains(e.target) && certMulti && !certMulti.contains(e.target)) {
-        ceCloseMultiDropdowns("");
-      } else if (posMulti && !posMulti.contains(e.target) && posMulti.classList.contains("open")) {
-        posMulti.classList.remove("open");
-        if (posTrigger) posTrigger.setAttribute("aria-expanded", "false");
-      } else if (certMulti && !certMulti.contains(e.target) && certMulti.classList.contains("open")) {
-        certMulti.classList.remove("open");
-        if (certTrigger) certTrigger.setAttribute("aria-expanded", "false");
-      }
     });
-    if (deptSelect) {
-      deptSelect.addEventListener("change", () => {
-        if (supInput) supInput.value = "";
-        companySelectedPositions = [];
-        if (posSearch) posSearch.value = "";
-        ceRenderPositionMulti();
-        ceSyncClearButtons();
-        void fetchCompanyEmployees(1);
-      });
-    }
     if (resetBtn) {
       resetBtn.addEventListener("click", () => {
         if (searchInput) searchInput.value = "";
-        if (supInput) supInput.value = "";
-        if (deptSelect) deptSelect.value = "";
+        companySelectedSups = [];
+        companySelectedDepts = [];
         companySelectedPositions = [];
         companySelectedCertifies = [];
+        if (supSearch) supSearch.value = "";
+        if (deptSearch) deptSearch.value = "";
         if (posSearch) posSearch.value = "";
         if (certSearch) certSearch.value = "";
         ceCloseMultiDropdowns("");
+        ceRenderSupMulti();
+        ceRenderDeptMulti();
         ceRenderPositionMulti();
         ceRenderCertifyMulti();
         if (onlyRecertCb) onlyRecertCb.checked = false;
@@ -4579,7 +4766,6 @@
         companySortKey = "";
         companySortDir = "asc";
         ceSyncClearButtons();
-        if (supList) supList.classList.remove("open");
         void fetchCompanyEmployees(1);
       });
     }
