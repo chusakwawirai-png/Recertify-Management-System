@@ -1225,6 +1225,7 @@
                             <tr><th>Group</th><td id="ceModalGroup">-</td></tr>
                             <tr><th>Position</th><td id="ceModalPosition">-</td></tr>
                             <tr><th>Supervisor</th><td id="ceModalSupervisor">-</td></tr>
+                            <tr id="ceModalSubRow" style="display: none;"><th>ลูกน้องกำกับดูแล</th><td id="ceModalSubCell">-</td></tr>
                             <tr><th>Employ Date</th><td id="ceModalDoh">-</td></tr>
                             <tr><th>Working</th><td id="ceModalTenure">-</td></tr>
                             <tr><th>Age (อายุ)</th><td id="ceModalAge">-</td></tr>
@@ -1297,6 +1298,70 @@
                 <button type="button" id="ceCertListDetailBtn" class="company-action-btn">👤 ดูข้อมูลพนักงาน</button>
                 <button type="button" id="ceCertListRecertBtn" class="company-action-btn primary">🔍 เช็คในระบบ Recertify</button>
                 <button type="button" class="company-action-btn" onclick="closeCeCertListModal()">ปิด</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Company Subordinates List Modal -->
+    <div id="ceSubListModal" class="modal">
+        <div class="modal-content">
+            <div class="ce-sublist-topbar">
+                <div class="ce-certlist-head">
+                    <div id="ceSubListAvatarWrap"></div>
+                    <div style="min-width: 0;">
+                        <h3 class="ce-certlist-title">
+                            <span>👥 รายชื่อลูกน้องกำกับดูแล</span>
+                            <span id="ceSubListCountBadge" class="ce-modal-badge recert">0 คน</span>
+                        </h3>
+                        <div id="ceSubListSub" class="ce-certlist-sub">-</div>
+                    </div>
+                </div>
+                <button type="button" class="ce-modal-close" onclick="closeCeSubListModal()" aria-label="Close">&times;</button>
+            </div>
+            <div class="ce-sublist-body">
+                <div class="ce-sublist-stats">
+                    <div class="ce-sublist-stat st-total">
+                        <span class="ce-sublist-stat-label">👥 ลูกน้องทั้งหมด</span>
+                        <span id="ceSubListTotal" class="ce-sublist-stat-val">0</span>
+                    </div>
+                    <div class="ce-sublist-stat st-cert">
+                        <span class="ce-sublist-stat-label">✅ มีในระบบ CS 2.0</span>
+                        <span id="ceSubListCert" class="ce-sublist-stat-val">0</span>
+                    </div>
+                    <div class="ce-sublist-stat st-alert">
+                        <span class="ce-sublist-stat-label">⚠️ ใกล้หมดอายุ / หมดอายุ</span>
+                        <span id="ceSubListAlert" class="ce-sublist-stat-val">0</span>
+                    </div>
+                </div>
+                <div class="ce-sublist-search-row">
+                    <input type="text" id="ceSubListSearch" class="ce-sublist-search" placeholder="ค้นหา E/N, ชื่อ, ตำแหน่ง, แผนก หรือ Certify..." autocomplete="off">
+                </div>
+                <div class="ce-sublist-table-wrap">
+                    <table class="ce-sublist-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 40px;">No.</th>
+                                <th style="width: 48px;">Pic</th>
+                                <th>E/N</th>
+                                <th>Name</th>
+                                <th>Group</th>
+                                <th>Position</th>
+                                <th>Dept</th>
+                                <th>Working</th>
+                                <th>Certify</th>
+                                <th>Expire Date</th>
+                                <th>Days Left</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ceSubListBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="ce-sublist-footer">
+                <span id="ceSubListSupTags" class="ce-sublist-footer-hint"></span>
+                <button type="button" id="ceSubListDetailBtn" class="company-action-btn">👤 ดูข้อมูลหัวหน้า</button>
+                <button type="button" id="ceSubListFilterMainBtn" class="company-action-btn primary">🔍 แสดงในตารางหลัก</button>
+                <button type="button" class="company-action-btn" onclick="closeCeSubListModal()">ปิด</button>
             </div>
         </div>
     </div>

@@ -1402,6 +1402,77 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             border: 1px solid #86efac;
         }
 
+        .ce-sub-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.24rem;
+            padding: 0.09rem 0.46rem;
+            border-radius: 999px;
+            font-size: 0.66rem;
+            font-weight: 800;
+            line-height: 1.3;
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+            color: #3730a3;
+            border: 1px solid #a5b4fc;
+            cursor: pointer;
+            vertical-align: middle;
+            white-space: nowrap;
+            box-shadow: 0 1px 4px rgba(79, 70, 229, 0.16);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .ce-sub-chip svg {
+            width: 12px;
+            height: 12px;
+            flex-shrink: 0;
+        }
+
+        .ce-sub-chip:hover {
+            background: linear-gradient(135deg, #4338ca 0%, #4f46e5 100%);
+            color: #ffffff;
+            border-color: #4338ca;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(79, 70, 229, 0.32);
+        }
+
+        .ce-sub-chip:focus-visible {
+            outline: 2px solid #6366f1;
+            outline-offset: 2px;
+        }
+
+        .ce-sub-chip:active {
+            transform: scale(0.96);
+        }
+
+        .ce-modal-sub-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.24rem 0.68rem;
+            border-radius: 999px;
+            border: 1px solid #a5b4fc;
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+            color: #3730a3;
+            font-size: 0.78rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, color 0.15s ease;
+        }
+
+        .ce-modal-sub-btn svg {
+            width: 14px;
+            height: 14px;
+            flex-shrink: 0;
+        }
+
+        .ce-modal-sub-btn:hover {
+            background: linear-gradient(135deg, #4338ca 0%, #4f46e5 100%);
+            color: #ffffff;
+            border-color: #4338ca;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.28);
+        }
+
         .company-tenure-pill {
             display: inline-flex;
             align-items: center;
@@ -1686,6 +1757,175 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             justify-content: flex-end;
             gap: 0.55rem;
             flex-wrap: wrap;
+        }
+
+        /* Company Subordinates List Pop-up */
+        #ceSubListModal {
+            z-index: 1500;
+        }
+
+        #ceSubListModal .modal-content {
+            max-width: 980px;
+            width: 95%;
+            padding: 0;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 24px 64px rgba(15, 23, 42, 0.34);
+            border: 1px solid rgba(99, 102, 241, 0.28);
+            animation: ceModalPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .ce-sublist-topbar {
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #4f46e5 100%);
+            color: #fff;
+            padding: 1rem 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.85rem;
+        }
+
+        .ce-sublist-body {
+            padding: 1rem 1.25rem;
+            background: #f8fafc;
+        }
+
+        .ce-sublist-stats {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.65rem;
+            margin-bottom: 0.8rem;
+        }
+
+        .ce-sublist-stat {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 0.58rem 0.82rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        }
+
+        .ce-sublist-stat-label {
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: #475569;
+        }
+
+        .ce-sublist-stat-val {
+            font-size: 1.08rem;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .ce-sublist-stat.st-total .ce-sublist-stat-val { color: #3730a3; }
+        .ce-sublist-stat.st-cert .ce-sublist-stat-val { color: #059669; }
+        .ce-sublist-stat.st-alert .ce-sublist-stat-val { color: #dc2626; }
+
+        .ce-sublist-search-row {
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .ce-sublist-search {
+            flex: 1;
+            min-width: 0;
+            padding: 0.52rem 0.85rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            font-size: 0.84rem;
+            color: #0f172a;
+            background: #fff;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .ce-sublist-search:focus {
+            outline: none;
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+        }
+
+        .ce-sublist-table-wrap {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            overflow-x: auto;
+            max-height: 52vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+        }
+
+        .ce-sublist-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 780px;
+            font-size: 0.78rem;
+        }
+
+        .ce-sublist-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.72rem;
+            padding: 0.54rem 0.5rem;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .ce-sublist-table tbody td {
+            padding: 0.44rem 0.5rem;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: center;
+            vertical-align: middle;
+            color: #1e293b;
+            font-weight: 500;
+        }
+
+        .ce-sublist-table tbody td.name-cell {
+            text-align: left;
+        }
+
+        .ce-sublist-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .ce-sublist-table tbody tr:hover td {
+            background: #eef2ff;
+        }
+
+        .ce-sublist-table tbody tr.is-recertified td:first-child {
+            box-shadow: inset 3px 0 0 #10b981;
+        }
+
+        .ce-sublist-footer {
+            padding: 0.85rem 1.25rem;
+            background: #fff;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 0.55rem;
+            flex-wrap: wrap;
+        }
+
+        .ce-sublist-footer .ce-sublist-footer-hint {
+            margin-right: auto;
+            font-size: 0.76rem;
+            color: #64748b;
+            font-weight: 600;
+        }
+
+        @media (max-width: 640px) {
+            .ce-sublist-stats {
+                grid-template-columns: 1fr;
+            }
         }
 
         .ce-cert-more-link {
@@ -5912,6 +6152,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             <tr><th>Group</th><td id="ceModalGroup">-</td></tr>
                             <tr><th>Position</th><td id="ceModalPosition">-</td></tr>
                             <tr><th>Supervisor</th><td id="ceModalSupervisor">-</td></tr>
+                            <tr id="ceModalSubRow" style="display: none;"><th>ลูกน้องกำกับดูแล</th><td id="ceModalSubCell">-</td></tr>
                             <tr><th>Employ Date</th><td id="ceModalDoh">-</td></tr>
                             <tr><th>Working</th><td id="ceModalTenure">-</td></tr>
                             <tr><th>Age (อายุ)</th><td id="ceModalAge">-</td></tr>
@@ -5984,6 +6225,70 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 <button type="button" id="ceCertListDetailBtn" class="company-action-btn">👤 ดูข้อมูลพนักงาน</button>
                 <button type="button" id="ceCertListRecertBtn" class="company-action-btn primary">🔍 เช็คในระบบ Recertify</button>
                 <button type="button" class="company-action-btn" onclick="closeCeCertListModal()">ปิด</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Company Subordinates List Modal -->
+    <div id="ceSubListModal" class="modal">
+        <div class="modal-content">
+            <div class="ce-sublist-topbar">
+                <div class="ce-certlist-head">
+                    <div id="ceSubListAvatarWrap"></div>
+                    <div style="min-width: 0;">
+                        <h3 class="ce-certlist-title">
+                            <span>👥 รายชื่อลูกน้องกำกับดูแล</span>
+                            <span id="ceSubListCountBadge" class="ce-modal-badge recert">0 คน</span>
+                        </h3>
+                        <div id="ceSubListSub" class="ce-certlist-sub">-</div>
+                    </div>
+                </div>
+                <button type="button" class="ce-modal-close" onclick="closeCeSubListModal()" aria-label="Close">&times;</button>
+            </div>
+            <div class="ce-sublist-body">
+                <div class="ce-sublist-stats">
+                    <div class="ce-sublist-stat st-total">
+                        <span class="ce-sublist-stat-label">👥 ลูกน้องทั้งหมด</span>
+                        <span id="ceSubListTotal" class="ce-sublist-stat-val">0</span>
+                    </div>
+                    <div class="ce-sublist-stat st-cert">
+                        <span class="ce-sublist-stat-label">✅ มีในระบบ CS 2.0</span>
+                        <span id="ceSubListCert" class="ce-sublist-stat-val">0</span>
+                    </div>
+                    <div class="ce-sublist-stat st-alert">
+                        <span class="ce-sublist-stat-label">⚠️ ใกล้หมดอายุ / หมดอายุ</span>
+                        <span id="ceSubListAlert" class="ce-sublist-stat-val">0</span>
+                    </div>
+                </div>
+                <div class="ce-sublist-search-row">
+                    <input type="text" id="ceSubListSearch" class="ce-sublist-search" placeholder="ค้นหา E/N, ชื่อ, ตำแหน่ง, แผนก หรือ Certify..." autocomplete="off">
+                </div>
+                <div class="ce-sublist-table-wrap">
+                    <table class="ce-sublist-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 40px;">No.</th>
+                                <th style="width: 48px;">Pic</th>
+                                <th>E/N</th>
+                                <th>Name</th>
+                                <th>Group</th>
+                                <th>Position</th>
+                                <th>Dept</th>
+                                <th>Working</th>
+                                <th>Certify</th>
+                                <th>Expire Date</th>
+                                <th>Days Left</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ceSubListBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="ce-sublist-footer">
+                <span id="ceSubListSupTags" class="ce-sublist-footer-hint"></span>
+                <button type="button" id="ceSubListDetailBtn" class="company-action-btn">👤 ดูข้อมูลหัวหน้า</button>
+                <button type="button" id="ceSubListFilterMainBtn" class="company-action-btn primary">🔍 แสดงในตารางหลัก</button>
+                <button type="button" class="company-action-btn" onclick="closeCeSubListModal()">ปิด</button>
             </div>
         </div>
     </div>

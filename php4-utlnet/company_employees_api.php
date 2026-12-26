@@ -625,6 +625,232 @@ function ce_build_recert_sql_clause($recertify_map, $certify_filters) {
     return '(' . implode(' OR ', $or_clauses) . ')';
 }
 
+function ce_normalize_spaces($str) {
+    $s = trim((string)$str);
+    if ($s === '') {
+        return '';
+    }
+    return trim(preg_replace('/\s+/', ' ', $s));
+}
+
+function ce_strip_name_prefix($name_upper) {
+    $prefixes = array('MR. ', 'MRS. ', 'MS. ', 'MISS ', 'MR ', 'MRS ', 'MS ');
+    foreach ($prefixes as $pf) {
+        $plen = strlen($pf);
+        if (substr($name_upper, 0, $plen) === $pf) {
+            return trim(substr($name_upper, $plen));
+        }
+    }
+    return $name_upper;
+}
+
+function ce_parse_name_key($name) {
+    $clean = ce_normalize_spaces($name);
+    if ($clean === '') {
+        return '';
+    }
+    $upper = ce_strip_name_prefix(strtoupper($clean));
+    $parts = explode(' ', $upper);
+    if (count($parts) < 2) {
+        return '';
+    }
+    $last = trim(str_replace('.', '', $parts[count($parts) - 1]));
+    if ($last === '') {
+        return '';
+    }
+    $first_parts = array_slice($parts, 0, count($parts) - 1);
+    $first = trim(implode(' ', $first_parts));
+    if ($first === '') {
+        return '';
+    }
+    return $first . '|' . substr($last, 0, 1);
+}
+
+function ce_parse_sup_label_key($sup_label) {
+    $s = trim((string)$sup_label);
+    if ($s === '') {
+        return '';
+    }
+    $slash = strpos($s, '/');
+    $left = ($slash !== false) ? substr($s, 0, $slash) : $s;
+    $left = ce_normalize_spaces(str_replace('.', ' ', $left));
+    if ($left === '') {
+        return '';
+    }
+    return ce_parse_name_key($left);
+}
+
+function ce_sup_position_rank($position) {
+    $p = strtoupper(trim((string)$position));
+    if ($p === '') {
+        return 0;
+    }
+    $score = 0;
+    if (strpos($p, 'DIRECTOR') !== false || strpos($p, 'MANAGER') !== false || strpos($p, 'MGR') !== false) {
+        $score = 50;
+    } else if (strpos($p, 'SUPERVISOR') !== false || strpos($p, 'HEAD') !== false || strpos($p, 'CHIEF') !== false || preg_match('/\bSUP\b/', $p)) {
+        $score = 40;
+    } else if (strpos($p, 'FOREMAN') !== false || strpos($p, 'LEAD') !== false || strpos($p, 'ENGINEER') !== false) {
+        $score = 25;
+    } else if (strpos($p, 'OFFICER') !== false || strpos($p, 'ADMIN') !== false || strpos($p, 'COORD') !== false) {
+        $score = 10;
+    }
+    if (strpos($p, 'SR ') !== false || strpos($p, 'SR.') !== false || strpos($p, 'SENIOR') !== false) {
+        $score += 5;
+    }
+    return $score;
+}
+
+function ce_sup_doh_sort_val($doh) {
+    $s = trim((string)$doh);
+    if ($s === '' || $s === '0000-00-00' || strpos($s, '0000-00-00') === 0) {
+        return '9999-99-99';
+    }
+    $space = strpos($s, ' ');
+    if ($space !== false) {
+        $s = substr($s, 0, $space);
+    }
+    return $s;
+}
+
+function ce_build_subordinate_index($recertify_map, $recert_all_clause) {
+    $by_key = array();
+    $by_en = array();
+    $label_to_key = array();
+
+    $cnt_sql = "SELECT Supervisor, COUNT(*) AS sub_cnt
+                FROM employee
+                WHERE level = 'YES' AND Supervisor IS NOT NULL AND Supervisor <> ''
+                GROUP BY Supervisor";
+    $cnt_res = @mysql_query($cnt_sql);
+    if ($cnt_res) {
+        while ($row = mysql_fetch_array($cnt_res)) {
+            $label = trim(ce_tis620_to_utf8($row['Supervisor']));
+            if ($label === '') {
+                continue;
+            }
+            $cnt = (int)$row['sub_cnt'];
+            if ($cnt <= 0) {
+                continue;
+            }
+            $key = ce_parse_sup_label_key($label);
+            if ($key === '') {
+                continue;
+            }
+            $label_to_key[$label] = $key;
+            if (!isset($by_key[$key])) {
+                $by_key[$key] = array(
+                    'count' => 0,
+                    'certCount' => 0,
+                    'supLabels' => array(),
+                    'ownerEn' => ''
+                );
+            }
+            $by_key[$key]['count'] += $cnt;
+            $by_key[$key]['supLabels'][] = $label;
+        }
+    }
+
+    if (count($by_key) === 0) {
+        return array('byKey' => array(), 'byEn' => array());
+    }
+
+    if (is_array($recertify_map) && count($recertify_map) > 0 && $recert_all_clause !== '' && $recert_all_clause !== '1 = 0') {
+        $cert_sql = "SELECT Supervisor, COUNT(*) AS cert_cnt
+                     FROM employee
+                     WHERE level = 'YES' AND Supervisor IS NOT NULL AND Supervisor <> '' AND $recert_all_clause
+                     GROUP BY Supervisor";
+        $cert_res = @mysql_query($cert_sql);
+        if ($cert_res) {
+            while ($row = mysql_fetch_array($cert_res)) {
+                $label = trim(ce_tis620_to_utf8($row['Supervisor']));
+                if ($label === '' || !isset($label_to_key[$label])) {
+                    continue;
+                }
+                $key = $label_to_key[$label];
+                if (isset($by_key[$key])) {
+                    $by_key[$key]['certCount'] += (int)$row['cert_cnt'];
+                }
+            }
+        }
+    }
+
+    /* Resolve unique owner EN per FIRST|L key to avoid false positives on shared initials */
+    $best_by_key = array();
+    $cand_sql = "SELECT en, firstname, position, doh FROM employee WHERE level = 'YES'";
+    $cand_res = @mysql_query($cand_sql);
+    if ($cand_res) {
+        while ($crow = mysql_fetch_array($cand_res)) {
+            $cname = trim(ce_tis620_to_utf8($crow['firstname']));
+            $ckey = ce_parse_name_key($cname);
+            if ($ckey === '' || !isset($by_key[$ckey])) {
+                continue;
+            }
+            $cen = strtoupper(trim(ce_tis620_to_utf8($crow['en'])));
+            if ($cen === '') {
+                continue;
+            }
+            $crank = ce_sup_position_rank(ce_tis620_to_utf8($crow['position']));
+            $cdoh = ce_sup_doh_sort_val(ce_tis620_to_utf8($crow['doh']));
+            if (!isset($best_by_key[$ckey])) {
+                $best_by_key[$ckey] = array('en' => $cen, 'rank' => $crank, 'doh' => $cdoh);
+            } else {
+                $prev = $best_by_key[$ckey];
+                $is_better = false;
+                if ($crank > $prev['rank']) {
+                    $is_better = true;
+                } else if ($crank === $prev['rank']) {
+                    if ($cdoh < $prev['doh']) {
+                        $is_better = true;
+                    } else if ($cdoh === $prev['doh'] && $cen < $prev['en']) {
+                        $is_better = true;
+                    }
+                }
+                if ($is_better) {
+                    $best_by_key[$ckey] = array('en' => $cen, 'rank' => $crank, 'doh' => $cdoh);
+                }
+            }
+        }
+    }
+
+    foreach ($best_by_key as $key => $winner) {
+        if (isset($by_key[$key])) {
+            $by_key[$key]['ownerEn'] = $winner['en'];
+            $by_en[$winner['en']] = $by_key[$key];
+        }
+    }
+
+    return array('byKey' => $by_key, 'byEn' => $by_en);
+}
+
+function ce_match_subordinates($sub_index, $en_clean, $eng_name) {
+    $empty = array('count' => 0, 'certCount' => 0, 'supLabels' => array());
+    if (!is_array($sub_index)) {
+        return $empty;
+    }
+    $en_key = strtoupper(trim((string)$en_clean));
+    if ($en_key !== '' && isset($sub_index['byEn'][$en_key])) {
+        $hit = $sub_index['byEn'][$en_key];
+        return array(
+            'count' => (int)$hit['count'],
+            'certCount' => (int)$hit['certCount'],
+            'supLabels' => $hit['supLabels']
+        );
+    }
+    $name_key = ce_parse_name_key($eng_name);
+    if ($name_key !== '' && isset($sub_index['byKey'][$name_key])) {
+        $hit = $sub_index['byKey'][$name_key];
+        if (!isset($hit['ownerEn']) || $hit['ownerEn'] === '' || $hit['ownerEn'] === $en_key) {
+            return array(
+                'count' => (int)$hit['count'],
+                'certCount' => (int)$hit['certCount'],
+                'supLabels' => $hit['supLabels']
+            );
+        }
+    }
+    return $empty;
+}
+
 /* Authenticate logged-in Certification System 2.0 user */
 ce_require_auth();
 
@@ -774,11 +1000,15 @@ if ($action === 'lookup') {
         $cert_info = ($en_key !== '' && isset($recertify_map[$en_key])) ? $recertify_map[$en_key] : null;
         $doh_raw = ($row['doh'] && $row['doh'] !== '0000-00-00') ? trim(ce_tis620_to_utf8($row['doh'])) : '';
         $pic_url = ($en_clean !== '') ? (CE_PHOTO_BASE . urlencode($en_clean) . '.jpg') : '';
+        $eng_name_utf8 = ce_tis620_to_utf8($row['firstname']);
+        $recert_all_lookup = ce_build_recert_sql_clause($recertify_map, array());
+        $sub_index_lookup = ce_build_subordinate_index($recertify_map, $recert_all_lookup);
+        $sub_info = ce_match_subordinates($sub_index_lookup, $en_clean, $eng_name_utf8);
         ce_send_json(array(
             'found' => true,
             'employee' => array(
                 'en' => $en_clean,
-                'name' => ce_tis620_to_utf8($row['firstname']),
+                'name' => $eng_name_utf8,
                 'thaiName' => ce_tis620_to_utf8($row['thai_name']),
                 'group' => ce_tis620_to_utf8($row['Groups']),
                 'position' => ce_tis620_to_utf8($row['position']),
@@ -798,11 +1028,89 @@ if ($action === 'lookup') {
                 'daysLeft' => ($cert_info !== null) ? $cert_info['daysLeft'] : null,
                 'certStatus' => ($cert_info !== null) ? $cert_info['status'] : '',
                 'certCount' => ($cert_info !== null) ? count($cert_info['certRecords']) : 0,
-                'certRecords' => ($cert_info !== null) ? $cert_info['certRecords'] : array()
+                'certRecords' => ($cert_info !== null) ? $cert_info['certRecords'] : array(),
+                'subordinateCount' => (int)$sub_info['count'],
+                'subordinateCertCount' => (int)$sub_info['certCount'],
+                'subordinateSupLabels' => $sub_info['supLabels']
             )
         ), 200, 'OK');
     }
     ce_send_json(array('found' => false, 'employee' => null), 200, 'OK');
+}
+
+/* Subordinates list for a specific supervisor (by exact Supervisor label(s)) */
+if ($action === 'subordinates') {
+    $sup_labels = ce_read_param_list('sup_label');
+    if (count($sup_labels) === 0) {
+        ce_send_json(array(
+            'supLabels' => array(),
+            'totalRows' => 0,
+            'certCount' => 0,
+            'alertCount' => 0,
+            'employees' => array()
+        ), 200, 'OK');
+    }
+    $in_parts = array();
+    foreach ($sup_labels as $sl) {
+        $in_parts[] = "'" . ce_escape_sql(ce_utf8_to_tis620($sl)) . "'";
+    }
+    $sub_sql = "SELECT en, firstname, thai_name, Groups, position, Supervisor, doh, Dept$birth_select
+                FROM employee
+                WHERE level = 'YES' AND Supervisor IN (" . implode(',', $in_parts) . ")
+                ORDER BY Supervisor ASC, doh ASC, en ASC";
+    $sub_res = @mysql_query($sub_sql);
+    $sub_employees = array();
+    $sub_cert_count = 0;
+    $sub_alert_count = 0;
+    if ($sub_res) {
+        while ($row = mysql_fetch_array($sub_res)) {
+            list($aY, $aM, $aD) = ce_cal_age($row['doh']);
+            $doh_valid = ($aY !== null);
+            list($pY, $pM, $pD) = ($birth_col !== '' && isset($row['ce_dob'])) ? ce_cal_person_age($row['ce_dob']) : array(null, null, null);
+            $age_valid = ($pY !== null);
+            $en_clean = trim(ce_tis620_to_utf8($row['en']));
+            $en_key = strtoupper($en_clean);
+            $cert_info = ($en_key !== '' && isset($recertify_map[$en_key])) ? $recertify_map[$en_key] : null;
+            if ($cert_info !== null) {
+                $sub_cert_count++;
+                if ($cert_info['status'] === 'Expired' || $cert_info['status'] === 'Expiring Soon') {
+                    $sub_alert_count++;
+                }
+            }
+            $pic_url = ($en_clean !== '') ? (CE_PHOTO_BASE . urlencode($en_clean) . '.jpg') : '';
+            $sub_employees[] = array(
+                'en' => $en_clean,
+                'name' => ce_tis620_to_utf8($row['firstname']),
+                'thaiName' => ce_tis620_to_utf8($row['thai_name']),
+                'group' => ce_tis620_to_utf8($row['Groups']),
+                'position' => ce_tis620_to_utf8($row['position']),
+                'supervisor' => ce_tis620_to_utf8($row['Supervisor']),
+                'doh' => ($row['doh'] && $row['doh'] !== '0000-00-00') ? ce_tis620_to_utf8($row['doh']) : '',
+                'dept' => ce_tis620_to_utf8($row['Dept']),
+                'workingYears' => $doh_valid ? $aY : null,
+                'workingText' => $doh_valid ? ($aY . ' yrs') : '-',
+                'workingDetail' => $doh_valid ? ($aY . ' yrs ' . $aM . ' mos ' . $aD . ' days') : 'Missing or invalid hire date',
+                'ageYears' => $age_valid ? $pY : null,
+                'ageText' => $age_valid ? ($pY . ' yrs') : '',
+                'ageDetail' => $age_valid ? ($pY . ' ปี ' . $pM . ' เดือน ' . $pD . ' วัน') : '',
+                'picture' => $pic_url,
+                'inRecertify' => ($cert_info !== null),
+                'certify' => ($cert_info !== null) ? $cert_info['certify'] : '',
+                'expireDate' => ($cert_info !== null) ? $cert_info['expireDate'] : '',
+                'daysLeft' => ($cert_info !== null) ? $cert_info['daysLeft'] : null,
+                'certStatus' => ($cert_info !== null) ? $cert_info['status'] : '',
+                'certCount' => ($cert_info !== null) ? count($cert_info['certRecords']) : 0,
+                'certRecords' => ($cert_info !== null) ? $cert_info['certRecords'] : array()
+            );
+        }
+    }
+    ce_send_json(array(
+        'supLabels' => $sup_labels,
+        'totalRows' => count($sub_employees),
+        'certCount' => $sub_cert_count,
+        'alertCount' => $sub_alert_count,
+        'employees' => $sub_employees
+    ), 200, 'OK');
 }
 
 $raw_txten = isset($_GET['txten']) ? (string)$_GET['txten'] : (isset($_POST['txten']) ? (string)$_POST['txten'] : '');
@@ -1042,6 +1350,8 @@ if ($page > $total_pages) {
 }
 $offset = ($page - 1) * $per_page;
 
+$sub_index = ce_build_subordinate_index($recertify_map, $recert_all_clause);
+
 $employees = array();
 $sql = "SELECT en, firstname, thai_name, Groups, position, Supervisor, doh, Dept$birth_select
         FROM employee
@@ -1059,9 +1369,11 @@ if ($res) {
         $en_key = strtoupper($en_clean);
         $cert_info = ($en_key !== '' && isset($recertify_map[$en_key])) ? $recertify_map[$en_key] : null;
         $pic_url = ($en_clean !== '') ? (CE_PHOTO_BASE . urlencode($en_clean) . '.jpg') : '';
+        $eng_name_utf8 = ce_tis620_to_utf8($row['firstname']);
+        $sub_info = ce_match_subordinates($sub_index, $en_clean, $eng_name_utf8);
         $employees[] = array(
             'en' => $en_clean,
-            'name' => ce_tis620_to_utf8($row['firstname']),
+            'name' => $eng_name_utf8,
             'thaiName' => ce_tis620_to_utf8($row['thai_name']),
             'group' => ce_tis620_to_utf8($row['Groups']),
             'position' => ce_tis620_to_utf8($row['position']),
@@ -1081,7 +1393,10 @@ if ($res) {
             'daysLeft' => ($cert_info !== null) ? $cert_info['daysLeft'] : null,
             'certStatus' => ($cert_info !== null) ? $cert_info['status'] : '',
             'certCount' => ($cert_info !== null) ? count($cert_info['certRecords']) : 0,
-            'certRecords' => ($cert_info !== null) ? $cert_info['certRecords'] : array()
+            'certRecords' => ($cert_info !== null) ? $cert_info['certRecords'] : array(),
+            'subordinateCount' => (int)$sub_info['count'],
+            'subordinateCertCount' => (int)$sub_info['certCount'],
+            'subordinateSupLabels' => $sub_info['supLabels']
         );
     }
 }
