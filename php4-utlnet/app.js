@@ -23,6 +23,8 @@
   var editingUser = null;
   var existingEmployeeData = null;
   var siteAlertData = {};
+  var siteAlertUrgencyFilter = "all";
+  var lastSiteAlertsList = [];
   var employeesPage = 1;
   var expirePage = 1;
   var logsPage = 1;
@@ -688,86 +690,298 @@
     const chartContainer = el("statusPieChart");
     const total = active + expiring + expired;
     if (total === 0) {
-      chartContainer.innerHTML = '<div style="text-align: center; color: #6b7280;">No data available</div>';
+      chartContainer.innerHTML = '<div style="text-align: center; color: #6b7280; padding: 2rem 1rem;">ไม่มีข้อมูลสำหรับแสดงกราฟสถานะ</div>';
       return;
     }
     const activePercent = active / total * 100;
     const expiringPercent = expiring / total * 100;
     const expiredPercent = expired / total * 100;
-    const radius = 148;
-    const centerX = 155;
-    const centerY = 155;
-    const polarToCartesian = (cx, cy, r, angleInDegrees) => {
-      const angleInRadians = (angleInDegrees - 90) * Math.PI / 180;
-      return {
-        x: cx + r * Math.cos(angleInRadians),
-        y: cy + r * Math.sin(angleInRadians)
-      };
-    };
-    const createArc = (startAngle, endAngle) => {
-      const adjustedEnd = endAngle - startAngle >= 360 ? startAngle + 359.999 : endAngle;
-      const start = polarToCartesian(centerX, centerY, radius, adjustedEnd);
-      const end = polarToCartesian(centerX, centerY, radius, startAngle);
-      const largeArcFlag = adjustedEnd - startAngle <= 180 ? "0" : "1";
-      return `M ${centerX} ${centerY} L ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArcFlag} 0 ${end.x} ${end.y} Z`;
-    };
-    let svgPaths = "";
-    let currentAngle = 0;
-    if (active > 0) {
-      const angle = activePercent / 100 * 360;
-      svgPaths += `<path d="${createArc(currentAngle, currentAngle + angle)}" fill="url(#activeGradient)" stroke="white" stroke-width="2"/>`;
-      currentAngle += angle;
-    }
-    if (expiring > 0) {
-      const angle = expiringPercent / 100 * 360;
-      svgPaths += `<path d="${createArc(currentAngle, currentAngle + angle)}" fill="url(#expiringGradient)" stroke="white" stroke-width="2"/>`;
-      currentAngle += angle;
-    }
+    let healthClass = "good";
+    let healthText = `\u2705 \u0E2A\u0E38\u0E02\u0E20\u0E32\u0E1E\u0E14\u0E35 \u2022 Active ${activePercent.toFixed(1)}%`;
     if (expired > 0) {
-      const angle = expiredPercent / 100 * 360;
-      svgPaths += `<path d="${createArc(currentAngle, currentAngle + angle)}" fill="url(#expiredGradient)" stroke="white" stroke-width="2"/>`;
+      healthClass = "bad";
+      healthText = `\u{1F6A8} \u0E40\u0E23\u0E48\u0E07\u0E14\u0E48\u0E27\u0E19 \u2022 \u0E2B\u0E21\u0E14\u0E2D\u0E32\u0E22\u0E38 ${expired.toLocaleString()} \u0E04\u0E19`;
+    } else if (activePercent < 75) {
+      healthClass = "bad";
+      healthText = `\u26A0\uFE0F \u0E40\u0E23\u0E48\u0E07\u0E14\u0E48\u0E27\u0E19 \u2022 Active ${activePercent.toFixed(1)}%`;
+    } else if (expiring > 0 || activePercent < 90) {
+      healthClass = "warn";
+      healthText = `\u23F3 \u0E04\u0E27\u0E23\u0E15\u0E34\u0E14\u0E15\u0E32\u0E21 \u2022 \u0E43\u0E01\u0E25\u0E49\u0E2B\u0E21\u0E14\u0E2D\u0E32\u0E22\u0E38 ${expiring.toLocaleString()} \u0E04\u0E19`;
     }
+    const radius = 88;
+    const circumference = 2 * Math.PI * radius;
+    const segments = [
+      { key: "Active", label: "Active", subLabel: ">30 \u0E27\u0E31\u0E19", count: active, pct: activePercent, grad: "soGradActive", color: "#059669", cls: "active", cardCls: "st-active" },
+      { key: "Expiring Soon", label: "Expiring", subLabel: "\u226430 \u0E27\u0E31\u0E19", count: expiring, pct: expiringPercent, grad: "soGradExpiring", color: "#d97706", cls: "expiring", cardCls: "st-expiring" },
+      { key: "Expired", label: "Expired", subLabel: "\u0E2B\u0E21\u0E14\u0E2D\u0E32\u0E22\u0E38", count: expired, pct: expiredPercent, grad: "soGradExpired", color: "#dc2626", cls: "expired", cardCls: "st-expired" }
+    ];
+    const nonzeroCount = segments.filter((s) => s.count > 0).length;
+    let offset = 0;
+    let svgSegments = "";
+    segments.forEach((seg, idx) => {
+      if (seg.count <= 0) return;
+      const rawLen = seg.count / total * circumference;
+      const gap = nonzeroCount > 1 ? Math.min(2.6, rawLen * 0.18) : 0;
+      const dashLen = Math.max(0.5, rawLen - gap);
+      const delayMs = idx * 80;
+      svgSegments += `<circle class="so-donut-seg seg-animate" cx="120" cy="120" r="${radius}" fill="none" stroke="url(#${seg.grad})" stroke-width="24" stroke-dasharray="${dashLen.toFixed(2)} ${circumference.toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 120 120)" style="animation-delay: ${delayMs}ms;" data-so-status="${escapeHtml(seg.key)}" role="button" tabindex="0" aria-label="${escapeHtml(seg.label)} ${seg.count} \u0E04\u0E19 (${seg.pct.toFixed(1)}%)" />`;
+      offset += rawLen;
+    });
+    const legendHtml = segments.map((seg) => `
+      <button type="button" class="so-legend-card ${seg.cardCls}" data-so-status="${escapeHtml(seg.key)}">
+        <span class="so-legend-dot ${seg.cls}"></span>
+        <span class="so-legend-mid">
+          <span class="so-legend-name">${escapeHtml(seg.label)} <span style="font-weight:600;color:#64748b;font-size:0.7rem;">(${escapeHtml(seg.subLabel)})</span></span>
+          <span class="so-legend-bar-track"><span class="so-legend-bar-fill ${seg.cls}" style="width: ${Math.max(seg.count > 0 ? 2 : 0, seg.pct).toFixed(1)}%;"></span></span>
+        </span>
+        <span class="so-legend-right">
+          <div class="so-legend-count">${seg.count.toLocaleString()}</div>
+          <div class="so-legend-pct">${seg.pct.toFixed(1)}%</div>
+        </span>
+      </button>
+    `).join("");
     chartContainer.innerHTML = `
-    <div class="pie-chart">
-      <svg width="310" height="310" viewBox="0 0 310 310" style="width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.08));">
-        <defs>
-          <linearGradient id="activeGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" style="stop-color:#34d399;stop-opacity:1" />
-            <stop offset="100%" style="stop-color:#10b981;stop-opacity:1" />
-          </linearGradient>
-          <linearGradient id="expiringGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" style="stop-color:#fbbf24;stop-opacity:1" />
-            <stop offset="100%" style="stop-color:#f59e0b;stop-opacity:1" />
-          </linearGradient>
-          <linearGradient id="expiredGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" style="stop-color:#f87171;stop-opacity:1" />
-            <stop offset="100%" style="stop-color:#ef4444;stop-opacity:1" />
-          </linearGradient>
-        </defs>
-        ${svgPaths}
-      </svg>
-    </div>
-    <div class="pie-legend">
-      <div class="legend-item">
-        <div class="legend-color" style="background: linear-gradient(135deg, #34d399 0%, #10b981 100%);"></div>
-        <div class="legend-text">Active</div>
-        <div class="legend-value">${active} (${activePercent.toFixed(1)}%)</div>
+      <div class="so-wrapper">
+        <div class="so-top-pill ${healthClass}">${healthText}</div>
+        <div class="so-donut-box" id="soDonutBox">
+          <svg class="so-donut-svg" viewBox="0 0 240 240" aria-label="Status Overview Donut Chart">
+            <defs>
+              <linearGradient id="soGradActive" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#34d399" />
+                <stop offset="100%" stop-color="#059669" />
+              </linearGradient>
+              <linearGradient id="soGradExpiring" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fbbf24" />
+                <stop offset="100%" stop-color="#d97706" />
+              </linearGradient>
+              <linearGradient id="soGradExpired" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f87171" />
+                <stop offset="100%" stop-color="#dc2626" />
+              </linearGradient>
+            </defs>
+            <circle cx="120" cy="120" r="${radius}" fill="none" stroke="#f1f5f9" stroke-width="24" />
+            ${svgSegments}
+          </svg>
+          <div class="so-donut-center">
+            <div class="so-center-val" id="soCenterVal">${activePercent.toFixed(1)}%</div>
+            <div class="so-center-label" id="soCenterLabel">Active Rate</div>
+            <div class="so-center-sub" id="soCenterSub">\u0E23\u0E27\u0E21 ${total.toLocaleString()} \u0E04\u0E19</div>
+          </div>
+        </div>
+        <div class="so-legend-list">${legendHtml}</div>
+        <div class="so-hint">\u{1F4A1} \u0E0A\u0E35\u0E49\u0E17\u0E35\u0E48\u0E27\u0E07\u0E01\u0E23\u0E32\u0E1F\u0E2B\u0E23\u0E37\u0E2D\u0E01\u0E32\u0E23\u0E4C\u0E14\u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E14\u0E39\u0E04\u0E48\u0E32 \u2022 \u0E04\u0E25\u0E34\u0E01\u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E14\u0E39\u0E23\u0E32\u0E22\u0E0A\u0E37\u0E48\u0E2D</div>
       </div>
-      <div class="legend-item">
-        <div class="legend-color" style="background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);"></div>
-        <div class="legend-text">Expiring</div>
-        <div class="legend-value">${expiring} (${expiringPercent.toFixed(1)}%)</div>
+    `;
+    const donutBox = el("soDonutBox");
+    const centerVal = el("soCenterVal");
+    const centerLabel = el("soCenterLabel");
+    const centerSub = el("soCenterSub");
+    const segByKey = {};
+    segments.forEach((s) => {
+      segByKey[s.key] = s;
+    });
+    const setActiveHighlight = (statusKey) => {
+      if (!donutBox || !centerVal || !centerLabel || !centerSub) return;
+      const seg = statusKey ? segByKey[statusKey] : null;
+      chartContainer.querySelectorAll("[data-so-status]").forEach((node) => {
+        if (seg && node.getAttribute("data-so-status") === seg.key) {
+          node.classList.add("is-hovered");
+        } else {
+          node.classList.remove("is-hovered");
+        }
+      });
+      if (seg) {
+        donutBox.classList.add("has-hover");
+        centerVal.textContent = `${seg.pct.toFixed(1)}%`;
+        centerVal.style.color = seg.color;
+        centerLabel.textContent = seg.label;
+        centerSub.textContent = `${seg.count.toLocaleString()} \u0E04\u0E19 \u2022 \u0E04\u0E25\u0E34\u0E01\u0E14\u0E39\u0E23\u0E32\u0E22\u0E0A\u0E37\u0E48\u0E2D`;
+      } else {
+        donutBox.classList.remove("has-hover");
+        centerVal.textContent = `${activePercent.toFixed(1)}%`;
+        centerVal.style.color = "#0f172a";
+        centerLabel.textContent = "Active Rate";
+        centerSub.textContent = `\u0E23\u0E27\u0E21 ${total.toLocaleString()} \u0E04\u0E19`;
+      }
+    };
+    chartContainer.querySelectorAll("[data-so-status]").forEach((node) => {
+      const statusKey = node.getAttribute("data-so-status") || "";
+      node.addEventListener("mouseenter", () => setActiveHighlight(statusKey));
+      node.addEventListener("focus", () => setActiveHighlight(statusKey));
+      node.addEventListener("mouseleave", () => setActiveHighlight(""));
+      node.addEventListener("blur", () => setActiveHighlight(""));
+      node.addEventListener("click", () => {
+        if (statusKey) openStatusDetailModal(statusKey);
+      });
+      node.addEventListener("keydown", (evt) => {
+        if (evt.key === "Enter" || evt.key === " ") {
+          evt.preventDefault();
+          if (statusKey) openStatusDetailModal(statusKey);
+        }
+      });
+    });
+  }
+  function getSiteAlertInitials(rawName) {
+    const clean = String(rawName || "").trim();
+    if (!clean) return "?";
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
+    }
+    return clean.slice(0, 2).toUpperCase();
+  }
+  function renderSiteAlertsList() {
+    const alertsContainer = el("siteAlertsContainer");
+    if (!alertsContainer) return;
+    const allAlerts = lastSiteAlertsList || [];
+    if (allAlerts.length === 0) {
+      alertsContainer.innerHTML = `
+      <div style="grid-column: 1 / -1; text-align: center; padding: 2.2rem 1rem; color: #64748b;">
+        <div style="font-size: 2.8rem; margin-bottom: 0.75rem;">\u2705</div>
+        <div style="font-size: 1.05rem; font-weight: 700; color: #0f172a;">\u0E44\u0E21\u0E48\u0E21\u0E35\u0E43\u0E1A\u0E23\u0E31\u0E1A\u0E23\u0E2D\u0E07\u0E17\u0E35\u0E48\u0E43\u0E01\u0E25\u0E49\u0E2B\u0E21\u0E14\u0E2D\u0E32\u0E22\u0E38</div>
+        <div style="font-size: 0.88rem; margin-top: 0.25rem;">\u0E17\u0E38\u0E01\u0E23\u0E32\u0E22\u0E01\u0E32\u0E23\u0E21\u0E35\u0E2D\u0E32\u0E22\u0E38\u0E04\u0E07\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E21\u0E32\u0E01\u0E01\u0E27\u0E48\u0E32 60 \u0E27\u0E31\u0E19</div>
       </div>
-      <div class="legend-item">
-        <div class="legend-color" style="background: linear-gradient(135deg, #f87171 0%, #ef4444 100%);"></div>
-        <div class="legend-text">Expired</div>
-        <div class="legend-value">${expired} (${expiredPercent.toFixed(1)}%)</div>
+    `;
+      return;
+    }
+    const sumExp = allAlerts.reduce((acc, a) => acc + a.expired, 0);
+    const sumCrit = allAlerts.reduce((acc, a) => acc + a.critical, 0);
+    const sumWarn = allAlerts.reduce((acc, a) => acc + a.warning, 0);
+    const filterDef = [
+      { key: "all", label: `\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14 (${allAlerts.length})` },
+      { key: "expired", label: `\u0E2B\u0E21\u0E14\u0E2D\u0E32\u0E22\u0E38 (${sumExp})` },
+      { key: "critical", label: `\u226410 \u0E27\u0E31\u0E19 (${sumCrit})` },
+      { key: "warning", label: `11\u201360 \u0E27\u0E31\u0E19 (${sumWarn})` }
+    ];
+    const toolbarHtml = `
+      <div class="site-alerts-toolbar">
+        <div class="site-alerts-summary-chips">
+          <span class="site-summary-chip">\u{1F3E2} ${allAlerts.length} \u0E44\u0E0B\u0E15\u0E4C</span>
+          <span class="site-summary-chip exp">\u0E2B\u0E21\u0E14\u0E2D\u0E32\u0E22\u0E38 ${sumExp.toLocaleString()}</span>
+          <span class="site-summary-chip crit">\u226410 \u0E27\u0E31\u0E19 ${sumCrit.toLocaleString()}</span>
+          <span class="site-summary-chip warn">11\u201360 \u0E27\u0E31\u0E19 ${sumWarn.toLocaleString()}</span>
+        </div>
+        <div class="site-alerts-filters">
+          ${filterDef.map((f) => `<button type="button" class="site-filter-btn${siteAlertUrgencyFilter === f.key ? " active" : ""}" data-site-filter="${f.key}">${f.label}</button>`).join("")}
+        </div>
       </div>
-    </div>
-  `;
+    `;
+    const filteredAlerts = allAlerts.map((alert) => {
+      let visibleEmployees = alert.employees;
+      if (siteAlertUrgencyFilter === "expired") {
+        visibleEmployees = alert.employees.filter((emp) => calculateDaysLeft(emp.expire) < 0);
+      } else if (siteAlertUrgencyFilter === "critical") {
+        visibleEmployees = alert.employees.filter((emp) => {
+          const d = calculateDaysLeft(emp.expire);
+          return d >= 0 && d <= 10;
+        });
+      } else if (siteAlertUrgencyFilter === "warning") {
+        visibleEmployees = alert.employees.filter((emp) => {
+          const d = calculateDaysLeft(emp.expire);
+          return d > 10 && d <= 60;
+        });
+      }
+      if (visibleEmployees.length === 0) return null;
+      return { alert, visibleEmployees };
+    }).filter((item) => item !== null);
+    let cardsHtml = "";
+    if (filteredAlerts.length === 0) {
+      cardsHtml = `
+        <div style="grid-column: 1 / -1; text-align: center; padding: 1.8rem 1rem; color: #64748b; background: #f8fafc; border-radius: 14px; border: 1px dashed #cbd5e1;">
+          <div style="font-size: 1.6rem; margin-bottom: 0.4rem;">\u{1F50D}</div>
+          <div style="font-weight: 700; color: #334155;">\u0E44\u0E21\u0E48\u0E1E\u0E1A\u0E44\u0E0B\u0E15\u0E4C\u0E17\u0E35\u0E48\u0E15\u0E23\u0E07\u0E01\u0E31\u0E1A\u0E40\u0E07\u0E37\u0E48\u0E2D\u0E19\u0E44\u0E02\u0E15\u0E31\u0E27\u0E01\u0E23\u0E2D\u0E07</div>
+          <div style="font-size: 0.8rem; margin-top: 0.2rem;">\u0E01\u0E14\u0E1B\u0E38\u0E48\u0E21 &ldquo;\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14&rdquo; \u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E41\u0E2A\u0E14\u0E07\u0E17\u0E38\u0E01\u0E44\u0E0B\u0E15\u0E4C</div>
+        </div>
+      `;
+    } else {
+      cardsHtml = filteredAlerts.map(({ alert, visibleEmployees }, idx) => {
+        const expPct = alert.total > 0 ? alert.expired / alert.total * 100 : 0;
+        const critPct = alert.total > 0 ? alert.critical / alert.total * 100 : 0;
+        const warnPct = alert.total > 0 ? alert.warning / alert.total * 100 : 0;
+        const badgeCount = siteAlertUrgencyFilter === "all" ? alert.total : visibleEmployees.length;
+        const miniPills = [
+          alert.expired > 0 ? `<span class="site-mini-pill exp">\u0E2B\u0E21\u0E14\u0E2D\u0E32\u0E22\u0E38 ${alert.expired}</span>` : "",
+          alert.critical > 0 ? `<span class="site-mini-pill crit">\u226410 \u0E27\u0E31\u0E19 ${alert.critical}</span>` : "",
+          alert.warning > 0 ? `<span class="site-mini-pill warn">11\u201360 \u0E27\u0E31\u0E19 ${alert.warning}</span>` : ""
+        ].filter(Boolean).join("");
+        const rowsHtml = visibleEmployees.slice(0, 5).map((emp) => {
+          const daysLeft = calculateDaysLeft(emp.expire);
+          let tier = "warning";
+          let daysText = `\u0E40\u0E2B\u0E25\u0E37\u0E2D ${daysLeft} \u0E27\u0E31\u0E19`;
+          if (daysLeft < 0) {
+            tier = "expired";
+            daysText = `${Math.abs(daysLeft)} \u0E27\u0E31\u0E19\u0E01\u0E48\u0E2D\u0E19`;
+          } else if (daysLeft === 0) {
+            tier = "critical";
+            daysText = "\u0E27\u0E31\u0E19\u0E19\u0E35\u0E49!";
+          } else if (daysLeft <= 10) {
+            tier = "critical";
+          }
+          const linkedName = ceGetLinkedName(emp);
+          const certText = String(emp.recertify || "").trim();
+          const certCls = certText ? getRecertifyClass(certText) : "";
+          const lineText = String(emp.line || "").trim();
+          const subParts = [];
+          if (certText) subParts.push(`<span class="site-alert-cert-tag ${escapeHtml(certCls)}">${escapeHtml(certText)}</span>`);
+          if (lineText) subParts.push(`<span>${escapeHtml(lineText)}</span>`);
+          return `
+            <div class="site-alert-item">
+              <div class="site-alert-person">
+                <div class="site-alert-initials ${tier}">${escapeHtml(getSiteAlertInitials(linkedName))}</div>
+                <div class="site-alert-meta">
+                  <div class="site-alert-name" title="${escapeHtml(linkedName)}">${escapeHtml(linkedName)}</div>
+                  ${subParts.length > 0 ? `<div class="site-alert-sub">${subParts.join("")}</div>` : ""}
+                </div>
+              </div>
+              <div class="site-alert-days ${tier}">${escapeHtml(daysText)}</div>
+            </div>
+          `;
+        }).join("");
+        let ctaText = `\u0E14\u0E39\u0E23\u0E32\u0E22\u0E25\u0E30\u0E40\u0E2D\u0E35\u0E22\u0E14 ${alert.total} \u0E04\u0E19 \u2192`;
+        if (visibleEmployees.length > 5) {
+          ctaText = `\u0E14\u0E39\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14 ${alert.total} \u0E04\u0E19 (+\u0E2D\u0E35\u0E01 ${visibleEmployees.length - 5} \u0E04\u0E19) \u2192`;
+        } else if (siteAlertUrgencyFilter !== "all" && alert.total > visibleEmployees.length) {
+          ctaText = `\u0E14\u0E39\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14\u0E43\u0E19\u0E44\u0E0B\u0E15\u0E4C\u0E19\u0E35\u0E49 ${alert.total} \u0E04\u0E19 \u2192`;
+        }
+        return `
+          <div class="${alert.cardClass}" data-site-alert="${escapeHtml(alert.site)}" style="cursor: pointer; animation-delay: ${Math.min(idx * 45, 360)}ms;">
+            <div class="site-alert-top">
+              <div class="site-alert-header">
+                <div class="site-alert-title"><span class="site-pulse-dot"></span><span>${escapeHtml(alert.site)}</span></div>
+                <div class="${alert.countClass}">${badgeCount}</div>
+              </div>
+              <div class="site-risk-bar" aria-hidden="true">
+                ${expPct > 0 ? `<div class="site-risk-seg exp" style="width: ${expPct.toFixed(1)}%;"></div>` : ""}
+                ${critPct > 0 ? `<div class="site-risk-seg crit" style="width: ${critPct.toFixed(1)}%;"></div>` : ""}
+                ${warnPct > 0 ? `<div class="site-risk-seg warn" style="width: ${warnPct.toFixed(1)}%;"></div>` : ""}
+              </div>
+              <div class="site-mini-pills">${miniPills}</div>
+            </div>
+            <div class="site-alert-list">${rowsHtml}</div>
+            <div class="site-alert-more-btn">${ctaText}</div>
+          </div>
+        `;
+      }).join("");
+    }
+    alertsContainer.innerHTML = toolbarHtml + cardsHtml;
+    alertsContainer.querySelectorAll("[data-site-filter]").forEach((btn) => {
+      btn.addEventListener("click", (evt) => {
+        evt.stopPropagation();
+        const nextFilter = btn.getAttribute("data-site-filter") || "all";
+        if (nextFilter !== siteAlertUrgencyFilter) {
+          siteAlertUrgencyFilter = nextFilter;
+          renderSiteAlertsList();
+        }
+      });
+    });
+    alertsContainer.querySelectorAll("[data-site-alert]").forEach((card) => {
+      card.addEventListener("click", () => {
+        const site = card.dataset.siteAlert;
+        if (site) openSiteAlertModal(site);
+      });
+    });
   }
   function updateSiteAlerts(filteredEmployees) {
-    const alertsContainer = el("siteAlertsContainer");
     const siteGroups = {};
     filteredEmployees.forEach((emp) => {
       const site = emp.site || "Unknown Site";
@@ -788,19 +1002,16 @@
       }).length;
       let cardClass = "site-alert-card";
       let countClass = "site-alert-count";
-      let icon = "\u{1F3E2}";
       if (expired > 0) {
-        icon = "\u{1F6A8}";
+        cardClass = "site-alert-card";
       } else if (critical > 0) {
         cardClass += " warning";
         countClass += " warning";
-        icon = "\u26A0\uFE0F";
       } else {
         cardClass += " success";
         countClass += " success";
-        icon = "\u{1F4CB}";
       }
-      return { site, employees: alertEmployees, expired, critical, warning, total: alertEmployees.length, cardClass, countClass, icon };
+      return { site, employees: alertEmployees, expired, critical, warning, total: alertEmployees.length, cardClass, countClass };
     }).filter((item) => item !== null).sort((a, b) => {
       if (a.expired !== b.expired) return b.expired - a.expired;
       if (a.critical !== b.critical) return b.critical - a.critical;
@@ -810,52 +1021,8 @@
     siteAlerts.forEach((alert) => {
       siteAlertData[alert.site] = alert.employees;
     });
-    if (siteAlerts.length === 0) {
-      alertsContainer.innerHTML = `
-      <div style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: #6b7280;">
-        <div style="font-size: 3rem; margin-bottom: 1rem;">\u2705</div>
-        <div style="font-size: 1.1rem; font-weight: 500;">No upcoming expirations</div>
-        <div style="font-size: 0.9rem;">All certifications are valid for more than 60 days</div>
-      </div>
-    `;
-      return;
-    }
-    alertsContainer.innerHTML = siteAlerts.map(
-      (alert) => `
-      <div class="${alert.cardClass}" data-site-alert="${escapeHtml(alert.site)}" style="cursor: pointer;">
-        <div class="site-alert-header">
-          <div class="site-alert-title">${alert.icon} ${escapeHtml(alert.site)}</div>
-          <div class="${alert.countClass}">${alert.total}</div>
-        </div>
-        <div class="site-alert-list">
-          ${alert.employees.slice(0, 5).map((emp) => {
-        const daysLeft = calculateDaysLeft(emp.expire);
-        let daysClass = "site-alert-days warning";
-        let daysText = `${daysLeft} days`;
-        if (daysLeft < 0) {
-          daysClass = "site-alert-days expired";
-          daysText = `${Math.abs(daysLeft)} days ago`;
-        } else if (daysLeft <= 10) {
-          daysClass = "site-alert-days critical";
-        }
-        return `
-                <div class="site-alert-item">
-                  <div class="site-alert-name">${escapeHtml(ceGetLinkedName(emp))}</div>
-                  <div class="${daysClass}">${escapeHtml(daysText)}</div>
-                </div>
-              `;
-      }).join("")}
-          ${alert.employees.length > 5 ? `<div class="site-alert-item" style="font-style: italic; color: #6b7280;">... and ${alert.employees.length - 5} more (Click to view all)</div>` : ""}
-        </div>
-      </div>
-    `
-    ).join("");
-    alertsContainer.querySelectorAll("[data-site-alert]").forEach((card) => {
-      card.addEventListener("click", () => {
-        const site = card.dataset.siteAlert;
-        if (site) openSiteAlertModal(site);
-      });
-    });
+    lastSiteAlertsList = siteAlerts;
+    renderSiteAlertsList();
   }
   function clearDashboardFilters() {
     el("dashSupervisorFilter").value = "";
@@ -2649,6 +2816,36 @@
         cardsHtml,
         filtered,
         true
+      );
+    } else if (targetStatus === "Active") {
+      const midTerm = filtered.filter((emp) => {
+        const d = calculateDaysLeft(emp.expire);
+        return d > 30 && d <= 90;
+      }).length;
+      const longTerm = filtered.length - midTerm;
+      const cardsHtml = `
+        <div style="text-align: center; padding: 0.75rem; background: #d1fae5; border-radius: 8px; border: 1px solid #a7f3d0;">
+          <div style="font-size: 1.5rem; font-weight: bold; color: #065f46;">${filtered.length}</div>
+          <div style="font-size: 0.8rem; color: #065f46;">Total Active</div>
+        </div>
+        <div style="text-align: center; padding: 0.75rem; background: #dbeafe; border-radius: 8px; border: 1px solid #bfdbfe;">
+          <div style="font-size: 1.5rem; font-weight: bold; color: #1e40af;">${midTerm}</div>
+          <div style="font-size: 0.8rem; color: #1e40af;">31\u201390 Days</div>
+        </div>
+        <div style="text-align: center; padding: 0.75rem; background: #ecfdf5; border-radius: 8px; border: 1px solid #6ee7b7;">
+          <div style="font-size: 1.5rem; font-weight: bold; color: #047857;">${longTerm}</div>
+          <div style="font-size: 0.8rem; color: #047857;">&gt;90 Days</div>
+        </div>
+      `;
+      renderEmployeesDetailModal(
+        `\u2705 Active Employees (${filtered.length})`,
+        "Active Certifications (>30 Days)",
+        `\u0E23\u0E32\u0E22\u0E0A\u0E37\u0E48\u0E2D\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E17\u0E35\u0E48\u0E22\u0E31\u0E07\u0E43\u0E0A\u0E49\u0E07\u0E32\u0E19\u0E44\u0E14\u0E49\u0E1B\u0E01\u0E15\u0E34 (\u0E40\u0E23\u0E35\u0E22\u0E07\u0E08\u0E32\u0E01\u0E43\u0E01\u0E25\u0E49\u0E04\u0E23\u0E1A\u0E01\u0E33\u0E2B\u0E19\u0E14\u0E01\u0E48\u0E2D\u0E19): ${filtered.length} \u0E04\u0E19`,
+        "\u2705",
+        "#10b981",
+        cardsHtml,
+        filtered,
+        false
       );
     } else {
       const critical = filtered.filter((emp) => calculateDaysLeft(emp.expire) <= 10).length;
