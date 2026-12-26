@@ -112,6 +112,12 @@
         options: { ...options, method: "GET" }
       };
     }
+    if (url === "/api/company-employees/positions" || url.indexOf("/api/company-employees/positions?") === 0) {
+      return {
+        url: "company_employees_api.php?action=positions",
+        options: { ...options, method: "POST" }
+      };
+    }
     return { url, options };
   }
   async function apiRequest(rawUrl, rawOptions = {}) {
@@ -315,6 +321,7 @@
     updateLogsTable();
     updateLogFilters();
     updateUsersTable();
+    void syncCompanyPositions(false);
   }
   async function fetchAllData() {
     if (!authToken) return;
@@ -545,7 +552,7 @@
     return Object.values(employees).filter((emp) => {
       if (emp.deleted || emp.hidden) return false;
       const expireDate = new Date(emp.expire);
-      return (!supervisorFilter || emp.supervisor === supervisorFilter) && (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) && (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) && (!lineFilter || (emp.line || emp.Line) === lineFilter) && (!siteFilter || emp.site === siteFilter) && (!recertifyFilter || emp.recertify === recertifyFilter) && (!positionFilter || emp.position === positionFilter);
+      return (!supervisorFilter || emp.supervisor === supervisorFilter) && (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) && (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) && (!lineFilter || (emp.line || emp.Line) === lineFilter) && (!siteFilter || emp.site === siteFilter) && (!recertifyFilter || emp.recertify === recertifyFilter) && (!positionFilter || ceGetLinkedPosition(emp) === positionFilter);
     });
   }
   function getExpireYearMonth(expireDate) {
@@ -897,8 +904,9 @@
       const daysLeft = calculateDaysLeft(emp.expire);
       const status = getStatus(daysLeft);
       const expireDate = new Date(emp.expire);
-      const matchesSearch = (emp.name || "").toLowerCase().includes(searchTerm) || Boolean(emp.en && emp.en.toLowerCase().includes(searchTerm)) || Boolean(emp.EN && emp.EN.toLowerCase().includes(searchTerm)) || Boolean(emp.supervisor && emp.supervisor.toLowerCase().includes(searchTerm));
-      return matchesSearch && (!statusFilter || status === statusFilter) && (supervisorFilter.length === 0 || supervisorFilter.includes(emp.supervisor || "")) && (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) && (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) && (lineFilter.length === 0 || lineFilter.includes(emp.line || emp.Line || "")) && (!siteFilter || emp.site === siteFilter) && (recertifyFilter.length === 0 || recertifyFilter.includes(emp.recertify || "")) && (!positionFilter || emp.position === positionFilter);
+      const linkedPos = ceGetLinkedPosition(emp);
+      const matchesSearch = (emp.name || "").toLowerCase().includes(searchTerm) || Boolean(emp.en && emp.en.toLowerCase().includes(searchTerm)) || Boolean(emp.EN && emp.EN.toLowerCase().includes(searchTerm)) || Boolean(emp.supervisor && emp.supervisor.toLowerCase().includes(searchTerm)) || linkedPos.toLowerCase().includes(searchTerm);
+      return matchesSearch && (!statusFilter || status === statusFilter) && (supervisorFilter.length === 0 || supervisorFilter.includes(emp.supervisor || "")) && (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) && (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) && (lineFilter.length === 0 || lineFilter.includes(emp.line || emp.Line || "")) && (!siteFilter || emp.site === siteFilter) && (recertifyFilter.length === 0 || recertifyFilter.includes(emp.recertify || "")) && (!positionFilter || linkedPos === positionFilter);
     }).sort(([, a], [, b]) => new Date(a.expire).getTime() - new Date(b.expire).getTime());
     const countEl = el("employeeCount");
     const totalCount = filteredEmployees.length;
@@ -943,7 +951,9 @@
       const isHidden = Boolean(emp.hidden) && !emp.deleted;
       const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
       const enVal = emp.en || emp.EN || "-";
-      const details = `${enVal} | ${emp.position} | ${emp.supervisor || "-"}`;
+      const posVal = ceGetLinkedPosition(emp);
+      const posTitle = ceGetLinkedPositionTitle(emp);
+      const details = `${enVal} | ${posVal} | ${emp.supervisor || "-"}`;
       return `
         <tr class="${emp.deleted ? "deleted-row" : isHidden ? "hidden-row" : ""} ${isUrgent ? "urgent-expiry" : ""}">
           <td>
@@ -958,7 +968,7 @@
           <td>${escapeHtml(enVal)}</td>
           <td>${escapeHtml(emp.name)}${isHidden ? '<span class="hidden-badge">Hidden</span>' : ""}</td>
           <td>${escapeHtml(emp.group)}</td>
-          <td>${escapeHtml(emp.position)}</td>
+          <td${posTitle ? ` title="${escapeHtml(posTitle)}"` : ""}>${escapeHtml(posVal)}</td>
           <td>${escapeHtml(formatDate(emp.doh || emp.dohEmploy))}</td>
           <td>${escapeHtml(emp.supervisor || "-")}</td>
           <td>${escapeHtml(emp.site)}</td>
@@ -1155,7 +1165,7 @@
     const groupsFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.group));
     const linesFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.line || emp.Line));
     const sitesFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.site));
-    const positionsFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.position));
+    const positionsFromEmployees = uniqueSorted(activeEmps.map((emp) => ceGetLinkedPosition(emp)));
     const recertifyFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.recertify));
     const allGroups = groupsFromEmployees.length > 0 ? groupsFromEmployees : lists.groups || [];
     const allPositions = positionsFromEmployees.length > 0 ? positionsFromEmployees : lists.positions || [];
@@ -1359,7 +1369,7 @@
     if (match) pictureDigits = match[1];
     el("empPicture").value = pictureDigits;
     el("empGroup").value = emp.group;
-    el("empPosition").value = emp.position;
+    el("empPosition").value = ceGetLinkedPosition(emp);
     el("empSupervisor").value = emp.supervisor || "";
     el("empLine").value = emp.line || emp.Line || "";
     el("empSite").value = emp.site;
@@ -1446,8 +1456,9 @@
         const rangeValue = parseInt(rangeFilter, 10);
         matchesRange = rangeValue === -1 ? daysLeft < 0 : daysLeft >= 0 && daysLeft <= rangeValue;
       }
-      const matchesSearch = (emp.name || "").toLowerCase().includes(searchTerm) || Boolean(emp.en && emp.en.toLowerCase().includes(searchTerm)) || Boolean(emp.EN && emp.EN.toLowerCase().includes(searchTerm)) || Boolean(emp.supervisor && emp.supervisor.toLowerCase().includes(searchTerm));
-      return matchesRange && matchesSearch && (supervisorFilter.length === 0 || supervisorFilter.includes(emp.supervisor || "")) && (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) && (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) && (!lineFilter || (emp.line || emp.Line) === lineFilter) && (!siteFilter || emp.site === siteFilter) && (recertifyFilter.length === 0 || recertifyFilter.includes(emp.recertify)) && (!positionFilter || emp.position === positionFilter);
+      const linkedPos = ceGetLinkedPosition(emp);
+      const matchesSearch = (emp.name || "").toLowerCase().includes(searchTerm) || Boolean(emp.en && emp.en.toLowerCase().includes(searchTerm)) || Boolean(emp.EN && emp.EN.toLowerCase().includes(searchTerm)) || Boolean(emp.supervisor && emp.supervisor.toLowerCase().includes(searchTerm)) || linkedPos.toLowerCase().includes(searchTerm);
+      return matchesRange && matchesSearch && (supervisorFilter.length === 0 || supervisorFilter.includes(emp.supervisor || "")) && (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) && (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) && (!lineFilter || (emp.line || emp.Line) === lineFilter) && (!siteFilter || emp.site === siteFilter) && (recertifyFilter.length === 0 || recertifyFilter.includes(emp.recertify)) && (!positionFilter || linkedPos === positionFilter);
     }).sort(([, a], [, b]) => calculateDaysLeft(a.expire) - calculateDaysLeft(b.expire));
     const expireCountEl = el("expireCount");
     const totalCount = filteredEmployees.length;
@@ -1488,7 +1499,9 @@
       const isUrgent = daysLeft <= 10;
       const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
       const enVal = emp.en || emp.EN || "-";
-      const details = `${enVal} | ${emp.position} | ${emp.supervisor || "-"}`;
+      const posVal = ceGetLinkedPosition(emp);
+      const posTitle = ceGetLinkedPositionTitle(emp);
+      const details = `${enVal} | ${posVal} | ${emp.supervisor || "-"}`;
       return `
         <tr class="${isUrgent ? "urgent-expiry" : ""}">
           <td>
@@ -1503,7 +1516,7 @@
           <td>${escapeHtml(enVal)}</td>
           <td>${escapeHtml(emp.name)}</td>
           <td>${escapeHtml(emp.group)}</td>
-          <td>${escapeHtml(emp.position)}</td>
+          <td${posTitle ? ` title="${escapeHtml(posTitle)}"` : ""}>${escapeHtml(posVal)}</td>
           <td>${escapeHtml(emp.supervisor || "-")}</td>
           <td>${escapeHtml(emp.line || emp.Line || "-")}</td>
           <td>${escapeHtml(emp.site)}</td>
@@ -1796,9 +1809,11 @@
     if (pageName === "employees") {
       employeesPage = 1;
       updateEmployeesTable();
+      void syncCompanyPositions(false);
     } else if (pageName === "expire") {
       expirePage = 1;
       updateExpireTable();
+      void syncCompanyPositions(false);
     } else if (pageName === "logs") {
       logsPage = 1;
       updateLogsTable();
@@ -1879,6 +1894,7 @@
       button.disabled = true;
       const data = await apiRequest("/api/refresh-log", { method: "POST" });
       applyAllData(data);
+      void syncCompanyPositions(true);
       showNotification("\u0E2D\u0E31\u0E1B\u0E40\u0E14\u0E15\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E08\u0E32\u0E01\u0E40\u0E0B\u0E34\u0E23\u0E4C\u0E1F\u0E40\u0E27\u0E2D\u0E23\u0E4C\u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27", "success");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Unknown error";
@@ -2342,7 +2358,9 @@
       const siteChip = showSiteBadge && siteVal
         ? ` <span style="display: inline-block; margin-left: 0.35rem; font-size: 0.62rem; font-weight: 700; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; padding: 0.06rem 0.36rem; border-radius: 999px; vertical-align: middle;">${escapeHtml(siteVal)}</span>`
         : "";
-      const details = `${enVal} | ${emp.position} | ${emp.supervisor || "-"}`;
+      const posVal = ceGetLinkedPosition(emp);
+      const posTitle = ceGetLinkedPositionTitle(emp);
+      const details = `${enVal} | ${posVal} | ${emp.supervisor || "-"}`;
       const animClass = idx < 15 ? "popup-row-anim" : "";
       const animStyle = idx < 15 ? `animation-delay: ${idx * 18}ms;` : "";
       return `
@@ -2359,7 +2377,7 @@
           </td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; text-align: center;">${escapeHtml(enVal)}</td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; color: #1f2937; text-align: left;">${escapeHtml(emp.name)}${siteChip}</td>
-          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.position)}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;"${posTitle ? ` title="${escapeHtml(posTitle)}"` : ""}>${escapeHtml(posVal)}</td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.supervisor || "-")}</td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.line || emp.Line || "-")}</td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; text-align: center;"><span class="${getRecertifyClass(emp.recertify)}" style="font-size: 0.65rem; padding: 0.15rem 0.3rem;">${escapeHtml(emp.recertify)}</span></td>
@@ -2459,7 +2477,7 @@
       const rows = allForSite.filter((emp) => {
         if (activeTab !== "All" && getStatus(calculateDaysLeft(emp.expire)) !== activeTab) return false;
         if (!q) return true;
-        const hay = `${emp.en || emp.EN || ""} ${emp.name || ""} ${emp.position || ""} ${emp.supervisor || ""} ${emp.line || emp.Line || ""}`.toLowerCase();
+        const hay = `${emp.en || emp.EN || ""} ${emp.name || ""} ${ceGetLinkedPosition(emp)} ${emp.supervisor || ""} ${emp.line || emp.Line || ""}`.toLowerCase();
         return hay.includes(q);
       });
       summaryEl.querySelectorAll(".popup-tab-card").forEach((btn) => {
@@ -3095,6 +3113,99 @@
   var lastCompanyLookupData = null;
   var companyLookupTimer = null;
   var companyLookupSeq = 0;
+  var companyPositionMap = {};
+  var companyPositionSyncing = false;
+  var companyPositionSyncedAt = 0;
+  var companyPositionSyncSig = "";
+  function ceGetLinkedPosition(emp) {
+    if (!emp) return "";
+    const enKey = String(emp.en || emp.EN || "").trim().toUpperCase();
+    if (enKey && companyPositionMap[enKey]) {
+      return companyPositionMap[enKey];
+    }
+    return String(emp.position || "");
+  }
+  function ceGetLinkedPositionTitle(emp) {
+    if (!emp) return "";
+    const enKey = String(emp.en || emp.EN || "").trim().toUpperCase();
+    if (!enKey || !companyPositionMap[enKey]) return "";
+    const livePos = companyPositionMap[enKey];
+    const savedPos = String(emp.position || "").trim();
+    if (savedPos && savedPos !== livePos) {
+      return `ลิ้งจาก Company Employees (เดิม: ${savedPos})`;
+    }
+    return "ลิ้งจาก Company Employees";
+  }
+  function ceMergeCompanyRowsIntoPosMap(rows) {
+    if (!Array.isArray(rows) || rows.length === 0) return false;
+    let changed = false;
+    rows.forEach((row) => {
+      if (!row) return;
+      const enKey = String(row.en || "").trim().toUpperCase();
+      const posVal = String(row.position || "").trim();
+      if (enKey && posVal && companyPositionMap[enKey] !== posVal) {
+        companyPositionMap[enKey] = posVal;
+        changed = true;
+      }
+    });
+    return changed;
+  }
+  async function syncCompanyPositions(force) {
+    if (!authToken || companyPositionSyncing) return;
+    const enSet = {};
+    const enList = [];
+    Object.values(employees).forEach((emp) => {
+      if (!emp) return;
+      const enVal = String(emp.en || emp.EN || "").trim();
+      const enKey = enVal.toUpperCase();
+      if (enKey && !enSet[enKey]) {
+        enSet[enKey] = true;
+        enList.push(enVal);
+      }
+    });
+    if (enList.length === 0) return;
+    const sig = enList.slice().sort().join(",");
+    const now = Date.now();
+    if (!force && sig === companyPositionSyncSig && companyPositionSyncedAt > 0 && now - companyPositionSyncedAt < 300000) {
+      return;
+    }
+    companyPositionSyncing = true;
+    try {
+      const mapped = mapPhp4Request("/api/company-employees/positions", { method: "POST" });
+      const headers = new Headers();
+      headers.set("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+      if (authToken) {
+        headers.set("X-Auth-Token", authToken);
+        headers.set("Authorization", "Bearer " + authToken);
+      }
+      const body = "ens=" + encodeURIComponent(enList.join(","));
+      const res = await fetch(mapped.url, { method: "POST", headers, body });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data || !data.positions || typeof data.positions !== "object") return;
+      let changed = false;
+      Object.keys(data.positions).forEach((rawKey) => {
+        const ek = String(rawKey || "").trim().toUpperCase();
+        const pv = String(data.positions[rawKey] || "").trim();
+        if (ek && pv && companyPositionMap[ek] !== pv) {
+          companyPositionMap[ek] = pv;
+          changed = true;
+        }
+      });
+      companyPositionSyncSig = sig;
+      companyPositionSyncedAt = Date.now();
+      if (changed) {
+        populateDropdowns();
+        updateDashboard();
+        updateEmployeesTable();
+        updateExpireTable();
+      }
+    } catch (_err) {
+      // Silently keep saved positions when company DB is unavailable
+    } finally {
+      companyPositionSyncing = false;
+    }
+  }
   function ceInferSiteAndLineBySupervisor(supervisorName) {
     const supNorm = String(supervisorName || "").trim().toLowerCase();
     if (!supNorm) return { site: "", line: "" };
@@ -3959,6 +4070,12 @@
         rcBadge.textContent = `${ceFormatNumber(data.recertifyCount)} คน`;
       }
       if (exportBtn) exportBtn.disabled = companyTotalRows <= 0;
+      if (ceMergeCompanyRowsIntoPosMap(companyRows)) {
+        populateDropdowns();
+        updateDashboard();
+        updateEmployeesTable();
+        updateExpireTable();
+      }
       renderCompanyEmployeesTable();
       renderCompanyPagination(perPage);
     } catch (err) {

@@ -651,6 +651,87 @@ $birth_col = ce_detect_birth_column();
 $birth_select = ($birth_col !== '') ? (', `' . str_replace('`', '', $birth_col) . '` AS ce_dob') : '';
 $recertify_map = ce_load_recertify_map();
 
+/* Batch live Position lookup by EN list for syncing Employees & Expire pages */
+if ($action === 'positions') {
+    $raw_ens = null;
+    if (isset($_POST['ens'])) {
+        $raw_ens = $_POST['ens'];
+    } else if (isset($_GET['ens'])) {
+        $raw_ens = $_GET['ens'];
+    }
+    $en_items = array();
+    $magic = get_magic_quotes_gpc();
+    if (is_array($raw_ens)) {
+        foreach ($raw_ens as $item) {
+            if (is_array($item)) {
+                continue;
+            }
+            $s = (string)$item;
+            if ($magic) {
+                $s = stripslashes($s);
+            }
+            $s = trim($s);
+            if ($s !== '') {
+                $en_items[] = $s;
+            }
+        }
+    } else if ($raw_ens !== null) {
+        $s = (string)$raw_ens;
+        if ($magic) {
+            $s = stripslashes($s);
+        }
+        $parts = explode(',', $s);
+        foreach ($parts as $p) {
+            $pv = trim($p);
+            if ($pv !== '') {
+                $en_items[] = $pv;
+            }
+        }
+    }
+
+    $seen = array();
+    $unique_ens = array();
+    foreach ($en_items as $ev) {
+        $ek = strtoupper($ev);
+        if (!isset($seen[$ek])) {
+            $seen[$ek] = true;
+            $unique_ens[] = $ev;
+        }
+    }
+
+    $positions_map = array();
+    $chunk_size = 250;
+    $total_ens = count($unique_ens);
+    for ($i = 0; $i < $total_ens; $i += $chunk_size) {
+        $slice = array_slice($unique_ens, $i, $chunk_size);
+        $in_parts = array();
+        foreach ($slice as $sv) {
+            $esc = ce_escape_sql(ce_utf8_to_tis620($sv));
+            $in_parts[] = "'" . $esc . "'";
+        }
+        if (count($in_parts) === 0) {
+            continue;
+        }
+        $pos_batch_sql = "SELECT en, position FROM employee WHERE level = 'YES' AND en IN (" . implode(',', $in_parts) . ")";
+        $pos_batch_res = @mysql_query($pos_batch_sql);
+        if ($pos_batch_res) {
+            while ($prow = mysql_fetch_array($pos_batch_res)) {
+                $pen = strtoupper(trim(ce_tis620_to_utf8($prow['en'])));
+                $pval = trim(ce_tis620_to_utf8($prow['position']));
+                if ($pen !== '' && $pval !== '') {
+                    $positions_map[$pen] = $pval;
+                }
+            }
+        }
+    }
+
+    ce_send_json(array(
+        'positions' => $positions_map,
+        'count' => count($positions_map),
+        'updatedAt' => date('m-d-Y H:i:s')
+    ), 200, 'OK');
+}
+
 /* Exact EN lookup for Add Employee auto-fill (public directory columns only) */
 if ($action === 'lookup') {
     $raw_en = isset($_GET['en']) ? (string)$_GET['en'] : (isset($_POST['en']) ? (string)$_POST['en'] : '');

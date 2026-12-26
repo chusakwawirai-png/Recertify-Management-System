@@ -358,6 +358,7 @@ function applyAllData(data: ApiDataResponse): void {
   updateLogsTable();
   updateLogFilters();
   updateUsersTable();
+  void syncCompanyPositions(false);
 }
 
 async function fetchAllData(): Promise<void> {
@@ -701,7 +702,7 @@ function getFilteredEmployeesForDashboard(): EmployeeRecord[] {
       (!lineFilter || (emp.line || emp.Line) === lineFilter) &&
       (!siteFilter || emp.site === siteFilter) &&
       (!recertifyFilter || emp.recertify === recertifyFilter) &&
-      (!positionFilter || emp.position === positionFilter)
+      (!positionFilter || ceGetLinkedPosition(emp) === positionFilter)
     );
   });
 }
@@ -1132,7 +1133,7 @@ function updateEmployeesTable(): void {
         (lineFilter.length === 0 || lineFilter.includes(emp.line || emp.Line || '')) &&
         (!siteFilter || emp.site === siteFilter) &&
         (recertifyFilter.length === 0 || recertifyFilter.includes(emp.recertify || '')) &&
-        (!positionFilter || emp.position === positionFilter)
+        (!positionFilter || ceGetLinkedPosition(emp) === positionFilter)
       );
     })
     .sort(([, a], [, b]) => new Date(a.expire).getTime() - new Date(b.expire).getTime());
@@ -1200,7 +1201,9 @@ function updateEmployeesTable(): void {
       const isHidden = Boolean(emp.hidden) && !emp.deleted;
       const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
       const enVal = emp.en || emp.EN || '-';
-      const details = `${enVal} | ${emp.position} | ${emp.supervisor || '-'}`;
+      const posVal = ceGetLinkedPosition(emp);
+      const posTitle = ceGetLinkedPositionTitle(emp);
+      const details = `${enVal} | ${posVal} | ${emp.supervisor || '-'}`;
 
       return `
         <tr class="${emp.deleted ? 'deleted-row' : isHidden ? 'hidden-row' : ''} ${isUrgent ? 'urgent-expiry' : ''}">
@@ -1216,7 +1219,7 @@ function updateEmployeesTable(): void {
           <td>${escapeHtml(enVal)}</td>
           <td>${escapeHtml(emp.name)}${isHidden ? '<span class="hidden-badge">Hidden</span>' : ''}</td>
           <td>${escapeHtml(emp.group)}</td>
-          <td>${escapeHtml(emp.position)}</td>
+          <td${posTitle ? ` title="${escapeHtml(posTitle)}"` : ''}>${escapeHtml(posVal)}</td>
           <td>${escapeHtml(formatDate(emp.doh || emp.dohEmploy))}</td>
           <td>${escapeHtml(emp.supervisor || '-')}</td>
           <td>${escapeHtml(emp.site)}</td>
@@ -1436,7 +1439,7 @@ function populateDropdowns(): void {
   const groupsFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.group));
   const linesFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.line || emp.Line));
   const sitesFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.site));
-  const positionsFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.position));
+  const positionsFromEmployees = uniqueSorted(activeEmps.map((emp) => ceGetLinkedPosition(emp)));
   const recertifyFromEmployees = uniqueSorted(activeEmps.map((emp) => emp.recertify));
 
   const allGroups = groupsFromEmployees.length > 0 ? groupsFromEmployees : lists.groups || [];
@@ -1642,7 +1645,7 @@ function editEmployee(id: string): void {
   el<HTMLInputElement>('empPicture').value = pictureDigits;
 
   el<HTMLInputElement>('empGroup').value = emp.group;
-  el<HTMLInputElement>('empPosition').value = emp.position;
+  el<HTMLInputElement>('empPosition').value = ceGetLinkedPosition(emp);
   el<HTMLInputElement>('empSupervisor').value = emp.supervisor || '';
   el<HTMLInputElement>('empLine').value = emp.line || emp.Line || '';
   el<HTMLInputElement>('empSite').value = emp.site;
@@ -1744,11 +1747,13 @@ function updateExpireTable(): void {
         matchesRange = rangeValue === -1 ? daysLeft < 0 : daysLeft >= 0 && daysLeft <= rangeValue;
       }
 
+      const linkedPos = ceGetLinkedPosition(emp);
       const matchesSearch =
         (emp.name || '').toLowerCase().includes(searchTerm) ||
         Boolean(emp.en && emp.en.toLowerCase().includes(searchTerm)) ||
         Boolean(emp.EN && emp.EN.toLowerCase().includes(searchTerm)) ||
-        Boolean(emp.supervisor && emp.supervisor.toLowerCase().includes(searchTerm));
+        Boolean(emp.supervisor && emp.supervisor.toLowerCase().includes(searchTerm)) ||
+        linkedPos.toLowerCase().includes(searchTerm);
 
       return (
         matchesRange &&
@@ -1759,7 +1764,7 @@ function updateExpireTable(): void {
         (!lineFilter || (emp.line || emp.Line) === lineFilter) &&
         (!siteFilter || emp.site === siteFilter) &&
         (recertifyFilter.length === 0 || recertifyFilter.includes(emp.recertify)) &&
-        (!positionFilter || emp.position === positionFilter)
+        (!positionFilter || linkedPos === positionFilter)
       );
     })
     .sort(([, a], [, b]) => calculateDaysLeft(a.expire) - calculateDaysLeft(b.expire));
@@ -1818,7 +1823,9 @@ function updateExpireTable(): void {
       const isUrgent = daysLeft <= 10;
       const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
       const enVal = emp.en || emp.EN || '-';
-      const details = `${enVal} | ${emp.position} | ${emp.supervisor || '-'}`;
+      const posVal = ceGetLinkedPosition(emp);
+      const posTitle = ceGetLinkedPositionTitle(emp);
+      const details = `${enVal} | ${posVal} | ${emp.supervisor || '-'}`;
 
       return `
         <tr class="${isUrgent ? 'urgent-expiry' : ''}">
@@ -1834,7 +1841,7 @@ function updateExpireTable(): void {
           <td>${escapeHtml(enVal)}</td>
           <td>${escapeHtml(emp.name)}</td>
           <td>${escapeHtml(emp.group)}</td>
-          <td>${escapeHtml(emp.position)}</td>
+          <td${posTitle ? ` title="${escapeHtml(posTitle)}"` : ''}>${escapeHtml(posVal)}</td>
           <td>${escapeHtml(emp.supervisor || '-')}</td>
           <td>${escapeHtml(emp.line || emp.Line || '-')}</td>
           <td>${escapeHtml(emp.site)}</td>
@@ -2188,9 +2195,11 @@ function switchPage(pageName: string): void {
   if (pageName === 'employees') {
     employeesPage = 1;
     updateEmployeesTable();
+    void syncCompanyPositions(false);
   } else if (pageName === 'expire') {
     expirePage = 1;
     updateExpireTable();
+    void syncCompanyPositions(false);
   } else if (pageName === 'logs') {
     logsPage = 1;
     updateLogsTable();
@@ -2280,6 +2289,7 @@ async function updateDataFromFirebase(): Promise<void> {
     button.disabled = true;
     const data = await apiRequest<ApiDataResponse & { ok: boolean }>('/api/refresh-log', { method: 'POST' });
     applyAllData(data);
+    void syncCompanyPositions(true);
     showNotification('อัปเดตข้อมูลจากเซิร์ฟเวอร์ในเครื่องเรียบร้อยแล้ว', 'success');
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown error';
@@ -2791,7 +2801,9 @@ function buildEmployeeDetailRowsHtml(list: EmployeeRecord[], showSiteBadge: bool
         showSiteBadge && siteVal
           ? ` <span style="display: inline-block; margin-left: 0.35rem; font-size: 0.62rem; font-weight: 700; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; padding: 0.06rem 0.36rem; border-radius: 999px; vertical-align: middle;">${escapeHtml(siteVal)}</span>`
           : '';
-      const details = `${enVal} | ${emp.position} | ${emp.supervisor || '-'}`;
+      const posVal = ceGetLinkedPosition(emp);
+      const posTitle = ceGetLinkedPositionTitle(emp);
+      const details = `${enVal} | ${posVal} | ${emp.supervisor || '-'}`;
       const animClass = idx < 15 ? 'popup-row-anim' : '';
       const animStyle = idx < 15 ? `animation-delay: ${idx * 18}ms;` : '';
 
@@ -2809,7 +2821,7 @@ function buildEmployeeDetailRowsHtml(list: EmployeeRecord[], showSiteBadge: bool
           </td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; text-align: center;">${escapeHtml(enVal)}</td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; color: #1f2937; text-align: left;">${escapeHtml(emp.name)}${siteChip}</td>
-          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.position)}</td>
+          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;"${posTitle ? ` title="${escapeHtml(posTitle)}"` : ''}>${escapeHtml(posVal)}</td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.supervisor || '-')}</td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.line || emp.Line || '-')}</td>
           <td style="padding: 0.25rem 0.3rem; vertical-align: middle; text-align: center;"><span class="${getRecertifyClass(emp.recertify)}" style="font-size: 0.65rem; padding: 0.15rem 0.3rem;">${escapeHtml(emp.recertify)}</span></td>
@@ -2918,7 +2930,7 @@ function openSiteDetailModal(siteName: string, initialTab = 'All'): void {
     const rows = allForSite.filter((emp) => {
       if (activeTab !== 'All' && getStatus(calculateDaysLeft(emp.expire)) !== activeTab) return false;
       if (!q) return true;
-      const hay = `${emp.en || emp.EN || ''} ${emp.name || ''} ${emp.position || ''} ${emp.supervisor || ''} ${emp.line || emp.Line || ''}`.toLowerCase();
+      const hay = `${emp.en || emp.EN || ''} ${emp.name || ''} ${ceGetLinkedPosition(emp)} ${emp.supervisor || ''} ${emp.line || emp.Line || ''}`.toLowerCase();
       return hay.includes(q);
     });
     summaryEl.querySelectorAll<HTMLElement>('.popup-tab-card').forEach((btn) => {
@@ -3677,6 +3689,107 @@ let companyFetchSeq = 0;
 let lastCompanyLookupData: CompanyEmployeeRecord | null = null;
 let companyLookupTimer: number | null = null;
 let companyLookupSeq = 0;
+const companyPositionMap: Record<string, string> = {};
+let companyPositionSyncing = false;
+let companyPositionSyncedAt = 0;
+let companyPositionSyncSig = '';
+
+function ceGetLinkedPosition(emp?: Partial<EmployeeRecord> | null): string {
+  if (!emp) return '';
+  const enKey = String(emp.en || emp.EN || '').trim().toUpperCase();
+  if (enKey && companyPositionMap[enKey]) {
+    return companyPositionMap[enKey];
+  }
+  return String(emp.position || '');
+}
+
+function ceGetLinkedPositionTitle(emp?: Partial<EmployeeRecord> | null): string {
+  if (!emp) return '';
+  const enKey = String(emp.en || emp.EN || '').trim().toUpperCase();
+  if (!enKey || !companyPositionMap[enKey]) return '';
+  const livePos = companyPositionMap[enKey];
+  const savedPos = String(emp.position || '').trim();
+  if (savedPos && savedPos !== livePos) {
+    return `ลิ้งจาก Company Employees (เดิม: ${savedPos})`;
+  }
+  return 'ลิ้งจาก Company Employees';
+}
+
+function ceMergeCompanyRowsIntoPosMap(rows: CompanyEmployeeRecord[]): boolean {
+  if (!Array.isArray(rows) || rows.length === 0) return false;
+  let changed = false;
+  rows.forEach((row) => {
+    if (!row) return;
+    const enKey = String(row.en || '').trim().toUpperCase();
+    const posVal = String(row.position || '').trim();
+    if (enKey && posVal && companyPositionMap[enKey] !== posVal) {
+      companyPositionMap[enKey] = posVal;
+      changed = true;
+    }
+  });
+  return changed;
+}
+
+async function syncCompanyPositions(force: boolean): Promise<void> {
+  if (!authToken || companyPositionSyncing) return;
+  const enSet: Record<string, boolean> = {};
+  const enList: string[] = [];
+  Object.values(employees).forEach((emp) => {
+    if (!emp) return;
+    const enVal = String(emp.en || emp.EN || '').trim();
+    const enKey = enVal.toUpperCase();
+    if (enKey && !enSet[enKey]) {
+      enSet[enKey] = true;
+      enList.push(enVal);
+    }
+  });
+  if (enList.length === 0) return;
+  const sig = enList.slice().sort().join(',');
+  const now = Date.now();
+  if (
+    !force &&
+    sig === companyPositionSyncSig &&
+    companyPositionSyncedAt > 0 &&
+    now - companyPositionSyncedAt < 300000
+  ) {
+    return;
+  }
+  companyPositionSyncing = true;
+  try {
+    const headers = new Headers();
+    headers.set('Content-Type', 'application/x-www-form-urlencoded; charset=UTF-8');
+    if (authToken) {
+      headers.set('X-Auth-Token', authToken);
+      headers.set('Authorization', `Bearer ${authToken}`);
+    }
+    const body = `ens=${encodeURIComponent(enList.join(','))}`;
+    const res = await fetch('/api/company-employees/positions', { method: 'POST', headers, body });
+    if (!res.ok) return;
+    const data = (await res.json()) as { positions?: Record<string, string> };
+    if (!data || !data.positions || typeof data.positions !== 'object') return;
+    let changed = false;
+    Object.keys(data.positions).forEach((rawKey) => {
+      const ek = String(rawKey || '').trim().toUpperCase();
+      const pv = String(data.positions?.[rawKey] || '').trim();
+      if (ek && pv && companyPositionMap[ek] !== pv) {
+        companyPositionMap[ek] = pv;
+        changed = true;
+      }
+    });
+    companyPositionSyncSig = sig;
+    companyPositionSyncedAt = Date.now();
+    if (changed) {
+      populateDropdowns();
+      updateDashboard();
+      updateEmployeesTable();
+      updateExpireTable();
+    }
+  } catch {
+    // Silently keep saved positions when company DB is unavailable
+  } finally {
+    companyPositionSyncing = false;
+  }
+}
 
 function ceInferSiteAndLineBySupervisor(supervisorName?: string): { site: string; line: string } {
   const supNorm = String(supervisorName || '').trim().toLowerCase();
@@ -4582,6 +4695,12 @@ async function fetchCompanyEmployees(targetPage: number): Promise<void> {
     companyTotalPages = Number(data.totalPages || 1);
     companyTotalRows = Number(data.totalRows || 0);
     companyRows = Array.isArray(data.employees) ? (data.employees as CompanyEmployeeRecord[]) : [];
+    if (ceMergeCompanyRowsIntoPosMap(companyRows)) {
+      populateDropdowns();
+      updateDashboard();
+      updateEmployeesTable();
+      updateExpireTable();
+    }
     companyDepartments = Array.isArray(data.departments) ? (data.departments as string[]) : [];
     companyPositions = Array.isArray(data.positions) ? (data.positions as string[]) : [];
     companyCertifyTypes = Array.isArray(data.certifyTypes) ? (data.certifyTypes as string[]) : [];
