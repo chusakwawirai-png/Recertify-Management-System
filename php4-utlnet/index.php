@@ -1588,6 +1588,9 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         #ceCertListModal .modal-content {
             max-width: 780px;
             width: 94%;
+            max-height: 92vh;
+            display: flex;
+            flex-direction: column;
             padding: 0;
             border-radius: 20px;
             overflow: hidden;
@@ -1604,11 +1607,12 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         .ce-certlist-topbar {
             background: linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #065f46 100%);
             color: #fff;
-            padding: 1rem 1.25rem;
+            padding: 0.9rem 1.25rem;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 0.85rem;
+            flex-shrink: 0;
         }
 
         .ce-certlist-head {
@@ -1663,8 +1667,11 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         }
 
         .ce-certlist-body {
-            padding: 1.1rem 1.25rem;
+            padding: 0.95rem 1.25rem;
             background: #f8fafc;
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
         }
 
         .ce-certlist-stats {
@@ -1749,7 +1756,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         }
 
         .ce-certlist-footer {
-            padding: 0.85rem 1.25rem;
+            padding: 0.78rem 1.25rem;
             background: #fff;
             border-top: 1px solid #e2e8f0;
             display: flex;
@@ -1757,6 +1764,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             justify-content: flex-end;
             gap: 0.55rem;
             flex-wrap: wrap;
+            flex-shrink: 0;
         }
 
         /* Company Subordinates List Pop-up */
@@ -1767,6 +1775,9 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         #ceSubListModal .modal-content {
             max-width: 980px;
             width: 95%;
+            max-height: 92vh;
+            display: flex;
+            flex-direction: column;
             padding: 0;
             border-radius: 20px;
             overflow: hidden;
@@ -1778,16 +1789,20 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         .ce-sublist-topbar {
             background: linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #4f46e5 100%);
             color: #fff;
-            padding: 1rem 1.25rem;
+            padding: 0.9rem 1.25rem;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 0.85rem;
+            flex-shrink: 0;
         }
 
         .ce-sublist-body {
-            padding: 1rem 1.25rem;
+            padding: 0.95rem 1.25rem;
             background: #f8fafc;
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
         }
 
         .ce-sublist-stats {
@@ -1905,7 +1920,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         }
 
         .ce-sublist-footer {
-            padding: 0.85rem 1.25rem;
+            padding: 0.78rem 1.25rem;
             background: #fff;
             border-top: 1px solid #e2e8f0;
             display: flex;
@@ -1913,6 +1928,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             justify-content: flex-end;
             gap: 0.55rem;
             flex-wrap: wrap;
+            flex-shrink: 0;
         }
 
         .ce-sublist-footer .ce-sublist-footer-hint {
@@ -2156,6 +2172,9 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         #companyEmpModal .modal-content {
             max-width: 790px;
             width: 94%;
+            max-height: 92vh;
+            display: flex;
+            flex-direction: column;
             padding: 0;
             border-radius: 20px;
             overflow: hidden;
@@ -2167,11 +2186,12 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         .ce-modal-topbar {
             background: linear-gradient(135deg, #1e1b4b 0%, #312e81 65%, #4338ca 100%);
             color: #fff;
-            padding: 0.95rem 1.3rem;
+            padding: 0.85rem 1.25rem;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 0.75rem;
+            flex-shrink: 0;
         }
 
         .ce-modal-title-wrap {
@@ -2212,10 +2232,13 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         .ce-modal-split {
             display: grid;
             grid-template-columns: 245px minmax(0, 1fr);
-            gap: 1.25rem;
-            padding: 1.3rem 1.35rem 1.15rem;
+            gap: 1.15rem;
+            padding: 1rem 1.25rem 0.95rem;
             background: #fff;
-            align-items: stretch;
+            align-items: start;
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
         }
 
         .ce-modal-photo-pane {
@@ -2224,6 +2247,9 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             align-items: center;
             justify-content: center;
             gap: 0.65rem;
+            position: sticky;
+            top: 0;
+            padding-top: 0.35rem;
         }
 
         .ce-modal-photo-btn {
@@ -2350,8 +2376,8 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             color: #fff;
             font-weight: 700;
             text-align: left;
-            padding: 0.52rem 0.82rem;
-            font-size: 0.79rem;
+            padding: 0.42rem 0.78rem;
+            font-size: 0.78rem;
             white-space: nowrap;
             border-bottom: 1px solid rgba(255, 255, 255, 0.12);
         }
@@ -2361,7 +2387,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         }
 
         .ce-detail-table td {
-            padding: 0.52rem 0.88rem;
+            padding: 0.42rem 0.82rem;
             color: #0f172a;
             font-weight: 600;
             word-break: break-word;
@@ -2387,8 +2413,9 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             justify-content: flex-end;
             flex-wrap: wrap;
             border-top: 1px solid #e2e8f0;
-            padding: 0.9rem 1.35rem;
+            padding: 0.72rem 1.25rem;
             background: #f8fafc;
+            flex-shrink: 0;
         }
 
         @keyframes companyShimmer {
@@ -2418,6 +2445,10 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             }
             .ce-modal-split {
                 grid-template-columns: 1fr;
+            }
+            .ce-modal-photo-pane {
+                position: static;
+                padding-top: 0;
             }
             .ce-modal-photo-btn,
             .ce-modal-photo-fallback {
