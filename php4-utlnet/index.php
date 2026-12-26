@@ -5690,14 +5690,24 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             </div>
                             <div class="filter-group">
                                 <label>Expire Year</label>
-                                <select id="expireYearFilter">
-                                    <option value="">All Years</option>
-                                </select>
+                                <select id="expireYearFilter" multiple style="display: none;"></select>
+                                <div class="multi-dropdown multi-dropdown-compact" data-multi-id="expireYearFilter" data-placeholder="All Years">
+                                    <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                        <span class="multi-dropdown-label">All Years</span>
+                                        <span class="multi-dropdown-arrow">&#9662;</span>
+                                    </button>
+                                    <div class="multi-dropdown-menu">
+                                        <div class="multi-dropdown-actions">
+                                            <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                            <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                        </div>
+                                        <div class="multi-dropdown-list"></div>
+                                    </div>
+                                </div>
                             </div>
                             <div class="filter-group">
                                 <label>Expire Month</label>
-                                <select id="expireMonthFilter">
-                                    <option value="">All Months</option>
+                                <select id="expireMonthFilter" multiple style="display: none;">
                                     <option value="1">Jan</option>
                                     <option value="2">Feb</option>
                                     <option value="3">Mar</option>
@@ -5711,6 +5721,19 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                                     <option value="11">Nov</option>
                                     <option value="12">Dec</option>
                                 </select>
+                                <div class="multi-dropdown multi-dropdown-compact" data-multi-id="expireMonthFilter" data-placeholder="All Months">
+                                    <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                        <span class="multi-dropdown-label">All Months</span>
+                                        <span class="multi-dropdown-arrow">&#9662;</span>
+                                    </button>
+                                    <div class="multi-dropdown-menu">
+                                        <div class="multi-dropdown-actions">
+                                            <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                            <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                        </div>
+                                        <div class="multi-dropdown-list"></div>
+                                    </div>
+                                </div>
                             </div>
                             <div class="filter-group">
                                 <label>Line</label>
@@ -5868,14 +5891,24 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             </div>
                             <div class="filter-group">
                                 <label>Expire Year</label>
-                                <select id="expireExpireYearFilter">
-                                    <option value="">All Years</option>
-                                </select>
+                                <select id="expireExpireYearFilter" multiple style="display: none;"></select>
+                                <div class="multi-dropdown multi-dropdown-compact" data-multi-id="expireExpireYearFilter" data-placeholder="All Years">
+                                    <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                        <span class="multi-dropdown-label">All Years</span>
+                                        <span class="multi-dropdown-arrow">&#9662;</span>
+                                    </button>
+                                    <div class="multi-dropdown-menu">
+                                        <div class="multi-dropdown-actions">
+                                            <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                            <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                        </div>
+                                        <div class="multi-dropdown-list"></div>
+                                    </div>
+                                </div>
                             </div>
                             <div class="filter-group">
                                 <label>Expire Month</label>
-                                <select id="expireExpireMonthFilter">
-                                    <option value="">All Months</option>
+                                <select id="expireExpireMonthFilter" multiple style="display: none;">
                                     <option value="1">Jan</option>
                                     <option value="2">Feb</option>
                                     <option value="3">Mar</option>
@@ -5889,6 +5922,19 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                                     <option value="11">Nov</option>
                                     <option value="12">Dec</option>
                                 </select>
+                                <div class="multi-dropdown multi-dropdown-compact" data-multi-id="expireExpireMonthFilter" data-placeholder="All Months">
+                                    <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                        <span class="multi-dropdown-label">All Months</span>
+                                        <span class="multi-dropdown-arrow">&#9662;</span>
+                                    </button>
+                                    <div class="multi-dropdown-menu">
+                                        <div class="multi-dropdown-actions">
+                                            <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                            <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                        </div>
+                                        <div class="multi-dropdown-list"></div>
+                                    </div>
+                                </div>
                             </div>
                             <div class="filter-group">
                                 <label>Line</label>
@@ -6528,8 +6574,9 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                         </div>
                         <div class="form-grid">
                             <div class="form-group">
-                                <label for="newUsername">👤 Username</label>
-                                <input type="text" id="newUsername" required placeholder="Enter username">
+                                <label for="newUsername">👤 Username (E/N)</label>
+                                <input type="text" id="newUsername" required placeholder="Enter E/N or username">
+                                <div id="userEnLookupStatus" style="display: none; margin-top: 0.45rem; padding: 0.52rem 0.72rem; border-radius: 8px; font-size: 0.76rem; line-height: 1.4;"></div>
                             </div>
                             <div class="form-group">
                                 <label for="newPassword">🔒 Password</label>

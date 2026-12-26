@@ -106,6 +106,8 @@ interface SiteAlertItem {
 }
 let siteAlertUrgencyFilter: SiteAlertUrgencyFilter = 'all';
 let lastSiteAlertsList: SiteAlertItem[] = [];
+let userLookupTimer: number | null = null;
+let userLookupSeq = 0;
 
 // Pagination state
 let employeesPage = 1;
@@ -1288,8 +1290,12 @@ function updateEmployeesTable(): void {
   const supervisorFilter = Array.from(el<HTMLSelectElement>('supervisorFilter').selectedOptions)
     .map((o) => o.value)
     .filter((v) => v !== '');
-  const expireYearFilter = el<HTMLSelectElement>('expireYearFilter').value;
-  const expireMonthFilter = el<HTMLSelectElement>('expireMonthFilter').value;
+  const expireYearFilter = Array.from(el<HTMLSelectElement>('expireYearFilter').selectedOptions)
+    .map((o) => o.value)
+    .filter((v) => v !== '');
+  const expireMonthFilter = Array.from(el<HTMLSelectElement>('expireMonthFilter').selectedOptions)
+    .map((o) => o.value)
+    .filter((v) => v !== '');
   const lineFilter = Array.from(el<HTMLSelectElement>('lineFilter').selectedOptions)
     .map((o) => o.value)
     .filter((v) => v !== '');
@@ -1334,8 +1340,8 @@ function updateEmployeesTable(): void {
         matchesSearch &&
         (!statusFilter || status === statusFilter) &&
         (supervisorFilter.length === 0 || supervisorFilter.includes(linkedSup)) &&
-        (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) &&
-        (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) &&
+        (expireYearFilter.length === 0 || expireYearFilter.includes(expireDate.getFullYear().toString())) &&
+        (expireMonthFilter.length === 0 || expireMonthFilter.includes((expireDate.getMonth() + 1).toString())) &&
         (lineFilter.length === 0 || lineFilter.includes(emp.line || emp.Line || '')) &&
         (!siteFilter || emp.site === siteFilter) &&
         (recertifyFilter.length === 0 || recertifyFilter.includes(emp.recertify || '')) &&
@@ -1357,8 +1363,8 @@ function updateEmployeesTable(): void {
     searchTerm ||
     statusFilter ||
     supervisorFilter.length > 0 ||
-    expireYearFilter ||
-    expireMonthFilter ||
+    expireYearFilter.length > 0 ||
+    expireMonthFilter.length > 0 ||
     lineFilter.length > 0 ||
     siteFilter ||
     recertifyFilter.length > 0 ||
@@ -1368,8 +1374,10 @@ function updateEmployeesTable(): void {
     if (searchTerm) filterDetails.push(`Search: "${escapeHtml(searchTerm)}"`);
     if (statusFilter) filterDetails.push(`Status: ${escapeHtml(statusFilter)}`);
     if (supervisorFilter.length > 0) filterDetails.push(`Supervisor: ${escapeHtml(supervisorFilter.join(', '))}`);
-    if (expireYearFilter) filterDetails.push(`Expire Year: ${escapeHtml(expireYearFilter)}`);
-    if (expireMonthFilter) filterDetails.push(`Expire Month: ${escapeHtml(monthNames[parseInt(expireMonthFilter, 10)])}`);
+    if (expireYearFilter.length > 0) filterDetails.push(`Expire Year: ${escapeHtml(expireYearFilter.join(', '))}`);
+    if (expireMonthFilter.length > 0) {
+      filterDetails.push(`Expire Month: ${escapeHtml(expireMonthFilter.map((m) => monthNames[parseInt(m, 10)] || m).join(', '))}`);
+    }
     if (lineFilter.length > 0) filterDetails.push(`Line: ${escapeHtml(lineFilter.join(', '))}`);
     if (siteFilter) filterDetails.push(`Site: ${escapeHtml(siteFilter)}`);
     if (recertifyFilter.length > 0) filterDetails.push(`Recertify: ${escapeHtml(recertifyFilter.join(', '))}`);
@@ -1693,6 +1701,7 @@ function populateDropdowns(): void {
   fillSelect('recertifyFilter', allRecertifyTypes, 'Types');
   fillSelect('positionFilter', allPositions, 'Positions');
   fillSelect('expireYearFilter', expireYears, 'Years');
+  syncMultiDropdown('expireMonthFilter');
 
   fillSelect('expireSupervisorFilter', supervisors, 'Supervisors');
   fillSelect('expireLineFilter', linesFromEmployees, 'Lines');
@@ -1700,6 +1709,7 @@ function populateDropdowns(): void {
   fillSelect('expireRecertifyFilter', allRecertifyTypes, 'Types');
   fillSelect('expirePositionFilter', allPositions, 'Positions');
   fillSelect('expireExpireYearFilter', expireYears, 'Years');
+  syncMultiDropdown('expireExpireMonthFilter');
 
   fillSelect('dashSupervisorFilter', supervisors, 'Supervisors');
   fillSelect('dashLineFilter', linesFromEmployees, 'Lines');
@@ -1943,8 +1953,12 @@ function updateExpireTable(): void {
   const supervisorFilter = Array.from(el<HTMLSelectElement>('expireSupervisorFilter').selectedOptions)
     .map((o) => o.value)
     .filter((v) => v !== '');
-  const expireYearFilter = el<HTMLSelectElement>('expireExpireYearFilter').value;
-  const expireMonthFilter = el<HTMLSelectElement>('expireExpireMonthFilter').value;
+  const expireYearFilter = Array.from(el<HTMLSelectElement>('expireExpireYearFilter').selectedOptions)
+    .map((o) => o.value)
+    .filter((v) => v !== '');
+  const expireMonthFilter = Array.from(el<HTMLSelectElement>('expireExpireMonthFilter').selectedOptions)
+    .map((o) => o.value)
+    .filter((v) => v !== '');
   const lineFilter = el<HTMLSelectElement>('expireLineFilter').value;
   const siteFilter = el<HTMLSelectElement>('expireSiteFilter').value;
   const recertifyFilter = Array.from(el<HTMLSelectElement>('expireRecertifyFilter').selectedOptions)
@@ -1982,8 +1996,8 @@ function updateExpireTable(): void {
         matchesRange &&
         matchesSearch &&
         (supervisorFilter.length === 0 || supervisorFilter.includes(linkedSup)) &&
-        (!expireYearFilter || expireDate.getFullYear().toString() === expireYearFilter) &&
-        (!expireMonthFilter || (expireDate.getMonth() + 1).toString() === expireMonthFilter) &&
+        (expireYearFilter.length === 0 || expireYearFilter.includes(expireDate.getFullYear().toString())) &&
+        (expireMonthFilter.length === 0 || expireMonthFilter.includes((expireDate.getMonth() + 1).toString())) &&
         (!lineFilter || (emp.line || emp.Line) === lineFilter) &&
         (!siteFilter || emp.site === siteFilter) &&
         (recertifyFilter.length === 0 || recertifyFilter.includes(emp.recertify)) &&
@@ -2001,8 +2015,8 @@ function updateExpireTable(): void {
     searchTerm ||
     rangeFilter !== 'all' ||
     supervisorFilter.length > 0 ||
-    expireYearFilter ||
-    expireMonthFilter ||
+    expireYearFilter.length > 0 ||
+    expireMonthFilter.length > 0 ||
     lineFilter ||
     siteFilter ||
     recertifyFilter.length > 0 ||
@@ -2015,8 +2029,10 @@ function updateExpireTable(): void {
       filterDetails.push(`Days Range: ${rangeText}`);
     }
     if (supervisorFilter.length > 0) filterDetails.push(`Supervisor: ${escapeHtml(supervisorFilter.join(', '))}`);
-    if (expireYearFilter) filterDetails.push(`Expire Year: ${escapeHtml(expireYearFilter)}`);
-    if (expireMonthFilter) filterDetails.push(`Expire Month: ${escapeHtml(monthNames[parseInt(expireMonthFilter, 10)])}`);
+    if (expireYearFilter.length > 0) filterDetails.push(`Expire Year: ${escapeHtml(expireYearFilter.join(', '))}`);
+    if (expireMonthFilter.length > 0) {
+      filterDetails.push(`Expire Month: ${escapeHtml(expireMonthFilter.map((m) => monthNames[parseInt(m, 10)] || m).join(', '))}`);
+    }
     if (lineFilter) filterDetails.push(`Line: ${escapeHtml(lineFilter)}`);
     if (siteFilter) filterDetails.push(`Site: ${escapeHtml(siteFilter)}`);
     if (recertifyFilter.length > 0) filterDetails.push(`Recertify: ${escapeHtml(recertifyFilter.join(', '))}`);
@@ -2385,6 +2401,13 @@ function editUser(username: string): void {
     preview.style.display = 'none';
   }
 
+  const userLookupEl = optEl<HTMLElement>('userEnLookupStatus');
+  if (userLookupEl) {
+    userLookupEl.style.display = 'none';
+    userLookupEl.innerHTML = '';
+  }
+  userLookupSeq++;
+  if (userLookupTimer) window.clearTimeout(userLookupTimer);
   el<HTMLElement>('userModal').classList.add('active');
 }
 
@@ -2404,6 +2427,13 @@ function openAddUserModal(): void {
 
   el<HTMLElement>('profilePreview').style.display = 'none';
   el<HTMLElement>('passwordMatch').style.display = 'none';
+  const userLookupEl = optEl<HTMLElement>('userEnLookupStatus');
+  if (userLookupEl) {
+    userLookupEl.style.display = 'none';
+    userLookupEl.innerHTML = '';
+  }
+  userLookupSeq++;
+  if (userLookupTimer) window.clearTimeout(userLookupTimer);
   el<HTMLElement>('userModal').classList.add('active');
 }
 
@@ -2411,6 +2441,13 @@ function closeUserModal(): void {
   el<HTMLElement>('userModal').classList.remove('active');
   el<HTMLElement>('profilePreview').style.display = 'none';
   el<HTMLElement>('passwordMatch').style.display = 'none';
+  const userLookupEl = optEl<HTMLElement>('userEnLookupStatus');
+  if (userLookupEl) {
+    userLookupEl.style.display = 'none';
+    userLookupEl.innerHTML = '';
+  }
+  userLookupSeq++;
+  if (userLookupTimer) window.clearTimeout(userLookupTimer);
   editingUser = null;
 }
 
@@ -2445,8 +2482,10 @@ function clearAllFilters(): void {
   el<HTMLInputElement>('searchInput').value = '';
   el<HTMLSelectElement>('supervisorFilter').selectedIndex = -1;
   syncMultiDropdown('supervisorFilter');
-  el<HTMLSelectElement>('expireYearFilter').value = '';
-  el<HTMLSelectElement>('expireMonthFilter').value = '';
+  el<HTMLSelectElement>('expireYearFilter').selectedIndex = -1;
+  syncMultiDropdown('expireYearFilter');
+  el<HTMLSelectElement>('expireMonthFilter').selectedIndex = -1;
+  syncMultiDropdown('expireMonthFilter');
   el<HTMLSelectElement>('lineFilter').selectedIndex = -1;
   syncMultiDropdown('lineFilter');
   el<HTMLSelectElement>('siteFilter').value = '';
@@ -2466,8 +2505,10 @@ function clearExpireFilters(): void {
   el<HTMLSelectElement>('expireRangeFilter').value = 'all';
   el<HTMLSelectElement>('expireSupervisorFilter').selectedIndex = -1;
   syncMultiDropdown('expireSupervisorFilter');
-  el<HTMLSelectElement>('expireExpireYearFilter').value = '';
-  el<HTMLSelectElement>('expireExpireMonthFilter').value = '';
+  el<HTMLSelectElement>('expireExpireYearFilter').selectedIndex = -1;
+  syncMultiDropdown('expireExpireYearFilter');
+  el<HTMLSelectElement>('expireExpireMonthFilter').selectedIndex = -1;
+  syncMultiDropdown('expireExpireMonthFilter');
   el<HTMLSelectElement>('expireLineFilter').value = '';
   el<HTMLSelectElement>('expireSiteFilter').value = '';
   el<HTMLSelectElement>('expireRecertifyFilter').selectedIndex = -1;
@@ -3889,6 +3930,27 @@ export function initRecertifyApp(): void {
     }
   });
 
+  const newUsernameInput = optEl<HTMLInputElement>('newUsername');
+  if (newUsernameInput) {
+    newUsernameInput.addEventListener('input', function () {
+      if (editingUser) return;
+      const val = this.value.trim();
+      if (userLookupTimer) window.clearTimeout(userLookupTimer);
+      userLookupSeq++;
+      const statusEl = optEl<HTMLElement>('userEnLookupStatus');
+      if (val.length < 4) {
+        if (statusEl) {
+          statusEl.style.display = 'none';
+          statusEl.innerHTML = '';
+        }
+        return;
+      }
+      userLookupTimer = window.setTimeout(() => {
+        void lookupCompanyEmployeeForUserForm(val);
+      }, 350);
+    });
+  }
+
   document.querySelectorAll<HTMLElement>('.modal').forEach((modal) => {
     modal.addEventListener('click', (e) => {
       if (e.target === modal) modal.classList.remove('active');
@@ -4300,6 +4362,81 @@ async function lookupCompanyEmployeeForAddForm(en: string): Promise<void> {
     }
   } catch {
     // Silent fallback so Add Employee keeps working even if intranet DB is unreachable
+  }
+}
+
+async function lookupCompanyEmployeeForUserForm(en: string): Promise<void> {
+  const cleanEn = String(en || '').trim();
+  const statusEl = optEl<HTMLElement>('userEnLookupStatus');
+  if (!cleanEn || editingUser) return;
+  const seq = ++userLookupSeq;
+  try {
+    const headers = new Headers();
+    if (authToken) {
+      headers.set('Authorization', `Bearer ${authToken}`);
+    }
+    const res = await fetch(`/api/company-employees/lookup?en=${encodeURIComponent(cleanEn)}`, {
+      method: 'GET',
+      headers,
+    });
+    if (seq !== userLookupSeq || editingUser) return;
+    const currentVal = optEl<HTMLInputElement>('newUsername')?.value.trim() || '';
+    if (currentVal.toUpperCase() !== cleanEn.toUpperCase()) return;
+    if (!res.ok) {
+      if (statusEl) statusEl.style.display = 'none';
+      return;
+    }
+    const data = (await res.json()) as { found?: boolean; employee?: CompanyEmployeeRecord | null };
+    if (!data.found || !data.employee) {
+      if (statusEl) {
+        if (/^\d{4,}$/.test(cleanEn)) {
+          statusEl.style.display = 'block';
+          statusEl.style.background = '#f8fafc';
+          statusEl.style.color = '#64748b';
+          statusEl.style.border = '1px solid #cbd5e1';
+          statusEl.innerHTML = 'ℹ️ ไม่พบ EN นี้ใน Company Employees (สามารถกรอกชื่อและรูปเองได้)';
+        } else {
+          statusEl.style.display = 'none';
+          statusEl.innerHTML = '';
+        }
+      }
+      return;
+    }
+    const emp = data.employee;
+    const nameVal = String(emp.name || emp.thaiName || '').trim();
+    const fullNameInput = optEl<HTMLInputElement>('fullName');
+    if (fullNameInput && nameVal) {
+      fullNameInput.value = nameVal;
+    }
+    const enClean = String(emp.en || cleanEn).trim();
+    const picUrl = String(
+      emp.picture || (/^\d{6}$/.test(enClean) ? `https://th1srhrweb01.th.utacgroup.com/hrci/personpicture/${enClean}.jpg` : ''),
+    ).trim();
+    const picInput = optEl<HTMLInputElement>('profilePicture');
+    if (picInput && picUrl) {
+      picInput.value = picUrl;
+      picInput.dispatchEvent(new Event('input'));
+    }
+    if (statusEl) {
+      const dupUser = Object.keys(users || {}).some((u) => u.toUpperCase() === enClean.toUpperCase());
+      const metaParts: string[] = [];
+      if (emp.position) metaParts.push(escapeHtml(emp.position));
+      if (emp.dept) metaParts.push(escapeHtml(emp.dept));
+      else if (emp.group) metaParts.push(escapeHtml(emp.group));
+      const thaiText = emp.thaiName ? ` (${escapeHtml(emp.thaiName)})` : '';
+      statusEl.style.display = 'block';
+      statusEl.style.background = dupUser ? '#fffbeb' : '#eef2ff';
+      statusEl.style.color = dupUser ? '#92400e' : '#312e81';
+      statusEl.style.border = dupUser ? '1px solid #fcd34d' : '1px solid #a5b4fc';
+      statusEl.innerHTML =
+        `<strong>🏢 ดึงข้อมูลจาก Company Employees แล้ว</strong>` +
+        `<div style="margin-top:0.15rem;">${escapeHtml(nameVal)}${thaiText}</div>` +
+        (metaParts.length > 0 ? `<div style="font-size:0.71rem;opacity:0.86;">${metaParts.join(' • ')}</div>` : '') +
+        (dupUser ? `<div style="margin-top:0.2rem;color:#b45309;font-weight:700;">⚠️ มี Username "${escapeHtml(enClean)}" ในระบบผู้ใช้อยู่แล้ว</div>` : '');
+    }
+    showNotification(`ดึงข้อมูลผู้ใช้ ${enClean} จาก Company Employees เรียบร้อยแล้ว`, 'success');
+  } catch {
+    if (statusEl) statusEl.style.display = 'none';
   }
 }
 
