@@ -2269,6 +2269,7 @@ interface AllHistEntry {
   supSet: Set<string>;
   lineSet: Set<string>;
   siteSet: Set<string>;
+  expYearSet: Set<string>;
   expMonthSet: Set<string>;
 }
 
@@ -2293,6 +2294,27 @@ function parseExpireMonthStr(val: unknown): string {
   const d = new Date(s);
   if (!isNaN(d.getTime())) {
     return String(d.getMonth() + 1);
+  }
+  return '';
+}
+
+function parseExpireYearStr(val: unknown): string {
+  if (!val) return '';
+  const s = String(val).trim();
+  const isoMatch = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+  if (isoMatch) {
+    const y = parseInt(isoMatch[1], 10);
+    return y >= 1900 && y <= 2200 ? String(y) : '';
+  }
+  const slashMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s);
+  if (slashMatch) {
+    const y = parseInt(slashMatch[3], 10);
+    return y >= 1900 && y <= 2200 ? String(y) : '';
+  }
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) {
+    const y = d.getFullYear();
+    return y >= 1900 && y <= 2200 ? String(y) : '';
   }
   return '';
 }
@@ -2329,12 +2351,16 @@ function buildAllHistEmpIndex(): {
   return { byEn, byName };
 }
 
-function setAllHistSelectOptions(selectId: string, values: string[]): void {
+function setAllHistSelectOptions(
+  selectId: string,
+  values: string[],
+  sortFn?: (a: string, b: string) => number
+): void {
   const select = optEl<HTMLSelectElement>(selectId);
   if (!select) return;
   const prevSelected = new Set(getAllHistMultiValues(selectId));
-  const uniqueSorted = [...new Set(values.map((v) => String(v || '').trim()).filter(Boolean))].sort((a, b) =>
-    a.localeCompare(b)
+  const uniqueSorted = [...new Set(values.map((v) => String(v || '').trim()).filter(Boolean))].sort(
+    sortFn || ((a, b) => a.localeCompare(b))
   );
   select.innerHTML = '';
   uniqueSorted.forEach((val) => {
@@ -2349,14 +2375,17 @@ function setAllHistSelectOptions(selectId: string, values: string[]): void {
 
 function populateAllHistFilterOptions(): void {
   const sups: string[] = [];
+  const expYears: string[] = [];
   const lines: string[] = [];
   const sites: string[] = [];
   Object.values(employees || {}).forEach((emp) => {
     if (!emp) return;
     const s = ceGetLinkedSupervisor(emp);
+    const ey = parseExpireYearStr(emp.expire);
     const l = emp.line || emp.Line || '';
     const st = emp.site || '';
     if (s) sups.push(s);
+    if (ey) expYears.push(ey);
     if (l) lines.push(l);
     if (st) sites.push(st);
   });
@@ -2366,6 +2395,12 @@ function populateAllHistFilterOptions(): void {
     if (ch.supervisor) {
       if (ch.supervisor.from) sups.push(String(ch.supervisor.from));
       if (ch.supervisor.to) sups.push(String(ch.supervisor.to));
+    }
+    if (ch.expire) {
+      const fy = parseExpireYearStr(ch.expire.from);
+      const ty = parseExpireYearStr(ch.expire.to);
+      if (fy) expYears.push(fy);
+      if (ty) expYears.push(ty);
     }
     if (ch.line) {
       if (ch.line.from) lines.push(String(ch.line.from));
@@ -2377,6 +2412,7 @@ function populateAllHistFilterOptions(): void {
     }
   });
   setAllHistSelectOptions('allHistSupervisorFilter', sups);
+  setAllHistSelectOptions('allHistExpireYearFilter', expYears, (a, b) => Number(b) - Number(a));
   setAllHistSelectOptions('allHistLineFilter', lines);
   setAllHistSelectOptions('allHistSiteFilter', sites);
   syncMultiDropdown('allHistExpireMonthFilter');
@@ -2418,6 +2454,17 @@ function collectAllHistEntries(): AllHistEntry[] {
     if (siteVal) siteSet.add(siteVal.trim().toLowerCase());
     if (ch.site?.from) siteSet.add(String(ch.site.from).trim().toLowerCase());
     if (ch.site?.to) siteSet.add(String(ch.site.to).trim().toLowerCase());
+    const expYearSet = new Set<string>();
+    const curY = parseExpireYearStr(expVal);
+    if (curY) expYearSet.add(curY);
+    if (ch.expire?.from) {
+      const fy = parseExpireYearStr(ch.expire.from);
+      if (fy) expYearSet.add(fy);
+    }
+    if (ch.expire?.to) {
+      const ty = parseExpireYearStr(ch.expire.to);
+      if (ty) expYearSet.add(ty);
+    }
     const expMonthSet = new Set<string>();
     const curM = parseExpireMonthStr(expVal);
     if (curM) expMonthSet.add(curM);
@@ -2443,6 +2490,7 @@ function collectAllHistEntries(): AllHistEntry[] {
       supSet,
       lineSet,
       siteSet,
+      expYearSet,
       expMonthSet,
     });
   });
@@ -2457,6 +2505,7 @@ function renderAllEditHistoryModal(): void {
   const pagEl = optEl<HTMLElement>('allHistPagination');
   if (!listEl) return;
   const selSups = getAllHistMultiValues('allHistSupervisorFilter').map((v) => v.toLowerCase());
+  const selYears = getAllHistMultiValues('allHistExpireYearFilter');
   const selMonths = getAllHistMultiValues('allHistExpireMonthFilter');
   const selLines = getAllHistMultiValues('allHistLineFilter').map((v) => v.toLowerCase());
   const selSites = getAllHistMultiValues('allHistSiteFilter').map((v) => v.toLowerCase());
@@ -2470,6 +2519,7 @@ function renderAllEditHistoryModal(): void {
   const filtered = allEntries.filter((item) => {
     if (allHistTypeFilter === 'edit' && item.log.type !== 'EDIT') return false;
     if (selSups.length > 0 && !selSups.some((s) => item.supSet.has(s))) return false;
+    if (selYears.length > 0 && !selYears.some((y) => item.expYearSet.has(y))) return false;
     if (selMonths.length > 0 && !selMonths.some((m) => item.expMonthSet.has(m))) return false;
     if (selLines.length > 0 && !selLines.some((l) => item.lineSet.has(l))) return false;
     if (selSites.length > 0 && !selSites.some((st) => item.siteSet.has(st))) return false;
@@ -2503,7 +2553,7 @@ function renderAllEditHistoryModal(): void {
   }
   listEl.innerHTML = '';
   if (pageItems.length === 0) {
-    listEl.innerHTML = `<div class="emp-hist-empty"><div class="emp-hist-empty-icon">📭</div><div style="font-weight:700;color:#334155;">ไม่พบประวัติการแก้ไขที่ตรงกับเงื่อนไขที่เลือก</div><div style="font-size:0.78rem;margin-top:0.25rem;">ลองล้างหรือเปลี่ยนตัวกรอง Supervisor, Expire Month, Line หรือ Site</div></div>`;
+    listEl.innerHTML = `<div class="emp-hist-empty"><div class="emp-hist-empty-icon">📭</div><div style="font-weight:700;color:#334155;">ไม่พบประวัติการแก้ไขที่ตรงกับเงื่อนไขที่เลือก</div><div style="font-size:0.78rem;margin-top:0.25rem;">ลองล้างหรือเปลี่ยนตัวกรอง Supervisor, Expire Year, Expire Month, Line หรือ Site</div></div>`;
   } else {
     const canEdit = hasPermission('edit_employee');
     pageItems.forEach((item) => {
@@ -2660,7 +2710,7 @@ function renderAllEditHistoryModal(): void {
 }
 
 function clearAllEditHistoryFilters(): void {
-  ['allHistSupervisorFilter', 'allHistExpireMonthFilter', 'allHistLineFilter', 'allHistSiteFilter'].forEach((id) => {
+  ['allHistSupervisorFilter', 'allHistExpireYearFilter', 'allHistExpireMonthFilter', 'allHistLineFilter', 'allHistSiteFilter'].forEach((id) => {
     const sel = optEl<HTMLSelectElement>(id);
     if (sel) {
       Array.from(sel.options).forEach((o) => {
@@ -4393,7 +4443,7 @@ export function initRecertifyApp(): void {
   allHistModalEl?.addEventListener('click', (e) => {
     if (e.target === allHistModalEl) closeAllEditHistoryModal();
   });
-  ['allHistSupervisorFilter', 'allHistExpireMonthFilter', 'allHistLineFilter', 'allHistSiteFilter'].forEach((id) => {
+  ['allHistSupervisorFilter', 'allHistExpireYearFilter', 'allHistExpireMonthFilter', 'allHistLineFilter', 'allHistSiteFilter'].forEach((id) => {
     optEl<HTMLSelectElement>(id)?.addEventListener('change', () => {
       allHistPage = 1;
       renderAllEditHistoryModal();

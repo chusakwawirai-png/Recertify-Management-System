@@ -1230,7 +1230,7 @@
                             <span>ประวัติการแก้ไขพนักงานทั้งหมด</span>
                             <span id="allHistBadgeCount" class="ce-modal-badge recert">0 รายการ</span>
                         </h3>
-                        <div class="emp-hist-sub">กรองตาม Supervisor, Expire Month, Line และ Site (เลือกได้หลายรายการ)</div>
+                        <div class="emp-hist-sub">กรองตาม Supervisor, Expire Year, Expire Month, Line และ Site (เลือกได้หลายรายการ)</div>
                     </div>
                 </div>
                 <button type="button" class="ce-modal-close" onclick="closeAllEditHistoryModal()" aria-label="Close">&times;</button>
@@ -1249,6 +1249,23 @@
                                 <div class="multi-dropdown-search-wrap">
                                     <input type="text" class="multi-dropdown-search" placeholder="Search supervisor...">
                                 </div>
+                                <div class="multi-dropdown-actions">
+                                    <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                    <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                </div>
+                                <div class="multi-dropdown-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="all-hist-filter-group">
+                        <label>Expire Year</label>
+                        <select id="allHistExpireYearFilter" multiple style="display: none;"></select>
+                        <div class="multi-dropdown" data-multi-id="allHistExpireYearFilter" data-placeholder="All Years">
+                            <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                <span class="multi-dropdown-label">All Years</span>
+                                <span class="multi-dropdown-arrow">&#9662;</span>
+                            </button>
+                            <div class="multi-dropdown-menu">
                                 <div class="multi-dropdown-actions">
                                     <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
                                     <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>

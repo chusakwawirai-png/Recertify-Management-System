@@ -4109,9 +4109,9 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         .all-hist-filter-grid {
             display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 0.7rem;
-            margin-bottom: 0.68rem;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 0.65rem;
+            margin-bottom: 0.72rem;
         }
 
         .all-hist-filter-group {
@@ -4373,7 +4373,13 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             cursor: not-allowed;
         }
 
-        @media (max-width: 900px) {
+        @media (max-width: 980px) {
+            .all-hist-filter-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 720px) {
             .all-hist-filter-grid {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
@@ -6061,30 +6067,42 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             overflow-y: auto;
             padding: 0.25rem 0;
         }
-        .filter-group label.multi-dropdown-item {
+        .filter-group label.multi-dropdown-item,
+        .all-hist-filter-group label.multi-dropdown-item {
             display: flex;
             flex-direction: row;
             align-items: center;
             gap: 0.5rem;
-            padding: 0.4rem 0.65rem;
+            padding: 0.42rem 0.68rem;
             font-size: 0.8rem;
-            font-weight: 400;
+            font-weight: 500;
             color: #334155;
             cursor: pointer;
             user-select: none;
             margin: 0;
+            width: 100%;
+            box-sizing: border-box;
         }
         .filter-group label.multi-dropdown-item:hover {
             background: #fff7ed;
         }
-        .filter-group .multi-dropdown-item input[type="checkbox"] {
+        .all-hist-filter-group label.multi-dropdown-item:hover {
+            background: #eef2ff;
+            color: #312e81;
+        }
+        .filter-group .multi-dropdown-item input[type="checkbox"],
+        .all-hist-filter-group .multi-dropdown-item input[type="checkbox"] {
             width: 14px;
             height: 14px;
             min-width: 14px;
+            flex-shrink: 0;
             margin: 0;
             padding: 0;
             accent-color: #ea580c;
             cursor: pointer;
+        }
+        .all-hist-filter-group .multi-dropdown-item input[type="checkbox"] {
+            accent-color: #4f46e5;
         }
         .multi-dropdown-item span {
             overflow: hidden;
@@ -7316,7 +7334,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             <span>ประวัติการแก้ไขพนักงานทั้งหมด</span>
                             <span id="allHistBadgeCount" class="ce-modal-badge recert">0 รายการ</span>
                         </h3>
-                        <div class="emp-hist-sub">กรองตาม Supervisor, Expire Month, Line และ Site (เลือกได้หลายรายการ)</div>
+                        <div class="emp-hist-sub">กรองตาม Supervisor, Expire Year, Expire Month, Line และ Site (เลือกได้หลายรายการ)</div>
                     </div>
                 </div>
                 <button type="button" class="ce-modal-close" onclick="closeAllEditHistoryModal()" aria-label="Close">&times;</button>
@@ -7335,6 +7353,23 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                                 <div class="multi-dropdown-search-wrap">
                                     <input type="text" class="multi-dropdown-search" placeholder="Search supervisor...">
                                 </div>
+                                <div class="multi-dropdown-actions">
+                                    <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                    <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                </div>
+                                <div class="multi-dropdown-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="all-hist-filter-group">
+                        <label>Expire Year</label>
+                        <select id="allHistExpireYearFilter" multiple style="display: none;"></select>
+                        <div class="multi-dropdown" data-multi-id="allHistExpireYearFilter" data-placeholder="All Years">
+                            <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                <span class="multi-dropdown-label">All Years</span>
+                                <span class="multi-dropdown-arrow">&#9662;</span>
+                            </button>
+                            <div class="multi-dropdown-menu">
                                 <div class="multi-dropdown-actions">
                                     <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
                                     <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>

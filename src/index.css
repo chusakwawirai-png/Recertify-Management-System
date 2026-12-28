@@ -4092,9 +4092,9 @@
 
         .all-hist-filter-grid {
             display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 0.7rem;
-            margin-bottom: 0.68rem;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 0.65rem;
+            margin-bottom: 0.72rem;
         }
 
         .all-hist-filter-group {
@@ -4356,7 +4356,13 @@
             cursor: not-allowed;
         }
 
-        @media (max-width: 900px) {
+        @media (max-width: 980px) {
+            .all-hist-filter-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 720px) {
             .all-hist-filter-grid {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
@@ -6044,30 +6050,42 @@
     overflow-y: auto;
     padding: 0.25rem 0;
 }
-.filter-group label.multi-dropdown-item {
+.filter-group label.multi-dropdown-item,
+.all-hist-filter-group label.multi-dropdown-item {
     display: flex;
     flex-direction: row;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.4rem 0.65rem;
+    padding: 0.42rem 0.68rem;
     font-size: 0.8rem;
-    font-weight: 400;
+    font-weight: 500;
     color: #334155;
     cursor: pointer;
     user-select: none;
     margin: 0;
+    width: 100%;
+    box-sizing: border-box;
 }
 .filter-group label.multi-dropdown-item:hover {
     background: #fff7ed;
 }
-.filter-group .multi-dropdown-item input[type="checkbox"] {
+.all-hist-filter-group label.multi-dropdown-item:hover {
+    background: #eef2ff;
+    color: #312e81;
+}
+.filter-group .multi-dropdown-item input[type="checkbox"],
+.all-hist-filter-group .multi-dropdown-item input[type="checkbox"] {
     width: 14px;
     height: 14px;
     min-width: 14px;
+    flex-shrink: 0;
     margin: 0;
     padding: 0;
     accent-color: #ea580c;
     cursor: pointer;
+}
+.all-hist-filter-group .multi-dropdown-item input[type="checkbox"] {
+    accent-color: #4f46e5;
 }
 .multi-dropdown-item span {
     overflow: hidden;
