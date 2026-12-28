@@ -1420,6 +1420,11 @@
         closeAllMultiDropdowns();
         const alertModal = optEl("siteAlertModal");
         if (alertModal && alertModal.classList.contains("active")) closeSiteAlertModal();
+        const empHistModal = optEl("employeeHistoryModal");
+        if (empHistModal && empHistModal.classList.contains("active")) {
+          closeEmployeeEditHistoryModal();
+          return;
+        }
         const ceSubModal = optEl("ceSubListModal");
         if (ceSubModal && ceSubModal.classList.contains("active")) {
           closeCeSubListModal();
@@ -1677,12 +1682,20 @@
     el("startFromToday").checked = true;
     el("customStartDateGroup").style.display = "none";
     updateRecertificationButtons();
+    const histBtn = optEl("empEditHistoryBtn");
+    const histCountEl = optEl("empEditHistoryCount");
+    if (histBtn) histBtn.style.display = "inline-flex";
+    if (histCountEl) histCountEl.textContent = String(getEmployeeHistoryLogs(emp).length);
     el("employeeModal").classList.add("active");
   }
   function openAddEmployeeModal() {
     if (!checkPermissionAndShow("add_employee")) return;
     editingEmployee = null;
     el("employeeModalTitle").textContent = "Add Employee";
+    const histBtnAdd = optEl("empEditHistoryBtn");
+    const histCountAdd = optEl("empEditHistoryCount");
+    if (histBtnAdd) histBtnAdd.style.display = "none";
+    if (histCountAdd) histCountAdd.textContent = "0";
     el("employeeForm").reset();
     el("picturePreview").style.display = "none";
     el("pictureUrlDisplay").textContent = "";
@@ -1699,7 +1712,12 @@
     el("employeeModal").classList.add("active");
   }
   function closeEmployeeModal() {
+    closeEmployeeEditHistoryModal();
     el("employeeModal").classList.remove("active");
+    const histBtnClose = optEl("empEditHistoryBtn");
+    const histCountClose = optEl("empEditHistoryCount");
+    if (histBtnClose) histBtnClose.style.display = "none";
+    if (histCountClose) histCountClose.textContent = "0";
     el("picturePreview").style.display = "none";
     el("pictureUrlDisplay").textContent = "";
     el("calculatedExpire").style.display = "none";
@@ -1715,6 +1733,180 @@
     toggleExpireDateMode();
     editingEmployee = null;
     existingEmployeeData = null;
+  }
+  var empHistoryFilter = "all";
+  var empHistoryTargetId = null;
+  var EMP_HIST_ALLOWED_TYPES = {
+    ADD: true,
+    EDIT: true,
+    HIDE: true,
+    UNHIDE: true,
+    DELETE: true,
+    RESTORE: true,
+    PERMANENT_DELETE: true
+  };
+  var EMP_HIST_FIELD_LABELS = {
+    en: "E/N",
+    name: "Full Name",
+    group: "Group",
+    position: "Position",
+    supervisor: "Supervisor",
+    line: "Line",
+    site: "Site",
+    recertify: "Recertify",
+    doh: "DOH",
+    expire: "Expire Date",
+    picture: "Picture"
+  };
+  var EMP_HIST_TYPE_NOTES = {
+    ADD: "เพิ่มข้อมูลพนักงานเข้าระบบ",
+    HIDE: "ซ่อนข้อมูลพนักงานจากตารางหลัก",
+    UNHIDE: "ยกเลิกการซ่อนข้อมูลพนักงาน",
+    DELETE: "ย้ายพนักงานไปรายการที่ลบ (Soft Delete)",
+    RESTORE: "กู้คืนข้อมูลพนักงานกลับมาใช้งาน",
+    PERMANENT_DELETE: "ลบข้อมูลพนักงานออกจากระบบถาวร"
+  };
+  function getEmployeeHistoryLogs(emp) {
+    if (!emp || !logs) return [];
+    const targetEn = String(ceGetLinkedEn(emp) || emp.en || emp.EN || "").trim().toUpperCase();
+    const targetName = String(ceGetLinkedName(emp) || emp.name || "").trim().toLowerCase();
+    const matched = [];
+    Object.values(logs).forEach((log) => {
+      if (!log || !log.type || !EMP_HIST_ALLOWED_TYPES[log.type]) return;
+      const p = log.payload || {};
+      const logEn = String(p.EN || p.en || "").trim().toUpperCase();
+      const logName = String(p.employee || "").trim().toLowerCase();
+      const enChange = log.changes && log.changes.en ? log.changes.en : null;
+      const fromEn = enChange && enChange.from ? String(enChange.from).trim().toUpperCase() : "";
+      const toEn = enChange && enChange.to ? String(enChange.to).trim().toUpperCase() : "";
+      let isMatch = false;
+      if (targetEn) {
+        if (logEn && logEn === targetEn) isMatch = true;
+        else if (fromEn && fromEn === targetEn) isMatch = true;
+        else if (toEn && toEn === targetEn) isMatch = true;
+        else if (!logEn && targetName && logName && logName === targetName) isMatch = true;
+      } else if (targetName && logName && logName === targetName) {
+        isMatch = true;
+      }
+      if (isMatch) matched.push(log);
+    });
+    matched.sort((a, b) => Number(b.at || 0) - Number(a.at || 0));
+    return matched;
+  }
+  function formatEmpHistValDisplay(field, rawVal) {
+    const val = rawVal === null || rawVal === void 0 ? "" : String(rawVal).trim();
+    if (!val) return { text: "(ว่าง)", title: "" };
+    if (field === "picture") {
+      const idx = val.lastIndexOf("/");
+      if (idx >= 0 && idx < val.length - 1) {
+        return { text: val.slice(idx + 1), title: val };
+      }
+    }
+    return { text: val, title: "" };
+  }
+  function renderEmployeeEditHistoryModal() {
+    const emp = empHistoryTargetId ? employees[empHistoryTargetId] : null;
+    const listEl = optEl("empHistList");
+    const badgeEl = optEl("empHistBadgeCount");
+    const summaryEl = optEl("empHistSummary");
+    if (!listEl) return;
+    const allLogs = emp ? getEmployeeHistoryLogs(emp) : [];
+    const editCount = allLogs.filter((l) => l.type === "EDIT").length;
+    const visibleLogs = empHistoryFilter === "edit" ? allLogs.filter((l) => l.type === "EDIT") : allLogs;
+    if (badgeEl) badgeEl.textContent = `${allLogs.length} รายการ`;
+    if (summaryEl) summaryEl.textContent = `ทั้งหมด ${allLogs.length} รายการ • Edit ${editCount} ครั้ง`;
+    document.querySelectorAll("[data-emp-hist-filter]").forEach((btn) => {
+      const f = btn.getAttribute("data-emp-hist-filter");
+      btn.classList.toggle("active", f === empHistoryFilter);
+    });
+    if (visibleLogs.length === 0) {
+      const msg = empHistoryFilter === "edit" ? "ยังไม่มีประวัติการแก้ไข (Edit) สำหรับพนักงานคนนี้" : "ยังไม่มีประวัติรายการใดๆ สำหรับพนักงานคนนี้";
+      listEl.innerHTML = `<div class="emp-hist-empty"><div class="emp-hist-empty-icon">📭</div><div style="font-weight:700;color:#334155;">${escapeHtml(msg)}</div><div style="font-size:0.78rem;margin-top:0.25rem;">เมื่อมีการบันทึกการแก้ไขข้อมูล รายการจะถูกบันทึกไว้ที่นี่อัตโนมัติ</div></div>`;
+      return;
+    }
+    listEl.innerHTML = visibleLogs.map((log) => {
+      const t = String(log.type || "").toUpperCase();
+      const tClass = `t-${t.toLowerCase()}`;
+      const actorId = String(log.by || "-");
+      const actorObj = users && users[actorId] ? users[actorId] : null;
+      const actorLabel = actorObj && actorObj.fullName ? `${actorId} (${actorObj.fullName})` : actorId;
+      const timeStr = log.at ? formatTimestamp(log.at) : "-";
+      let bodyHtml = "";
+      if (log.changes && Object.keys(log.changes).length > 0) {
+        const rowsHtml = Object.entries(log.changes).map(([field, change]) => {
+          const label = EMP_HIST_FIELD_LABELS[field] || (field.charAt(0).toUpperCase() + field.slice(1));
+          const oldDisp = formatEmpHistValDisplay(field, change ? change.from : "");
+          const newDisp = formatEmpHistValDisplay(field, change ? change.to : "");
+          const oldTitle = oldDisp.title ? ` title="${escapeHtml(oldDisp.title)}"` : "";
+          const newTitle = newDisp.title ? ` title="${escapeHtml(newDisp.title)}"` : "";
+          return `<div class="emp-hist-diff-row">
+            <div class="emp-hist-field">${escapeHtml(label)}</div>
+            <div class="emp-hist-vals">
+              <span class="emp-hist-old"${oldTitle}>${escapeHtml(oldDisp.text)}</span>
+              <span class="emp-hist-arrow">→</span>
+              <span class="emp-hist-new"${newTitle}>${escapeHtml(newDisp.text)}</span>
+            </div>
+          </div>`;
+        }).join("");
+        bodyHtml = `<div class="emp-hist-changes">${rowsHtml}</div>`;
+      } else if (t === "EDIT") {
+        bodyHtml = `<div class="emp-hist-note">ไม่มีการเปลี่ยนแปลงค่าข้อมูล</div>`;
+      } else {
+        const note = EMP_HIST_TYPE_NOTES[t] || t;
+        bodyHtml = `<div class="emp-hist-note">${escapeHtml(note)}</div>`;
+      }
+      return `<div class="emp-hist-item ${escapeHtml(tClass)}">
+        <div class="emp-hist-item-head">
+          <div class="emp-hist-item-left">
+            <span class="emp-hist-badge ${escapeHtml(tClass)}">${escapeHtml(t)}</span>
+            <span class="emp-hist-by">โดย ${escapeHtml(actorLabel)}</span>
+          </div>
+          <span class="emp-hist-time">🕒 ${escapeHtml(timeStr)}</span>
+        </div>
+        ${bodyHtml}
+      </div>`;
+    }).join("");
+  }
+  function openEmployeeEditHistoryModal() {
+    if (!editingEmployee || !employees[editingEmployee]) return;
+    const modal = optEl("employeeHistoryModal");
+    if (!modal) return;
+    empHistoryTargetId = editingEmployee;
+    empHistoryFilter = "all";
+    const emp = employees[editingEmployee];
+    const empName = ceGetLinkedName(emp) || emp.name || "-";
+    const empEn = ceGetLinkedEn(emp) || emp.en || emp.EN || "-";
+    const subEl = optEl("empHistSub");
+    if (subEl) subEl.textContent = `${empName} • E/N ${empEn}`;
+    const avatarWrap = optEl("empHistAvatarWrap");
+    if (avatarWrap) {
+      avatarWrap.innerHTML = "";
+      const initials = ceGetInitials(empName, empEn);
+      const safePic = sanitizeImageUrl(emp.picture || "", "");
+      if (safePic) {
+        const img = document.createElement("img");
+        img.className = "emp-hist-avatar";
+        img.src = safePic;
+        img.alt = empName;
+        img.referrerPolicy = "no-referrer";
+        ceAttachAvatarFallback(img, initials, "emp-hist-avatar-fb");
+        avatarWrap.appendChild(img);
+      } else {
+        const fb = document.createElement("div");
+        fb.className = "emp-hist-avatar-fb";
+        fb.textContent = initials;
+        avatarWrap.appendChild(fb);
+      }
+    }
+    const bodyEl = modal.querySelector(".emp-hist-body");
+    if (bodyEl) bodyEl.scrollTop = 0;
+    renderEmployeeEditHistoryModal();
+    modal.classList.add("active");
+  }
+  function closeEmployeeEditHistoryModal() {
+    const modal = optEl("employeeHistoryModal");
+    if (modal) modal.classList.remove("active");
+    empHistoryTargetId = null;
   }
   function updateExpireTable() {
     const tbody = el("expireTable");
@@ -3143,6 +3335,8 @@
   function initRecertifyApp() {
     Object.assign(window, {
       closeEmployeeModal,
+      openEmployeeEditHistoryModal,
+      closeEmployeeEditHistoryModal,
       clearEmployeeForm,
       updateRecertificationType,
       updateStartDateOption,
@@ -3169,6 +3363,19 @@
       closeCeCertListModal,
       closeCeSubListModal,
       autoFillFromCompanyData
+    });
+    const empHistModalEl = optEl("employeeHistoryModal");
+    if (empHistModalEl) {
+      empHistModalEl.addEventListener("click", (e) => {
+        if (e.target === empHistModalEl) closeEmployeeEditHistoryModal();
+      });
+    }
+    document.querySelectorAll("[data-emp-hist-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextFilter = btn.getAttribute("data-emp-hist-filter") === "edit" ? "edit" : "all";
+        empHistoryFilter = nextFilter;
+        renderEmployeeEditHistoryModal();
+      });
     });
     initCompanyEmployeesUI();
     void checkAuthStatus();

@@ -991,7 +991,14 @@
     <div id="employeeModal" class="modal">
         <div class="modal-content">
             <div class="modal-header">
-                <h3 id="employeeModalTitle" class="modal-title">Add Employee</h3>
+                <div class="emp-modal-title-wrap">
+                    <h3 id="employeeModalTitle" class="modal-title">Add Employee</h3>
+                    <button type="button" id="empEditHistoryBtn" class="emp-history-btn" style="display: none;" onclick="openEmployeeEditHistoryModal()" title="ดูประวัติการแก้ไขข้อมูลของพนักงานคนนี้">
+                        <span>🕘</span>
+                        <span>ประวัติการแก้ไข</span>
+                        <span id="empEditHistoryCount" class="emp-history-count">0</span>
+                    </button>
+                </div>
                 <button class="close-btn" onclick="closeEmployeeModal()">&times;</button>
             </div>
             <div class="modal-body">
@@ -1172,6 +1179,38 @@
                         </div>
                     </div>
                 </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Employee Edit History Modal -->
+    <div id="employeeHistoryModal" class="modal">
+        <div class="modal-content">
+            <div class="emp-hist-topbar">
+                <div class="emp-hist-head">
+                    <div id="empHistAvatarWrap"></div>
+                    <div style="min-width: 0;">
+                        <h3 class="emp-hist-title">
+                            <span>🕘 ประวัติการแก้ไขข้อมูล</span>
+                            <span id="empHistBadgeCount" class="ce-modal-badge recert">0 รายการ</span>
+                        </h3>
+                        <div id="empHistSub" class="emp-hist-sub">-</div>
+                    </div>
+                </div>
+                <button type="button" class="ce-modal-close" onclick="closeEmployeeEditHistoryModal()" aria-label="Close">&times;</button>
+            </div>
+            <div class="emp-hist-body">
+                <div class="emp-hist-toolbar">
+                    <div class="emp-hist-tabs">
+                        <button type="button" class="emp-hist-tab active" data-emp-hist-filter="all">ทั้งหมด</button>
+                        <button type="button" class="emp-hist-tab" data-emp-hist-filter="edit">เฉพาะการแก้ไข (Edit)</button>
+                    </div>
+                    <div id="empHistSummary" class="emp-hist-summary"></div>
+                </div>
+                <div id="empHistList" class="emp-hist-list"></div>
+            </div>
+            <div class="emp-hist-footer">
+                <button type="button" class="company-action-btn primary" onclick="closeEmployeeEditHistoryModal()">← กลับไปหน้าแก้ไข</button>
             </div>
         </div>
     </div>
