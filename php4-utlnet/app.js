@@ -934,7 +934,7 @@
     const chartContainer = el("statusPieChart");
     const total = active + expiring + expired;
     if (total === 0) {
-      chartContainer.innerHTML = '<div style="text-align: center; color: #6b7280; padding: 2rem 1rem;">ไม่มีข้อมูลสำหรับแสดงกราฟสถานะ</div>';
+      chartContainer.innerHTML = '<div class="so-empty-state">ไม่มีข้อมูลสำหรับแสดงกราฟสถานะ</div>';
       return;
     }
     const activePercent = active / total * 100;
@@ -1003,7 +1003,7 @@
                 <stop offset="100%" stop-color="#dc2626" />
               </linearGradient>
             </defs>
-            <circle cx="120" cy="120" r="${radius}" fill="none" stroke="#f1f5f9" stroke-width="24" />
+            <circle class="so-donut-track" cx="120" cy="120" r="${radius}" fill="none" stroke="#f1f5f9" stroke-width="24" />
             ${svgSegments}
           </svg>
           <div class="so-donut-center">
@@ -1037,13 +1037,15 @@
       if (seg) {
         donutBox.classList.add("has-hover");
         centerVal.textContent = `${seg.pct.toFixed(1)}%`;
-        centerVal.style.color = seg.color;
+        centerVal.style.color = "";
+        centerVal.setAttribute("data-so-color", seg.cls);
         centerLabel.textContent = seg.label;
         centerSub.textContent = `${seg.count.toLocaleString()} \u0E04\u0E19 \u2022 \u0E04\u0E25\u0E34\u0E01\u0E14\u0E39\u0E23\u0E32\u0E22\u0E0A\u0E37\u0E48\u0E2D`;
       } else {
         donutBox.classList.remove("has-hover");
         centerVal.textContent = `${activePercent.toFixed(1)}%`;
-        centerVal.style.color = "#0f172a";
+        centerVal.style.color = "";
+        centerVal.removeAttribute("data-so-color");
         centerLabel.textContent = "Active Rate";
         centerSub.textContent = `\u0E23\u0E27\u0E21 ${total.toLocaleString()} \u0E04\u0E19`;
       }
@@ -1080,10 +1082,10 @@
     const allAlerts = lastSiteAlertsList || [];
     if (allAlerts.length === 0) {
       alertsContainer.innerHTML = `
-      <div style="grid-column: 1 / -1; text-align: center; padding: 2.2rem 1rem; color: #64748b;">
-        <div style="font-size: 2.8rem; margin-bottom: 0.75rem;">\u2705</div>
-        <div style="font-size: 1.05rem; font-weight: 700; color: #0f172a;">\u0E44\u0E21\u0E48\u0E21\u0E35\u0E43\u0E1A\u0E23\u0E31\u0E1A\u0E23\u0E2D\u0E07\u0E17\u0E35\u0E48\u0E43\u0E01\u0E25\u0E49\u0E2B\u0E21\u0E14\u0E2D\u0E32\u0E22\u0E38</div>
-        <div style="font-size: 0.88rem; margin-top: 0.25rem;">\u0E17\u0E38\u0E01\u0E23\u0E32\u0E22\u0E01\u0E32\u0E23\u0E21\u0E35\u0E2D\u0E32\u0E22\u0E38\u0E04\u0E07\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E21\u0E32\u0E01\u0E01\u0E27\u0E48\u0E32 60 \u0E27\u0E31\u0E19</div>
+      <div class="site-alerts-empty">
+        <div class="site-alerts-empty-icon">\u2705</div>
+        <div class="site-alerts-empty-title">\u0E44\u0E21\u0E48\u0E21\u0E35\u0E43\u0E1A\u0E23\u0E31\u0E1A\u0E23\u0E2D\u0E07\u0E17\u0E35\u0E48\u0E43\u0E01\u0E25\u0E49\u0E2B\u0E21\u0E14\u0E2D\u0E32\u0E22\u0E38</div>
+        <div class="site-alerts-empty-sub">\u0E17\u0E38\u0E01\u0E23\u0E32\u0E22\u0E01\u0E32\u0E23\u0E21\u0E35\u0E2D\u0E32\u0E22\u0E38\u0E04\u0E07\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E21\u0E32\u0E01\u0E01\u0E27\u0E48\u0E32 60 \u0E27\u0E31\u0E19</div>
       </div>
     `;
       return;
@@ -1131,10 +1133,10 @@
     let cardsHtml = "";
     if (filteredAlerts.length === 0) {
       cardsHtml = `
-        <div style="grid-column: 1 / -1; text-align: center; padding: 1.8rem 1rem; color: #64748b; background: #f8fafc; border-radius: 14px; border: 1px dashed #cbd5e1;">
-          <div style="font-size: 1.6rem; margin-bottom: 0.4rem;">\u{1F50D}</div>
-          <div style="font-weight: 700; color: #334155;">\u0E44\u0E21\u0E48\u0E1E\u0E1A\u0E44\u0E0B\u0E15\u0E4C\u0E17\u0E35\u0E48\u0E15\u0E23\u0E07\u0E01\u0E31\u0E1A\u0E40\u0E07\u0E37\u0E48\u0E2D\u0E19\u0E44\u0E02\u0E15\u0E31\u0E27\u0E01\u0E23\u0E2D\u0E07</div>
-          <div style="font-size: 0.8rem; margin-top: 0.2rem;">\u0E01\u0E14\u0E1B\u0E38\u0E48\u0E21 &ldquo;\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14&rdquo; \u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E41\u0E2A\u0E14\u0E07\u0E17\u0E38\u0E01\u0E44\u0E0B\u0E15\u0E4C</div>
+        <div class="site-alerts-filter-empty">
+          <div class="site-alerts-filter-empty-icon">\u{1F50D}</div>
+          <div class="site-alerts-filter-empty-title">\u0E44\u0E21\u0E48\u0E1E\u0E1A\u0E44\u0E0B\u0E15\u0E4C\u0E17\u0E35\u0E48\u0E15\u0E23\u0E07\u0E01\u0E31\u0E1A\u0E40\u0E07\u0E37\u0E48\u0E2D\u0E19\u0E44\u0E02\u0E15\u0E31\u0E27\u0E01\u0E23\u0E2D\u0E07</div>
+          <div class="site-alerts-filter-empty-sub">\u0E01\u0E14\u0E1B\u0E38\u0E48\u0E21 &ldquo;\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14&rdquo; \u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E41\u0E2A\u0E14\u0E07\u0E17\u0E38\u0E01\u0E44\u0E0B\u0E15\u0E4C</div>
         </div>
       `;
     } else {

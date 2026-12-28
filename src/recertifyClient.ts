@@ -1147,7 +1147,7 @@ function updateStatusPieChart(active: number, expiring: number, expired: number)
   const chartContainer = el<HTMLElement>('statusPieChart');
   const total = active + expiring + expired;
   if (total === 0) {
-    chartContainer.innerHTML = '<div style="text-align: center; color: #6b7280; padding: 2rem 1rem;">ไม่มีข้อมูลสำหรับแสดงกราฟสถานะ</div>';
+    chartContainer.innerHTML = '<div class="so-empty-state">ไม่มีข้อมูลสำหรับแสดงกราฟสถานะ</div>';
     return;
   }
 
@@ -1226,7 +1226,7 @@ function updateStatusPieChart(active: number, expiring: number, expired: number)
               <stop offset="100%" stop-color="#dc2626" />
             </linearGradient>
           </defs>
-          <circle cx="120" cy="120" r="${radius}" fill="none" stroke="#f1f5f9" stroke-width="24" />
+          <circle class="so-donut-track" cx="120" cy="120" r="${radius}" fill="none" stroke="#f1f5f9" stroke-width="24" />
           ${svgSegments}
         </svg>
         <div class="so-donut-center">
@@ -1262,13 +1262,15 @@ function updateStatusPieChart(active: number, expiring: number, expired: number)
     if (seg) {
       donutBox.classList.add('has-hover');
       centerVal.textContent = `${seg.pct.toFixed(1)}%`;
-      centerVal.style.color = seg.color;
+      centerVal.style.color = '';
+      centerVal.setAttribute('data-so-color', seg.cls);
       centerLabel.textContent = seg.label;
       centerSub.textContent = `${seg.count.toLocaleString()} คน • คลิกดูรายชื่อ`;
     } else {
       donutBox.classList.remove('has-hover');
       centerVal.textContent = `${activePercent.toFixed(1)}%`;
-      centerVal.style.color = '#0f172a';
+      centerVal.style.color = '';
+      centerVal.removeAttribute('data-so-color');
       centerLabel.textContent = 'Active Rate';
       centerSub.textContent = `รวม ${total.toLocaleString()} คน`;
     }
@@ -1308,10 +1310,10 @@ function renderSiteAlertsList(): void {
   const allAlerts = lastSiteAlertsList || [];
   if (allAlerts.length === 0) {
     alertsContainer.innerHTML = `
-      <div style="grid-column: 1 / -1; text-align: center; padding: 2.2rem 1rem; color: #64748b;">
-        <div style="font-size: 2.8rem; margin-bottom: 0.75rem;">✅</div>
-        <div style="font-size: 1.05rem; font-weight: 700; color: #0f172a;">ไม่มีใบรับรองที่ใกล้หมดอายุ</div>
-        <div style="font-size: 0.88rem; margin-top: 0.25rem;">ทุกรายการมีอายุคงเหลือมากกว่า 60 วัน</div>
+      <div class="site-alerts-empty">
+        <div class="site-alerts-empty-icon">✅</div>
+        <div class="site-alerts-empty-title">ไม่มีใบรับรองที่ใกล้หมดอายุ</div>
+        <div class="site-alerts-empty-sub">ทุกรายการมีอายุคงเหลือมากกว่า 60 วัน</div>
       </div>
     `;
     return;
@@ -1370,10 +1372,10 @@ function renderSiteAlertsList(): void {
   let cardsHtml = '';
   if (filteredAlerts.length === 0) {
     cardsHtml = `
-      <div style="grid-column: 1 / -1; text-align: center; padding: 1.8rem 1rem; color: #64748b; background: #f8fafc; border-radius: 14px; border: 1px dashed #cbd5e1;">
-        <div style="font-size: 1.6rem; margin-bottom: 0.4rem;">🔍</div>
-        <div style="font-weight: 700; color: #334155;">ไม่พบไซต์ที่ตรงกับเงื่อนไขตัวกรอง</div>
-        <div style="font-size: 0.8rem; margin-top: 0.2rem;">กดปุ่ม &ldquo;ทั้งหมด&rdquo; เพื่อแสดงทุกไซต์</div>
+      <div class="site-alerts-filter-empty">
+        <div class="site-alerts-filter-empty-icon">🔍</div>
+        <div class="site-alerts-filter-empty-title">ไม่พบไซต์ที่ตรงกับเงื่อนไขตัวกรอง</div>
+        <div class="site-alerts-filter-empty-sub">กดปุ่ม &ldquo;ทั้งหมด&rdquo; เพื่อแสดงทุกไซต์</div>
       </div>
     `;
   } else {
