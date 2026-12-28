@@ -4725,10 +4725,141 @@
       if (btn) btn.disabled = companyTotalRows <= 0;
     }
   }
-  function openCompanyEmpModal(emp) {
+  var ceModalBackStack = [];
+  var ceCertListActiveCertInfo = null;
+  function renderCeModalBackBtn() {
+    const backBtn = optEl("ceModalBackBtn");
+    if (!backBtn) return;
+    const hasHistory = ceModalBackStack.length > 0;
+    backBtn.style.display = hasHistory ? "inline-flex" : "none";
+    if (hasHistory) {
+      const prev = ceModalBackStack[ceModalBackStack.length - 1];
+      if (prev && prev.type === "subList") {
+        const name = (prev.snapshot && prev.snapshot.activeEmp && (prev.snapshot.activeEmp.name || prev.snapshot.activeEmp.en)) || "-";
+        backBtn.title = `ย้อนกลับไปดูรายชื่อลูกน้องของ ${name}`;
+      } else if (prev && prev.type === "certList") {
+        const name = (prev.emp && (prev.emp.name || prev.emp.en)) || "-";
+        backBtn.title = `ย้อนกลับไปดูรายการ Certify ของ ${name}`;
+      } else if (prev && prev.type === "empDetail") {
+        const name = (prev.emp && (prev.emp.name || prev.emp.en)) || "-";
+        backBtn.title = `ย้อนกลับไปดูข้อมูลของ ${name}`;
+      } else {
+        backBtn.title = "ย้อนกลับไปหน้าก่อนหน้า";
+      }
+    } else {
+      backBtn.title = "";
+    }
+  }
+  function renderCeSubListHeader(emp) {
+    const avatarWrap = optEl("ceSubListAvatarWrap");
+    if (avatarWrap) {
+      avatarWrap.innerHTML = "";
+      const initials = ceGetInitials(emp.name, emp.en);
+      const safePic = sanitizeImageUrl(emp.picture || "", "");
+      if (safePic) {
+        const img = document.createElement("img");
+        img.className = "ce-certlist-avatar";
+        img.src = safePic;
+        img.alt = emp.name || emp.en || "";
+        img.referrerPolicy = "no-referrer";
+        ceAttachAvatarFallback(img, initials, "ce-certlist-avatar-fb");
+        avatarWrap.appendChild(img);
+      } else {
+        const fb = document.createElement("div");
+        fb.className = "ce-certlist-avatar-fb";
+        fb.textContent = initials;
+        avatarWrap.appendChild(fb);
+      }
+    }
+    if (optEl("ceSubListSub")) {
+      optEl("ceSubListSub").textContent = `${emp.name || "-"}${emp.en ? " • E/N " + emp.en : ""}${emp.position ? " • " + emp.position : ""}`;
+    }
+  }
+  function captureCeSubListSnapshot() {
+    const modal = optEl("ceSubListModal");
+    const wrapEl = modal ? modal.querySelector(".ce-sublist-table-wrap") : null;
+    const searchEl = optEl("ceSubListSearch");
+    const filterMainBtn = optEl("ceSubListFilterMainBtn");
+    const alertEl = optEl("ceSubListAlert");
+    return {
+      activeEmp: ceSubListActiveEmp,
+      rows: Array.isArray(ceSubListRows) ? ceSubListRows.slice() : [],
+      history: Array.isArray(ceSubListHistory) ? ceSubListHistory.slice() : [],
+      searchValue: searchEl ? searchEl.value : "",
+      scrollTop: wrapEl ? wrapEl.scrollTop : 0,
+      badgeText: optEl("ceSubListCountBadge") ? optEl("ceSubListCountBadge").textContent : "0 คน",
+      totalText: optEl("ceSubListTotal") ? optEl("ceSubListTotal").textContent : "0",
+      certText: optEl("ceSubListCert") ? optEl("ceSubListCert").textContent : "0",
+      alertText: alertEl ? alertEl.textContent : "-",
+      supTagsText: optEl("ceSubListSupTags") ? optEl("ceSubListSupTags").textContent : "",
+      filterMainDisabled: filterMainBtn ? filterMainBtn.disabled : false,
+      wasLoading: Boolean(alertEl && alertEl.textContent === "-")
+    };
+  }
+  function restoreCeSubListSnapshot(snap) {
+    const modal = optEl("ceSubListModal");
+    if (!modal || !snap || !snap.activeEmp) return;
+    ceSubListFetchSeq++;
+    ceSubListHistory = Array.isArray(snap.history) ? snap.history.slice() : [];
+    if (snap.wasLoading && (!snap.rows || snap.rows.length === 0)) {
+      void openCeSubListModal(snap.activeEmp, { fromHistory: true });
+      return;
+    }
+    ceSubListActiveEmp = snap.activeEmp;
+    ceSubListRows = Array.isArray(snap.rows) ? snap.rows.slice() : [];
+    renderCeSubListNav();
+    renderCeSubListHeader(snap.activeEmp);
+    if (optEl("ceSubListCountBadge")) optEl("ceSubListCountBadge").textContent = snap.badgeText || "0 คน";
+    if (optEl("ceSubListTotal")) optEl("ceSubListTotal").textContent = snap.totalText || "0";
+    if (optEl("ceSubListCert")) optEl("ceSubListCert").textContent = snap.certText || "0";
+    if (optEl("ceSubListAlert")) optEl("ceSubListAlert").textContent = snap.alertText || "0";
+    if (optEl("ceSubListSupTags")) optEl("ceSubListSupTags").textContent = snap.supTagsText || "";
+    const searchEl = optEl("ceSubListSearch");
+    if (searchEl) searchEl.value = snap.searchValue || "";
+    const filterMainBtn = optEl("ceSubListFilterMainBtn");
+    if (filterMainBtn) filterMainBtn.disabled = Boolean(snap.filterMainDisabled);
+    renderCeSubListRows();
+    modal.classList.add("active");
+    const wrapEl = modal.querySelector(".ce-sublist-table-wrap");
+    if (wrapEl) wrapEl.scrollTop = Number(snap.scrollTop || 0);
+  }
+  function pushAndOpenCompanyEmpFromSubList(emp) {
+    if (!emp) return;
+    if (ceSubListActiveEmp) {
+      ceModalBackStack.push({ type: "subList", snapshot: captureCeSubListSnapshot() });
+    }
+    const subModal = optEl("ceSubListModal");
+    if (subModal) subModal.classList.remove("active");
+    openCompanyEmpModal(emp, { preserveBackStack: true });
+  }
+  function pushAndOpenCompanyEmpFromCertList(emp, certInfo) {
+    if (!emp) return;
+    ceModalBackStack.push({ type: "certList", emp, certInfo: certInfo || null });
+    const certModal = optEl("ceCertListModal");
+    if (certModal) certModal.classList.remove("active");
+    openCompanyEmpModal(emp, { preserveBackStack: true });
+  }
+  function goBackCompanyEmpModal() {
+    if (ceModalBackStack.length === 0) return;
+    const prev = ceModalBackStack.pop();
+    closeCompanyEmpModal({ preserveBackStack: true });
+    if (!prev) return;
+    if (prev.type === "subList" && prev.snapshot) {
+      restoreCeSubListSnapshot(prev.snapshot);
+    } else if (prev.type === "certList" && prev.emp) {
+      openCeCertListModal(prev.emp, prev.certInfo || void 0);
+    } else if (prev.type === "empDetail" && prev.emp) {
+      openCompanyEmpModal(prev.emp, { preserveBackStack: true });
+    }
+  }
+  function openCompanyEmpModal(emp, opts) {
     const modal = optEl("companyEmpModal");
     if (!modal || !emp) return;
+    if (!(opts && opts.preserveBackStack)) {
+      ceModalBackStack = [];
+    }
     companyActiveEmp = emp;
+    renderCeModalBackBtn();
     const certInfo = ceResolveCertInfo(emp);
     const titleEl = optEl("ceModalTitle");
     if (titleEl) titleEl.textContent = "Employee Details - " + (emp.en || "-");
@@ -4864,10 +4995,14 @@
     }
     modal.classList.add("active");
   }
-  function closeCompanyEmpModal() {
+  function closeCompanyEmpModal(opts) {
     const modal = optEl("companyEmpModal");
     if (modal) modal.classList.remove("active");
     companyActiveEmp = null;
+    if (!(opts && opts.preserveBackStack)) {
+      ceModalBackStack = [];
+      renderCeModalBackBtn();
+    }
   }
   var ceCertListActiveEmp = null;
   function openCeCertListModal(emp, certInfoInput) {
@@ -4875,6 +5010,7 @@
     if (!modal || !emp) return;
     const certInfo = certInfoInput || ceResolveCertInfo(emp);
     ceCertListActiveEmp = emp;
+    ceCertListActiveCertInfo = certInfo;
     const avatarWrap = optEl("ceCertListAvatarWrap");
     if (avatarWrap) {
       avatarWrap.innerHTML = "";
@@ -4942,6 +5078,7 @@
     const modal = optEl("ceCertListModal");
     if (modal) modal.classList.remove("active");
     ceCertListActiveEmp = null;
+    ceCertListActiveCertInfo = null;
   }
   var ceSubListActiveEmp = null;
   var ceSubListRows = [];
@@ -5051,8 +5188,7 @@
         picBtn.appendChild(fb);
       }
       picBtn.addEventListener("click", () => {
-        closeCeSubListModal();
-        openCompanyEmpModal(emp);
+        pushAndOpenCompanyEmpFromSubList(emp);
       });
       tdPic.appendChild(picBtn);
       tr.appendChild(tdPic);
@@ -5062,8 +5198,7 @@
       enBtn.className = "company-en-btn";
       enBtn.textContent = emp.en || "-";
       enBtn.addEventListener("click", () => {
-        closeCeSubListModal();
-        openCompanyEmpModal(emp);
+        pushAndOpenCompanyEmpFromSubList(emp);
       });
       tdEn.appendChild(enBtn);
       tr.appendChild(tdEn);
@@ -5186,32 +5321,10 @@
     const wrapEl = modal.querySelector(".ce-sublist-table-wrap");
     if (wrapEl) wrapEl.scrollTop = 0;
     const supLabels = Array.isArray(emp.subordinateSupLabels) ? emp.subordinateSupLabels.filter(Boolean) : [];
-    const avatarWrap = optEl("ceSubListAvatarWrap");
-    if (avatarWrap) {
-      avatarWrap.innerHTML = "";
-      const initials = ceGetInitials(emp.name, emp.en);
-      const safePic = sanitizeImageUrl(emp.picture || "", "");
-      if (safePic) {
-        const img = document.createElement("img");
-        img.className = "ce-certlist-avatar";
-        img.src = safePic;
-        img.alt = emp.name || emp.en || "";
-        img.referrerPolicy = "no-referrer";
-        ceAttachAvatarFallback(img, initials, "ce-certlist-avatar-fb");
-        avatarWrap.appendChild(img);
-      } else {
-        const fb = document.createElement("div");
-        fb.className = "ce-certlist-avatar-fb";
-        fb.textContent = initials;
-        avatarWrap.appendChild(fb);
-      }
-    }
+    renderCeSubListHeader(emp);
     const initTotal = Number(emp.subordinateCount || 0);
     const initCert = Number(emp.subordinateCertCount || 0);
     if (optEl("ceSubListCountBadge")) optEl("ceSubListCountBadge").textContent = `${ceFormatNumber(initTotal)} คน`;
-    if (optEl("ceSubListSub")) {
-      optEl("ceSubListSub").textContent = `${emp.name || "-"}${emp.en ? " • E/N " + emp.en : ""}${emp.position ? " • " + emp.position : ""}`;
-    }
     if (optEl("ceSubListTotal")) optEl("ceSubListTotal").textContent = ceFormatNumber(initTotal);
     if (optEl("ceSubListCert")) optEl("ceSubListCert").textContent = ceFormatNumber(initCert);
     if (optEl("ceSubListAlert")) optEl("ceSubListAlert").textContent = "-";
@@ -5664,6 +5777,12 @@
         }
       });
     }
+    const ceModalBackBtn = optEl("ceModalBackBtn");
+    if (ceModalBackBtn) {
+      ceModalBackBtn.addEventListener("click", () => {
+        goBackCompanyEmpModal();
+      });
+    }
     const ceCertListModalEl = optEl("ceCertListModal");
     if (ceCertListModalEl) {
       ceCertListModalEl.addEventListener("click", (e) => {
@@ -5674,9 +5793,9 @@
     if (ceCertListDetailBtn) {
       ceCertListDetailBtn.addEventListener("click", () => {
         const empSnap = ceCertListActiveEmp;
+        const certInfoSnap = ceCertListActiveCertInfo;
         if (!empSnap) return;
-        closeCeCertListModal();
-        openCompanyEmpModal(empSnap);
+        pushAndOpenCompanyEmpFromCertList(empSnap, certInfoSnap);
       });
     }
     const ceCertListRecertBtn = optEl("ceCertListRecertBtn");
@@ -5717,8 +5836,7 @@
       ceSubListDetailBtn.addEventListener("click", () => {
         const empSnap = ceSubListActiveEmp;
         if (!empSnap) return;
-        closeCeSubListModal();
-        openCompanyEmpModal(empSnap);
+        pushAndOpenCompanyEmpFromSubList(empSnap);
       });
     }
     const ceSubListFilterMainBtn = optEl("ceSubListFilterMainBtn");

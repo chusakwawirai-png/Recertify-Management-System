@@ -5445,10 +5445,178 @@ async function downloadCompanyCsv(): Promise<void> {
   showNotification('การส่งออก CSV พนักงานบริษัทใช้งานได้เมื่อรันบนเซิร์ฟเวอร์ utlnet', 'info');
 }
 
-function openCompanyEmpModal(emp: CompanyEmployeeRecord): void {
+interface CeSubListSnapshot {
+  activeEmp: CompanyEmployeeRecord;
+  rows: CompanyEmployeeRecord[];
+  history: CompanyEmployeeRecord[];
+  searchValue: string;
+  scrollTop: number;
+  badgeText: string;
+  totalText: string;
+  certText: string;
+  alertText: string;
+  supTagsText: string;
+  filterMainDisabled: boolean;
+  wasLoading: boolean;
+}
+
+type CeModalBackEntry =
+  | { type: 'subList'; snapshot: CeSubListSnapshot }
+  | { type: 'certList'; emp: CompanyEmployeeRecord; certInfo: ResolvedCertInfo | null }
+  | { type: 'empDetail'; emp: CompanyEmployeeRecord };
+
+let ceModalBackStack: CeModalBackEntry[] = [];
+let ceCertListActiveCertInfo: ResolvedCertInfo | null = null;
+
+function renderCeModalBackBtn(): void {
+  const backBtn = optEl<HTMLButtonElement>('ceModalBackBtn');
+  if (!backBtn) return;
+  const hasHistory = ceModalBackStack.length > 0;
+  backBtn.style.display = hasHistory ? 'inline-flex' : 'none';
+  if (hasHistory) {
+    const prev = ceModalBackStack[ceModalBackStack.length - 1];
+    if (prev.type === 'subList') {
+      const name = prev.snapshot.activeEmp.name || prev.snapshot.activeEmp.en || '-';
+      backBtn.title = `ย้อนกลับไปดูรายชื่อลูกน้องของ ${name}`;
+    } else if (prev.type === 'certList') {
+      const name = prev.emp.name || prev.emp.en || '-';
+      backBtn.title = `ย้อนกลับไปดูรายการ Certify ของ ${name}`;
+    } else if (prev.type === 'empDetail') {
+      const name = prev.emp.name || prev.emp.en || '-';
+      backBtn.title = `ย้อนกลับไปดูข้อมูลของ ${name}`;
+    }
+  } else {
+    backBtn.title = '';
+  }
+}
+
+function renderCeSubListHeader(emp: CompanyEmployeeRecord): void {
+  const avatarWrap = optEl<HTMLElement>('ceSubListAvatarWrap');
+  if (avatarWrap) {
+    avatarWrap.innerHTML = '';
+    const initials = ceGetInitials(emp.name, emp.en);
+    const safePic = sanitizeImageUrl(emp.picture || '', '');
+    if (safePic) {
+      const img = document.createElement('img');
+      img.className = 'ce-certlist-avatar';
+      img.src = safePic;
+      img.alt = emp.name || emp.en || '';
+      img.referrerPolicy = 'no-referrer';
+      ceAttachAvatarFallback(img, initials, 'ce-certlist-avatar-fb');
+      avatarWrap.appendChild(img);
+    } else {
+      const fb = document.createElement('div');
+      fb.className = 'ce-certlist-avatar-fb';
+      fb.textContent = initials;
+      avatarWrap.appendChild(fb);
+    }
+  }
+  const subEl = optEl<HTMLElement>('ceSubListSub');
+  if (subEl) {
+    subEl.textContent = `${emp.name || '-'}${emp.en ? ` • E/N ${emp.en}` : ''}${emp.position ? ` • ${emp.position}` : ''}`;
+  }
+}
+
+function captureCeSubListSnapshot(): CeSubListSnapshot | null {
+  if (!ceSubListActiveEmp) return null;
+  const modal = optEl<HTMLElement>('ceSubListModal');
+  const wrapEl = modal?.querySelector<HTMLElement>('.ce-sublist-table-wrap');
+  const searchEl = optEl<HTMLInputElement>('ceSubListSearch');
+  const filterMainBtn = optEl<HTMLButtonElement>('ceSubListFilterMainBtn');
+  const alertEl = optEl<HTMLElement>('ceSubListAlert');
+  const alertText = alertEl?.textContent || '-';
+  return {
+    activeEmp: ceSubListActiveEmp,
+    rows: ceSubListRows.slice(),
+    history: ceSubListHistory.slice(),
+    searchValue: searchEl?.value || '',
+    scrollTop: wrapEl?.scrollTop || 0,
+    badgeText: optEl<HTMLElement>('ceSubListCountBadge')?.textContent || '0 คน',
+    totalText: optEl<HTMLElement>('ceSubListTotal')?.textContent || '0',
+    certText: optEl<HTMLElement>('ceSubListCert')?.textContent || '0',
+    alertText,
+    supTagsText: optEl<HTMLElement>('ceSubListSupTags')?.textContent || '',
+    filterMainDisabled: Boolean(filterMainBtn?.disabled),
+    wasLoading: alertText === '-',
+  };
+}
+
+function restoreCeSubListSnapshot(snap: CeSubListSnapshot): void {
+  const modal = optEl<HTMLElement>('ceSubListModal');
+  if (!modal) return;
+  ceSubListFetchSeq++;
+  ceSubListHistory = snap.history.slice();
+  if (snap.wasLoading && snap.rows.length === 0) {
+    void openCeSubListModal(snap.activeEmp, { fromHistory: true });
+    return;
+  }
+  ceSubListActiveEmp = snap.activeEmp;
+  ceSubListRows = snap.rows.slice();
+  renderCeSubListNav();
+  renderCeSubListHeader(snap.activeEmp);
+  const countBadge = optEl<HTMLElement>('ceSubListCountBadge');
+  const totalEl = optEl<HTMLElement>('ceSubListTotal');
+  const certEl = optEl<HTMLElement>('ceSubListCert');
+  const alertEl = optEl<HTMLElement>('ceSubListAlert');
+  const supTagsEl = optEl<HTMLElement>('ceSubListSupTags');
+  const searchEl = optEl<HTMLInputElement>('ceSubListSearch');
+  const filterMainBtn = optEl<HTMLButtonElement>('ceSubListFilterMainBtn');
+  if (countBadge) countBadge.textContent = snap.badgeText || '0 คน';
+  if (totalEl) totalEl.textContent = snap.totalText || '0';
+  if (certEl) certEl.textContent = snap.certText || '0';
+  if (alertEl) alertEl.textContent = snap.alertText || '0';
+  if (supTagsEl) supTagsEl.textContent = snap.supTagsText || '';
+  if (searchEl) searchEl.value = snap.searchValue || '';
+  if (filterMainBtn) filterMainBtn.disabled = Boolean(snap.filterMainDisabled);
+  renderCeSubListRows();
+  modal.classList.add('active');
+  const wrapEl = modal.querySelector<HTMLElement>('.ce-sublist-table-wrap');
+  if (wrapEl) wrapEl.scrollTop = Number(snap.scrollTop || 0);
+}
+
+function pushAndOpenCompanyEmpFromSubList(emp: CompanyEmployeeRecord): void {
+  const snap = captureCeSubListSnapshot();
+  if (snap) {
+    ceModalBackStack.push({ type: 'subList', snapshot: snap });
+  }
+  optEl<HTMLElement>('ceSubListModal')?.classList.remove('active');
+  openCompanyEmpModal(emp, { preserveBackStack: true });
+}
+
+function pushAndOpenCompanyEmpFromCertList(
+  emp: CompanyEmployeeRecord,
+  certInfo: ResolvedCertInfo | null
+): void {
+  ceModalBackStack.push({ type: 'certList', emp, certInfo });
+  optEl<HTMLElement>('ceCertListModal')?.classList.remove('active');
+  openCompanyEmpModal(emp, { preserveBackStack: true });
+}
+
+function goBackCompanyEmpModal(): void {
+  if (ceModalBackStack.length === 0) return;
+  const prev = ceModalBackStack.pop();
+  closeCompanyEmpModal({ preserveBackStack: true });
+  if (!prev) return;
+  if (prev.type === 'subList') {
+    restoreCeSubListSnapshot(prev.snapshot);
+  } else if (prev.type === 'certList') {
+    openCeCertListModal(prev.emp, prev.certInfo || undefined);
+  } else if (prev.type === 'empDetail') {
+    openCompanyEmpModal(prev.emp, { preserveBackStack: true });
+  }
+}
+
+function openCompanyEmpModal(
+  emp: CompanyEmployeeRecord,
+  opts?: { preserveBackStack?: boolean }
+): void {
   const modal = optEl<HTMLElement>('companyEmpModal');
   if (!modal) return;
+  if (!opts?.preserveBackStack) {
+    ceModalBackStack = [];
+  }
   companyActiveEmp = emp;
+  renderCeModalBackBtn();
   const certInfo = ceResolveCertInfo(emp);
   const titleEl = optEl<HTMLElement>('ceModalTitle');
   if (titleEl) titleEl.textContent = `Employee Details - ${emp.en || '-'}`;
@@ -5593,9 +5761,13 @@ function openCompanyEmpModal(emp: CompanyEmployeeRecord): void {
   modal.classList.add('active');
 }
 
-function closeCompanyEmpModal(): void {
+function closeCompanyEmpModal(opts?: { preserveBackStack?: boolean }): void {
   optEl<HTMLElement>('companyEmpModal')?.classList.remove('active');
   companyActiveEmp = null;
+  if (!opts?.preserveBackStack) {
+    ceModalBackStack = [];
+    renderCeModalBackBtn();
+  }
 }
 
 let ceCertListActiveEmp: CompanyEmployeeRecord | null = null;
@@ -5605,6 +5777,7 @@ function openCeCertListModal(emp: CompanyEmployeeRecord, certInfoInput?: Resolve
   if (!modal) return;
   const certInfo = certInfoInput || ceResolveCertInfo(emp);
   ceCertListActiveEmp = emp;
+  ceCertListActiveCertInfo = certInfo;
   const avatarWrap = optEl<HTMLElement>('ceCertListAvatarWrap');
   if (avatarWrap) {
     avatarWrap.innerHTML = '';
@@ -5682,6 +5855,7 @@ function openCeCertListModal(emp: CompanyEmployeeRecord, certInfoInput?: Resolve
 function closeCeCertListModal(): void {
   optEl<HTMLElement>('ceCertListModal')?.classList.remove('active');
   ceCertListActiveEmp = null;
+  ceCertListActiveCertInfo = null;
 }
 
 let ceSubListActiveEmp: CompanyEmployeeRecord | null = null;
@@ -5801,8 +5975,7 @@ function renderCeSubListRows(): void {
       picBtn.appendChild(fb);
     }
     picBtn.addEventListener('click', () => {
-      closeCeSubListModal();
-      openCompanyEmpModal(emp);
+      pushAndOpenCompanyEmpFromSubList(emp);
     });
     tdPic.appendChild(picBtn);
     tr.appendChild(tdPic);
@@ -5813,8 +5986,7 @@ function renderCeSubListRows(): void {
     enBtn.className = 'company-en-btn';
     enBtn.textContent = emp.en || '-';
     enBtn.addEventListener('click', () => {
-      closeCeSubListModal();
-      openCompanyEmpModal(emp);
+      pushAndOpenCompanyEmpFromSubList(emp);
     });
     tdEn.appendChild(enBtn);
     tr.appendChild(tdEn);
@@ -5953,38 +6125,15 @@ async function openCeSubListModal(
   if (wrapEl) wrapEl.scrollTop = 0;
   const supLabels = Array.isArray(emp.subordinateSupLabels) ? emp.subordinateSupLabels.filter(Boolean) : [];
 
-  const avatarWrap = optEl<HTMLElement>('ceSubListAvatarWrap');
-  if (avatarWrap) {
-    avatarWrap.innerHTML = '';
-    const initials = ceGetInitials(emp.name, emp.en);
-    const safePic = sanitizeImageUrl(emp.picture || '', '');
-    if (safePic) {
-      const img = document.createElement('img');
-      img.className = 'ce-certlist-avatar';
-      img.src = safePic;
-      img.alt = emp.name || emp.en || '';
-      img.referrerPolicy = 'no-referrer';
-      ceAttachAvatarFallback(img, initials, 'ce-certlist-avatar-fb');
-      avatarWrap.appendChild(img);
-    } else {
-      const fb = document.createElement('div');
-      fb.className = 'ce-certlist-avatar-fb';
-      fb.textContent = initials;
-      avatarWrap.appendChild(fb);
-    }
-  }
+  renderCeSubListHeader(emp);
 
   const initTotal = Number(emp.subordinateCount || 0);
   const initCert = Number(emp.subordinateCertCount || 0);
   const countBadge = optEl<HTMLElement>('ceSubListCountBadge');
-  const subEl = optEl<HTMLElement>('ceSubListSub');
   const totalEl = optEl<HTMLElement>('ceSubListTotal');
   const certEl = optEl<HTMLElement>('ceSubListCert');
   const alertEl = optEl<HTMLElement>('ceSubListAlert');
   if (countBadge) countBadge.textContent = `${ceFormatNumber(initTotal)} คน`;
-  if (subEl) {
-    subEl.textContent = `${emp.name || '-'}${emp.en ? ` • E/N ${emp.en}` : ''}${emp.position ? ` • ${emp.position}` : ''}`;
-  }
   if (totalEl) totalEl.textContent = ceFormatNumber(initTotal);
   if (certEl) certEl.textContent = ceFormatNumber(initCert);
   if (alertEl) alertEl.textContent = '-';
@@ -6407,6 +6556,10 @@ function initCompanyEmployeesUI(): void {
     }
   });
 
+  optEl<HTMLButtonElement>('ceModalBackBtn')?.addEventListener('click', () => {
+    goBackCompanyEmpModal();
+  });
+
   const ceCertListModalEl = optEl<HTMLElement>('ceCertListModal');
   ceCertListModalEl?.addEventListener('click', (e) => {
     if (e.target === ceCertListModalEl) closeCeCertListModal();
@@ -6414,9 +6567,9 @@ function initCompanyEmployeesUI(): void {
 
   optEl<HTMLButtonElement>('ceCertListDetailBtn')?.addEventListener('click', () => {
     const empSnap = ceCertListActiveEmp;
+    const certInfoSnap = ceCertListActiveCertInfo;
     if (!empSnap) return;
-    closeCeCertListModal();
-    openCompanyEmpModal(empSnap);
+    pushAndOpenCompanyEmpFromCertList(empSnap, certInfoSnap);
   });
 
   optEl<HTMLButtonElement>('ceCertListRecertBtn')?.addEventListener('click', () => {
@@ -6448,8 +6601,7 @@ function initCompanyEmployeesUI(): void {
   optEl<HTMLButtonElement>('ceSubListDetailBtn')?.addEventListener('click', () => {
     const empSnap = ceSubListActiveEmp;
     if (!empSnap) return;
-    closeCeSubListModal();
-    openCompanyEmpModal(empSnap);
+    pushAndOpenCompanyEmpFromSubList(empSnap);
   });
 
   optEl<HTMLButtonElement>('ceSubListFilterMainBtn')?.addEventListener('click', () => {

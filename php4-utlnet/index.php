@@ -6640,7 +6640,10 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                     <h3 id="ceModalTitle" class="ce-modal-title">Employee Details</h3>
                     <span id="ceModalRecertBadge" class="ce-modal-badge recert" style="display: none;">✓ อยู่ในระบบ Recertify</span>
                 </div>
-                <button type="button" class="ce-modal-close" onclick="closeCompanyEmpModal()" aria-label="Close">&times;</button>
+                <div class="ce-sublist-topbar-actions">
+                    <button type="button" id="ceModalBackBtn" class="ce-sublist-back-btn" style="display: none;">← ย้อนกลับ</button>
+                    <button type="button" class="ce-modal-close" onclick="closeCompanyEmpModal()" aria-label="Close">&times;</button>
+                </div>
             </div>
             <div class="ce-modal-split">
                 <div class="ce-modal-photo-pane">
