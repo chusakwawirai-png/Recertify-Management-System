@@ -745,7 +745,21 @@
                 <div class="card">
                     <div class="card-header">
                         <h2 class="card-title">User Management</h2>
-                        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                        <div class="users-toolbar-controls">
+                            <div class="users-search-wrap">
+                                <span class="users-search-icon" aria-hidden="true">🔍</span>
+                                <input type="text" id="userSearchInput" class="users-search-input" placeholder="ค้นหา Username หรือชื่อ..." autocomplete="off">
+                                <button type="button" id="userSearchClearBtn" class="users-search-clear" title="ล้างคำค้นหา" aria-label="Clear search">×</button>
+                            </div>
+                            <div id="userRoleFilterGroup" class="users-role-filter-group" role="group" aria-label="Filter users by level">
+                                <button type="button" class="user-role-btn active" data-user-role-filter="all">All <span class="user-role-count" data-role-count="all">0</span></button>
+                                <button type="button" class="user-role-btn" data-user-role-filter="admin">👑 Admin <span class="user-role-count" data-role-count="admin">0</span></button>
+                                <button type="button" class="user-role-btn" data-user-role-filter="editor">✏️ Editor <span class="user-role-count" data-role-count="editor">0</span></button>
+                                <button type="button" class="user-role-btn" data-user-role-filter="viewer">👁️ Viewer <span class="user-role-count" data-role-count="viewer">0</span></button>
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
+                            <button id="menuPermissionsBtn" type="button" class="menu-perm-btn-trigger">🔐 สิทธิ์เมนู</button>
                             <button id="uploadLogoBtn" type="button" class="btn btn-secondary">🖼️ Upload Logo</button>
                             <button id="addUserBtn" class="btn">Add User</button>
                         </div>
@@ -755,9 +769,10 @@
                             <div style="position: absolute; top: -20px; right: -20px; width: 80px; height: 80px; background: radial-gradient(circle, rgba(190, 24, 93, 0.1) 0%, transparent 70%); border-radius: 50%;"></div>
                             <div style="position: absolute; bottom: -30px; left: -30px; width: 100px; height: 100px; background: radial-gradient(circle, rgba(219, 39, 119, 0.08) 0%, transparent 70%); border-radius: 50%;"></div>
                             <div style="position: relative; z-index: 1;">
-                                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem; flex-wrap: wrap;">
                                     <span style="font-size: 1.2rem;">👥</span>
                                     <span style="font-weight: 600; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.5px;">Employee Management Information</span>
+                                    <span id="usersCountSummary" class="users-count-summary"></span>
                                 </div>
                             </div>
                         </div>
@@ -1786,6 +1801,47 @@
                         <button type="button" class="btn btn-secondary" onclick="closeLogoModal()">ยกเลิก</button>
                         <button type="button" id="saveLogoBtn" class="btn" disabled>💾 บันทึกโลโก้</button>
                     </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Menu Permissions Modal -->
+    <div id="menuPermissionsModal" class="modal">
+        <div class="modal-content menu-perm-modal-content">
+            <div class="menu-perm-modal-header">
+                <div class="menu-perm-header-title">
+                    <div class="menu-perm-header-icon">🔐</div>
+                    <div>
+                        <h3>กำหนดสิทธิ์การมองเห็นเมนูตาม Level</h3>
+                        <p class="menu-perm-subtitle">เลือกว่าแต่ละระดับผู้ใช้จะเห็นและเข้าเมนูด้านบนใดได้บ้าง</p>
+                    </div>
+                </div>
+                <button type="button" id="menuPermCloseBtn" class="menu-perm-close" aria-label="Close">&times;</button>
+            </div>
+            <div class="menu-perm-body">
+                <div class="menu-perm-note">
+                    💡 การตั้งค่านี้จะมีผลทันทีกับทุกบัญชีที่ล็อกอินอยู่ ส่วนสิทธิ์การแก้ไข/ลบข้อมูลและจัดการผู้ใช้ยังคงจำกัดตามบทบาทเพื่อความปลอดภัย (ล็อกเมนู <b>User Management</b> ไว้ให้ Admin เสมอเพื่อป้องกันการเข้าหน้าตั้งค่าไม่ได้)
+                </div>
+                <div class="menu-perm-table-wrap">
+                    <table class="menu-perm-table">
+                        <thead>
+                            <tr>
+                                <th>เมนู (Navigation Tab)</th>
+                                <th>👑 Admin</th>
+                                <th>✏️ Editor</th>
+                                <th>👁️ Viewer</th>
+                            </tr>
+                        </thead>
+                        <tbody id="menuPermTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="menu-perm-footer">
+                <button type="button" id="menuPermResetBtn" class="btn btn-secondary btn-sm">↩ คืนค่าเริ่มต้น</button>
+                <div class="menu-perm-footer-right">
+                    <button type="button" id="menuPermCancelBtn" class="btn btn-secondary">ยกเลิก</button>
+                    <button type="button" id="menuPermSaveBtn" class="btn" style="background: #be185d;">💾 บันทึกสิทธิ์</button>
                 </div>
             </div>
         </div>

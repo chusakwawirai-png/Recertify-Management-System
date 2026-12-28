@@ -84,6 +84,7 @@
     if (url === "/api/users" && method === "POST") return postWith("user_add");
     if (url === "/api/logo/upload" && method === "POST") return postWith("logo_upload");
     if (url === "/api/logo/reset" && method === "POST") return postWith("logo_reset");
+    if (url === "/api/settings/menu-permissions" && method === "POST") return postWith("menu_permissions_save");
     let m = url.match(/^\/api\/employees\/([^/]+)\/delete$/);
     if (m) return postWith("employee_delete", { id: decodeURIComponent(m[1]) });
     m = url.match(/^\/api\/employees\/([^/]+)\/hide$/);
@@ -220,15 +221,67 @@
     }
     return true;
   }
+  var MENU_PAGE_META = [
+    { key: "dashboard", icon: "📊", label: "Dashboard", desc: "หน้าภาพรวมและกราฟสถิติ" },
+    { key: "employees", icon: "👥", label: "Employees", desc: "จัดการและดูรายชื่อพนักงาน" },
+    { key: "expire", icon: "⏰", label: "Expire", desc: "ติดตามใบรับรองที่ใกล้หมดอายุ" },
+    { key: "logs", icon: "📜", label: "Log View", desc: "ดูประวัติการใช้งานและแก้ไข" },
+    { key: "users", icon: "🔐", label: "User Management", desc: "ดูรายชื่อผู้ใช้งานระบบ" },
+    { key: "company", icon: "🏢", label: "Company Employees", desc: "ฐานข้อมูลพนักงานบริษัท" }
+  ];
+  var MENU_ROLE_ORDER = ["admin", "editor", "viewer"];
+  var DEFAULT_MENU_PERMISSIONS = {
+    dashboard: ["admin", "editor", "viewer"],
+    employees: ["admin", "editor", "viewer"],
+    expire: ["admin", "editor", "viewer"],
+    logs: ["admin", "editor", "viewer"],
+    users: ["admin"],
+    company: ["admin", "editor", "viewer"]
+  };
+  var menuPermissions = sanitizeMenuPermissions(DEFAULT_MENU_PERMISSIONS);
+  var menuPermDraft = null;
+  function sanitizeMenuPermissions(raw) {
+    const src = raw && typeof raw === "object" ? raw : null;
+    const out = {};
+    MENU_PAGE_META.forEach((m) => {
+      const page = m.key;
+      if (src && Array.isArray(src[page])) {
+        out[page] = MENU_ROLE_ORDER.filter((r) => src[page].indexOf(r) >= 0);
+      } else {
+        out[page] = DEFAULT_MENU_PERMISSIONS[page].slice();
+      }
+    });
+    if (out.users.indexOf("admin") < 0) out.users.unshift("admin");
+    return out;
+  }
+  function isPageAllowedForRole(pageName, role) {
+    if (!role) return false;
+    if (pageName === "users" && role === "admin") return true;
+    const allowed = menuPermissions[pageName];
+    if (!Array.isArray(allowed)) return role === "admin";
+    return allowed.indexOf(role) >= 0;
+  }
+  function getFirstAllowedPageForRole(role) {
+    for (let i = 0; i < MENU_PAGE_META.length; i++) {
+      if (isPageAllowedForRole(MENU_PAGE_META[i].key, role)) return MENU_PAGE_META[i].key;
+    }
+    return "";
+  }
   function updateUIBasedOnRole() {
     if (!currentUserRole) return;
+    MENU_PAGE_META.forEach((m) => {
+      const tab = document.querySelector(`.nav-tab[data-page="${m.key}"]`);
+      if (tab) {
+        tab.style.display = isPageAllowedForRole(m.key, currentUserRole) ? "" : "none";
+      }
+    });
     const elementsToCheck = [
       { id: "addEmployeeBtn", permission: "add_employee" },
       { id: "updateDataBtn", permission: "update_data" },
       { id: "showHiddenGroup", permission: "edit_employee" },
-      { selector: '[data-page="users"]', permission: "manage_users" },
       { id: "addUserBtn", permission: "manage_users" },
       { id: "uploadLogoBtn", permission: "manage_users" },
+      { id: "menuPermissionsBtn", permission: "manage_users" },
       { id: "deleteLogsBtn", permission: "delete_logs" }
     ];
     elementsToCheck.forEach(({ id, selector, permission }) => {
@@ -241,7 +294,102 @@
       const showHiddenCb = optEl("showHidden");
       if (showHiddenCb) showHiddenCb.checked = false;
     }
+    const activePageEl = document.querySelector(".page.active");
+    const activePageId = activePageEl ? activePageEl.id : "";
+    if (!activePageId || !isPageAllowedForRole(activePageId, currentUserRole)) {
+      const fallbackPage = getFirstAllowedPageForRole(currentUserRole);
+      if (fallbackPage) {
+        switchPage(fallbackPage, true);
+      } else {
+        document.querySelectorAll(".page").forEach((page) => page.classList.remove("active"));
+        document.querySelectorAll(".nav-tab").forEach((tab) => tab.classList.remove("active"));
+      }
+    }
     updateTableActionButtons();
+  }
+  function renderMenuPermissionsTable() {
+    const tbody = optEl("menuPermTableBody");
+    if (!tbody || !menuPermDraft) return;
+    tbody.innerHTML = MENU_PAGE_META.map((m) => {
+      const rolesForPage = menuPermDraft[m.key] || [];
+      const cells = MENU_ROLE_ORDER.map((r) => {
+        const checked = rolesForPage.indexOf(r) >= 0;
+        const locked = m.key === "users" && r === "admin";
+        return `<td>
+          <label class="menu-perm-switch" title="${escapeHtml(m.label)} - ${escapeHtml(r)}${locked ? " (ล็อกไว้เพื่อความปลอดภัย)" : ""}">
+            <input type="checkbox" data-menu-perm-page="${escapeHtml(m.key)}" data-menu-perm-role="${escapeHtml(r)}"${checked ? " checked" : ""}${locked ? " disabled" : ""}>
+            <span class="menu-perm-slider"></span>
+          </label>
+        </td>`;
+      }).join("");
+      const lockBadge = m.key === "users" ? `<span class="menu-perm-lock-hint">Admin ล็อกไว้</span>` : "";
+      return `<tr>
+        <td class="menu-perm-page-cell">
+          <div class="menu-perm-page-name"><span>${m.icon}</span><span>${escapeHtml(m.label)}</span>${lockBadge}</div>
+          <div class="menu-perm-page-desc">${escapeHtml(m.desc)}</div>
+        </td>
+        ${cells}
+      </tr>`;
+    }).join("");
+    tbody.querySelectorAll("input[data-menu-perm-page]").forEach((inp) => {
+      inp.addEventListener("change", () => {
+        const page = inp.getAttribute("data-menu-perm-page");
+        const role = inp.getAttribute("data-menu-perm-role");
+        if (!page || !role || !menuPermDraft) return;
+        const list = menuPermDraft[page] ? menuPermDraft[page].slice() : [];
+        const idx = list.indexOf(role);
+        if (inp.checked && idx < 0) list.push(role);
+        else if (!inp.checked && idx >= 0) list.splice(idx, 1);
+        if (page === "users" && list.indexOf("admin") < 0) list.unshift("admin");
+        menuPermDraft[page] = MENU_ROLE_ORDER.filter((rk) => list.indexOf(rk) >= 0);
+      });
+    });
+  }
+  function openMenuPermissionsModal() {
+    if (!checkPermissionAndShow("manage_users")) return;
+    menuPermDraft = sanitizeMenuPermissions(menuPermissions);
+    renderMenuPermissionsTable();
+    const modal = optEl("menuPermissionsModal");
+    if (modal) modal.classList.add("active");
+  }
+  function closeMenuPermissionsModal() {
+    const modal = optEl("menuPermissionsModal");
+    if (modal) modal.classList.remove("active");
+    menuPermDraft = null;
+  }
+  function resetMenuPermissionsDraft() {
+    menuPermDraft = sanitizeMenuPermissions(DEFAULT_MENU_PERMISSIONS);
+    renderMenuPermissionsTable();
+  }
+  async function saveMenuPermissions() {
+    if (!checkPermissionAndShow("manage_users")) return;
+    if (!menuPermDraft) return;
+    const saveBtn = optEl("menuPermSaveBtn");
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = "กำลังบันทึก...";
+    }
+    try {
+      const payload = sanitizeMenuPermissions(menuPermDraft);
+      const res = await apiRequest("/api/settings/menu-permissions", {
+        method: "POST",
+        body: JSON.stringify({ menuPermissions: payload })
+      });
+      menuPermissions = sanitizeMenuPermissions(res.menuPermissions || payload);
+      if (typeof res.version === "number") lastKnownVersion = res.version;
+      updateUIBasedOnRole();
+      closeMenuPermissionsModal();
+      showNotification("บันทึกสิทธิ์การมองเห็นเมนูเรียบร้อยแล้ว", "success");
+      await fetchSections(["logs"]);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "ไม่สามารถบันทึกสิทธิ์เมนูได้";
+      showNotification(msg, "error");
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "💾 บันทึกสิทธิ์";
+      }
+    }
   }
   function updateTableActionButtons() {
     window.setTimeout(() => {
@@ -326,6 +474,10 @@
     lists = data.lists || { ...DEFAULT_LISTS };
     logs = data.logs || {};
     users = data.users || {};
+    if (data.menuPermissions && typeof data.menuPermissions === "object") {
+      menuPermissions = sanitizeMenuPermissions(data.menuPermissions);
+    }
+    updateUIBasedOnRole();
     populateDropdowns();
     updateDashboard();
     updateEmployeesTable();
@@ -434,7 +586,7 @@
       if (!text) return false;
       const data = JSON.parse(text);
       if (data && data.user && data.user.username) {
-        enterApp(data.user.username, data.user, savedToken, true);
+        enterApp(data.user.username, data.user, savedToken, true, data.menuPermissions);
         return true;
       }
       clearStoredSession();
@@ -473,11 +625,14 @@
       loginForm.style.display = "block";
     }
   }
-  function enterApp(username, userData, token, isRestore) {
+  function enterApp(username, userData, token, isRestore, serverMenuPerms) {
     authToken = token;
     saveStoredToken(token);
     currentUser = username;
     currentUserRole = userData.role;
+    if (serverMenuPerms && typeof serverMenuPerms === "object") {
+      menuPermissions = sanitizeMenuPermissions(serverMenuPerms);
+    }
     const roleDisplayNames = {
       admin: "\u0E1C\u0E39\u0E49\u0E14\u0E39\u0E41\u0E25\u0E23\u0E30\u0E1A\u0E1A",
       editor: "\u0E1C\u0E39\u0E49\u0E41\u0E01\u0E49\u0E44\u0E02\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25",
@@ -489,15 +644,14 @@
     userProfileImg.src = sanitizeImageUrl(userData.profilePicture, DEFAULT_AVATAR_SM);
     el("loginContainer").style.display = "none";
     el("appContainer").style.display = "block";
-    updateUIBasedOnRole();
     const targetPage = isRestore ? getStoredActivePage() : "";
-    if (targetPage && targetPage !== "dashboard") {
-      const tab = document.querySelector(`[data-page="${targetPage}"]`);
-      const pageEl = optEl(targetPage);
-      if (tab && pageEl && tab.style.display !== "none") {
-        switchPage(targetPage);
-      }
+    if (targetPage && isPageAllowedForRole(targetPage, currentUserRole)) {
+      switchPage(targetPage, true);
+    } else {
+      const firstAllowed = getFirstAllowedPageForRole(currentUserRole);
+      if (firstAllowed) switchPage(firstAllowed, true);
     }
+    updateUIBasedOnRole();
     void fetchAllData().then(() => startEventStream());
   }
   function handleForceLogout() {
@@ -2598,9 +2752,58 @@
     }
     if (currentDayValue) dayFilter.value = currentDayValue;
   }
+  var userRoleFilter = "all";
+  var userSearchQuery = "";
+  function resetUsersFilters() {
+    userRoleFilter = "all";
+    userSearchQuery = "";
+    const input = optEl("userSearchInput");
+    if (input) input.value = "";
+    updateUsersTable();
+  }
   function updateUsersTable() {
     const tbody = el("usersTable");
-    tbody.innerHTML = Object.entries(users).map(([username, userData]) => {
+    const allEntries = Object.entries(users || {});
+    const counts = { all: allEntries.length, admin: 0, editor: 0, viewer: 0 };
+    allEntries.forEach(([, userData]) => {
+      const r = String((userData && userData.role) || "").trim().toLowerCase();
+      if (r === "admin" || r === "editor" || r === "viewer") counts[r]++;
+    });
+    Object.keys(counts).forEach((key) => {
+      const badge = document.querySelector(`[data-role-count="${key}"]`);
+      if (badge) badge.textContent = String(counts[key]);
+    });
+    document.querySelectorAll("[data-user-role-filter]").forEach((btn) => {
+      const f = btn.getAttribute("data-user-role-filter") || "all";
+      btn.classList.toggle("active", f === userRoleFilter);
+    });
+    const clearBtn = optEl("userSearchClearBtn");
+    if (clearBtn) clearBtn.classList.toggle("visible", userSearchQuery.trim().length > 0);
+    const q = userSearchQuery.trim().toLowerCase();
+    const filtered = allEntries.filter(([username, userData]) => {
+      const roleVal = String((userData && userData.role) || "").trim().toLowerCase();
+      if (userRoleFilter !== "all" && roleVal !== userRoleFilter) return false;
+      if (q) {
+        const fullNameVal = String((userData && userData.fullName) || "").toLowerCase();
+        if (username.toLowerCase().indexOf(q) < 0 && fullNameVal.indexOf(q) < 0 && roleVal.indexOf(q) < 0) {
+          return false;
+        }
+      }
+      return true;
+    });
+    const summaryEl = optEl("usersCountSummary");
+    if (summaryEl) {
+      summaryEl.textContent = (userRoleFilter !== "all" || q)
+        ? `แสดง ${filtered.length} จาก ${allEntries.length} คน`
+        : `ทั้งหมด ${allEntries.length} คน`;
+    }
+    if (filtered.length === 0) {
+      tbody.innerHTML = `<tr class="users-empty-row"><td colspan="6"><div>ไม่พบผู้ใช้ที่ตรงกับเงื่อนไขการค้นหา</div><button type="button" class="users-reset-inline-btn" id="usersEmptyResetBtn">ล้างตัวกรอง</button></td></tr>`;
+      const resetBtn = optEl("usersEmptyResetBtn");
+      if (resetBtn) resetBtn.addEventListener("click", resetUsersFilters);
+      return;
+    }
+    tbody.innerHTML = filtered.map(([username, userData]) => {
       const photoUrl = sanitizeImageUrl(userData.profilePicture, DEFAULT_AVATAR_SM);
       const displayName = userData.fullName || username;
       const details = `Username: ${username} | Role: ${userData.role}`;
@@ -2753,8 +2956,14 @@
     if (userLookupTimer) window.clearTimeout(userLookupTimer);
     editingUser = null;
   }
-  function switchPage(pageName) {
+  function switchPage(pageName, skipCheck) {
     var _a, _b;
+    if (!skipCheck && currentUserRole && !isPageAllowedForRole(pageName, currentUserRole)) {
+      const fallback = getFirstAllowedPageForRole(currentUserRole);
+      showNotification("คุณไม่มีสิทธิ์เข้าดูเมนูนี้", "error");
+      if (fallback && fallback !== pageName) switchPage(fallback, true);
+      return;
+    }
     document.querySelectorAll(".nav-tab").forEach((tab) => tab.classList.remove("active"));
     (_a = document.querySelector(`[data-page="${pageName}"]`)) == null ? void 0 : _a.classList.add("active");
     document.querySelectorAll(".page").forEach((page) => page.classList.remove("active"));
@@ -3882,7 +4091,7 @@
           method: "POST",
           body: JSON.stringify({ fullName, password })
         });
-        enterApp("admin", res.user, res.token);
+        enterApp("admin", res.user, res.token, false, res.menuPermissions);
         showNotification("\u0E15\u0E31\u0E49\u0E07\u0E04\u0E48\u0E32\u0E1A\u0E31\u0E0D\u0E0A\u0E35\u0E1C\u0E39\u0E49\u0E14\u0E39\u0E41\u0E25\u0E23\u0E30\u0E1A\u0E1A\u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27", "success");
       } catch (err) {
         showError(err instanceof Error ? err.message : "Setup failed");
@@ -3901,7 +4110,7 @@
           method: "POST",
           body: JSON.stringify({ username, password })
         });
-        enterApp(res.user.username || username, res.user, res.token);
+        enterApp(res.user.username || username, res.user, res.token, false, res.menuPermissions);
         showNotification(`\u0E40\u0E02\u0E49\u0E32\u0E2A\u0E39\u0E48\u0E23\u0E30\u0E1A\u0E1A\u0E2A\u0E33\u0E40\u0E23\u0E47\u0E08 \u0E22\u0E34\u0E19\u0E14\u0E35\u0E15\u0E49\u0E2D\u0E19\u0E23\u0E31\u0E1A ${username}`, "success");
       } catch (err) {
         showError(err instanceof Error ? err.message : "Invalid username or password");
@@ -3968,8 +4177,48 @@
     });
     el("addEmployeeBtn").addEventListener("click", openAddEmployeeModal);
     el("addUserBtn").addEventListener("click", openAddUserModal);
+    const userSearchInputEl = optEl("userSearchInput");
+    if (userSearchInputEl) {
+      userSearchInputEl.addEventListener("input", () => {
+        userSearchQuery = userSearchInputEl.value;
+        updateUsersTable();
+      });
+    }
+    const userSearchClearBtnEl = optEl("userSearchClearBtn");
+    if (userSearchClearBtnEl) {
+      userSearchClearBtnEl.addEventListener("click", () => {
+        userSearchQuery = "";
+        if (userSearchInputEl) {
+          userSearchInputEl.value = "";
+          userSearchInputEl.focus();
+        }
+        updateUsersTable();
+      });
+    }
+    document.querySelectorAll("[data-user-role-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        userRoleFilter = btn.getAttribute("data-user-role-filter") || "all";
+        updateUsersTable();
+      });
+    });
     const uploadLogoBtn = optEl("uploadLogoBtn");
     if (uploadLogoBtn) uploadLogoBtn.addEventListener("click", openLogoModal);
+    const menuPermissionsBtn = optEl("menuPermissionsBtn");
+    if (menuPermissionsBtn) menuPermissionsBtn.addEventListener("click", openMenuPermissionsModal);
+    const menuPermCloseBtn = optEl("menuPermCloseBtn");
+    if (menuPermCloseBtn) menuPermCloseBtn.addEventListener("click", closeMenuPermissionsModal);
+    const menuPermCancelBtn = optEl("menuPermCancelBtn");
+    if (menuPermCancelBtn) menuPermCancelBtn.addEventListener("click", closeMenuPermissionsModal);
+    const menuPermResetBtn = optEl("menuPermResetBtn");
+    if (menuPermResetBtn) menuPermResetBtn.addEventListener("click", resetMenuPermissionsDraft);
+    const menuPermSaveBtn = optEl("menuPermSaveBtn");
+    if (menuPermSaveBtn) menuPermSaveBtn.addEventListener("click", () => void saveMenuPermissions());
+    const menuPermModalEl = optEl("menuPermissionsModal");
+    if (menuPermModalEl) {
+      menuPermModalEl.addEventListener("click", (e) => {
+        if (e.target === menuPermModalEl) closeMenuPermissionsModal();
+      });
+    }
     const logoFileInput = optEl("logoFileInput");
     if (logoFileInput) logoFileInput.addEventListener("change", handleLogoFileSelect);
     const saveLogoBtn = optEl("saveLogoBtn");

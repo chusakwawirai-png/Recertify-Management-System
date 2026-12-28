@@ -3053,6 +3053,446 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             padding: 0.75rem 1.5rem;
             border-radius: 8px;
             border-left: 4px solid #be185d;
+            white-space: nowrap;
+        }
+
+        #users .card-header {
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .users-toolbar-controls {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex: 1 1 380px;
+            justify-content: flex-start;
+            flex-wrap: wrap;
+            min-width: 0;
+        }
+
+        .users-search-wrap {
+            position: relative;
+            flex: 1 1 210px;
+            max-width: 300px;
+            min-width: 170px;
+        }
+
+        .users-search-icon {
+            position: absolute;
+            left: 0.72rem;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.85rem;
+            color: #be185d;
+            pointer-events: none;
+            line-height: 1;
+        }
+
+        .users-search-input {
+            width: 100%;
+            padding: 0.56rem 2rem 0.56rem 2.15rem;
+            border: 1.5px solid #f9a8d4;
+            border-radius: 10px;
+            font-size: 0.86rem;
+            color: #1e293b;
+            background: #ffffff;
+            box-shadow: 0 1px 3px rgba(190, 24, 93, 0.06);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .users-search-input::placeholder {
+            color: #94a3b8;
+        }
+
+        .users-search-input:focus {
+            outline: none;
+            border-color: #be185d;
+            box-shadow: 0 0 0 3px rgba(190, 24, 93, 0.14);
+        }
+
+        .users-search-clear {
+            position: absolute;
+            right: 0.45rem;
+            top: 50%;
+            transform: translateY(-50%);
+            border: none;
+            background: #fce7f3;
+            color: #9d174d;
+            width: 20px;
+            height: 20px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            line-height: 1;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+        }
+
+        .users-search-clear:hover {
+            background: #fbcfe8;
+            color: #831843;
+        }
+
+        .users-search-clear.visible {
+            display: inline-flex;
+        }
+
+        .users-role-filter-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.24rem;
+            background: #fdf2f8;
+            border: 1.5px solid #fbcfe8;
+            border-radius: 11px;
+            flex-wrap: wrap;
+        }
+
+        .user-role-btn {
+            border: none;
+            background: transparent;
+            color: #9d174d;
+            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 0.42rem 0.78rem;
+            border-radius: 8px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            line-height: 1.15;
+            white-space: nowrap;
+            transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .user-role-btn:hover {
+            background: #fce7f3;
+            color: #831843;
+        }
+
+        .user-role-btn.active {
+            background: linear-gradient(135deg, #be185d 0%, #9d174d 100%);
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(157, 23, 77, 0.28);
+        }
+
+        .user-role-count {
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 0.08rem 0.38rem;
+            border-radius: 999px;
+            background: rgba(190, 24, 93, 0.12);
+            color: #9d174d;
+        }
+
+        .user-role-btn.active .user-role-count {
+            background: rgba(255, 255, 255, 0.24);
+            color: #ffffff;
+        }
+
+        .users-count-summary {
+            margin-left: auto;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #9d174d;
+            background: rgba(255, 255, 255, 0.72);
+            border: 1px solid rgba(190, 24, 93, 0.18);
+            padding: 0.25rem 0.7rem;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+
+        .users-empty-row td {
+            text-align: center;
+            padding: 2rem 1rem !important;
+            color: #64748b;
+            background: #fffafc;
+        }
+
+        .users-reset-inline-btn {
+            margin-top: 0.55rem;
+            border: 1px solid #f9a8d4;
+            background: #fdf2f8;
+            color: #9d174d;
+            padding: 0.34rem 0.85rem;
+            border-radius: 8px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .users-reset-inline-btn:hover {
+            background: #fce7f3;
+            color: #831843;
+        }
+
+        @media (max-width: 960px) {
+            .users-toolbar-controls {
+                order: 3;
+                flex-basis: 100%;
+            }
+            .users-search-wrap {
+                max-width: none;
+            }
+        }
+
+        /* Menu Visibility Permissions Modal */
+        .menu-perm-modal-content {
+            max-width: 640px;
+            width: 94%;
+            border-radius: 18px;
+            overflow: hidden;
+        }
+
+        .menu-perm-modal-header {
+            background: linear-gradient(135deg, #be185d 0%, #9d174d 100%);
+            color: #ffffff;
+            padding: 1.15rem 1.4rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .menu-perm-header-title {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .menu-perm-header-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.2);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            flex-shrink: 0;
+        }
+
+        .menu-perm-modal-header h3 {
+            margin: 0;
+            font-size: 1.08rem;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .menu-perm-subtitle {
+            margin: 0.15rem 0 0;
+            font-size: 0.78rem;
+            color: rgba(255, 255, 255, 0.86);
+        }
+
+        .menu-perm-close {
+            border: none;
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            font-size: 1.3rem;
+            line-height: 1;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: background 0.18s ease;
+        }
+
+        .menu-perm-close:hover {
+            background: rgba(255, 255, 255, 0.34);
+        }
+
+        .menu-perm-body {
+            padding: 1.25rem 1.4rem;
+            background: #ffffff;
+        }
+
+        .menu-perm-note {
+            font-size: 0.8rem;
+            color: #831843;
+            background: #fdf2f8;
+            border: 1px solid #fbcfe8;
+            border-left: 4px solid #be185d;
+            border-radius: 10px;
+            padding: 0.65rem 0.9rem;
+            margin-bottom: 1rem;
+            line-height: 1.45;
+        }
+
+        .menu-perm-table-wrap {
+            border: 1px solid #f1d0e0;
+            border-radius: 12px;
+            overflow-x: auto;
+        }
+
+        .menu-perm-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 440px;
+        }
+
+        .menu-perm-table thead th {
+            background: #fdf2f8;
+            color: #9d174d;
+            font-size: 0.8rem;
+            font-weight: 700;
+            padding: 0.72rem 0.75rem;
+            border-bottom: 1px solid #fbcfe8;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .menu-perm-table thead th:first-child {
+            text-align: left;
+            padding-left: 1rem;
+        }
+
+        .menu-perm-table tbody td {
+            padding: 0.72rem 0.75rem;
+            border-bottom: 1px solid #f1f5f9;
+            text-align: center;
+            vertical-align: middle;
+        }
+
+        .menu-perm-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .menu-perm-table tbody tr:hover td {
+            background: #fffafc;
+        }
+
+        .menu-perm-page-cell {
+            text-align: left !important;
+            padding-left: 1rem !important;
+        }
+
+        .menu-perm-page-name {
+            font-weight: 700;
+            font-size: 0.88rem;
+            color: #1e293b;
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+
+        .menu-perm-page-desc {
+            font-size: 0.74rem;
+            color: #64748b;
+            margin-top: 0.12rem;
+        }
+
+        .menu-perm-lock-hint {
+            display: inline-block;
+            margin-left: 0.35rem;
+            font-size: 0.68rem;
+            font-weight: 600;
+            color: #9d174d;
+            background: #fce7f3;
+            padding: 0.08rem 0.42rem;
+            border-radius: 999px;
+        }
+
+        .menu-perm-switch {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 44px;
+            height: 24px;
+            cursor: pointer;
+            margin: 0;
+        }
+
+        .menu-perm-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+            position: absolute;
+        }
+
+        .menu-perm-slider {
+            position: absolute;
+            inset: 0;
+            background: #cbd5e1;
+            border-radius: 999px;
+            transition: background 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .menu-perm-slider::before {
+            content: "";
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            left: 3px;
+            top: 3px;
+            background: #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+            transition: transform 0.2s ease;
+        }
+
+        .menu-perm-switch input:checked + .menu-perm-slider {
+            background: linear-gradient(135deg, #be185d 0%, #9d174d 100%);
+        }
+
+        .menu-perm-switch input:checked + .menu-perm-slider::before {
+            transform: translateX(20px);
+        }
+
+        .menu-perm-switch input:focus-visible + .menu-perm-slider {
+            box-shadow: 0 0 0 3px rgba(190, 24, 93, 0.25);
+        }
+
+        .menu-perm-switch input:disabled + .menu-perm-slider {
+            opacity: 0.58;
+            cursor: not-allowed;
+        }
+
+        .menu-perm-footer {
+            padding: 0.95rem 1.4rem;
+            border-top: 1px solid #e2e8f0;
+            background: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .menu-perm-footer-right {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            flex-wrap: wrap;
+        }
+
+        .menu-perm-btn-trigger {
+            background: linear-gradient(135deg, #9d174d 0%, #7c2d7c 100%);
+            color: #ffffff;
+            border: none;
+            padding: 0.6rem 1.1rem;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            box-shadow: 0 2px 8px rgba(157, 23, 77, 0.22);
+            transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+        }
+
+        .menu-perm-btn-trigger:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(157, 23, 77, 0.3);
         }
 
         .card-content {
@@ -6849,7 +7289,21 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 <div class="card">
                     <div class="card-header">
                         <h2 class="card-title">User Management</h2>
-                        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                        <div class="users-toolbar-controls">
+                            <div class="users-search-wrap">
+                                <span class="users-search-icon" aria-hidden="true">🔍</span>
+                                <input type="text" id="userSearchInput" class="users-search-input" placeholder="ค้นหา Username หรือชื่อ..." autocomplete="off">
+                                <button type="button" id="userSearchClearBtn" class="users-search-clear" title="ล้างคำค้นหา" aria-label="Clear search">×</button>
+                            </div>
+                            <div id="userRoleFilterGroup" class="users-role-filter-group" role="group" aria-label="Filter users by level">
+                                <button type="button" class="user-role-btn active" data-user-role-filter="all">All <span class="user-role-count" data-role-count="all">0</span></button>
+                                <button type="button" class="user-role-btn" data-user-role-filter="admin">👑 Admin <span class="user-role-count" data-role-count="admin">0</span></button>
+                                <button type="button" class="user-role-btn" data-user-role-filter="editor">✏️ Editor <span class="user-role-count" data-role-count="editor">0</span></button>
+                                <button type="button" class="user-role-btn" data-user-role-filter="viewer">👁️ Viewer <span class="user-role-count" data-role-count="viewer">0</span></button>
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
+                            <button id="menuPermissionsBtn" type="button" class="menu-perm-btn-trigger">🔐 สิทธิ์เมนู</button>
                             <button id="uploadLogoBtn" type="button" class="btn btn-secondary">🖼️ Upload Logo</button>
                             <button id="addUserBtn" class="btn">Add User</button>
                         </div>
@@ -6859,9 +7313,10 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             <div style="position: absolute; top: -20px; right: -20px; width: 80px; height: 80px; background: radial-gradient(circle, rgba(190, 24, 93, 0.1) 0%, transparent 70%); border-radius: 50%;"></div>
                             <div style="position: absolute; bottom: -30px; left: -30px; width: 100px; height: 100px; background: radial-gradient(circle, rgba(219, 39, 119, 0.08) 0%, transparent 70%); border-radius: 50%;"></div>
                             <div style="position: relative; z-index: 1;">
-                                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem; flex-wrap: wrap;">
                                     <span style="font-size: 1.2rem;">👥</span>
                                     <span style="font-weight: 600; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.5px;">Employee Management Information</span>
+                                    <span id="usersCountSummary" class="users-count-summary"></span>
                                 </div>
                             </div>
                         </div>
@@ -7890,6 +8345,47 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                         <button type="button" class="btn btn-secondary" onclick="closeLogoModal()">ยกเลิก</button>
                         <button type="button" id="saveLogoBtn" class="btn" disabled>💾 บันทึกโลโก้</button>
                     </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Menu Permissions Modal -->
+    <div id="menuPermissionsModal" class="modal">
+        <div class="modal-content menu-perm-modal-content">
+            <div class="menu-perm-modal-header">
+                <div class="menu-perm-header-title">
+                    <div class="menu-perm-header-icon">🔐</div>
+                    <div>
+                        <h3>กำหนดสิทธิ์การมองเห็นเมนูตาม Level</h3>
+                        <p class="menu-perm-subtitle">เลือกว่าแต่ละระดับผู้ใช้จะเห็นและเข้าเมนูด้านบนใดได้บ้าง</p>
+                    </div>
+                </div>
+                <button type="button" id="menuPermCloseBtn" class="menu-perm-close" aria-label="Close">&times;</button>
+            </div>
+            <div class="menu-perm-body">
+                <div class="menu-perm-note">
+                    💡 การตั้งค่านี้จะมีผลทันทีกับทุกบัญชีที่ล็อกอินอยู่ ส่วนสิทธิ์การแก้ไข/ลบข้อมูลและจัดการผู้ใช้ยังคงจำกัดตามบทบาทเพื่อความปลอดภัย (ล็อกเมนู <b>User Management</b> ไว้ให้ Admin เสมอเพื่อป้องกันการเข้าหน้าตั้งค่าไม่ได้)
+                </div>
+                <div class="menu-perm-table-wrap">
+                    <table class="menu-perm-table">
+                        <thead>
+                            <tr>
+                                <th>เมนู (Navigation Tab)</th>
+                                <th>👑 Admin</th>
+                                <th>✏️ Editor</th>
+                                <th>👁️ Viewer</th>
+                            </tr>
+                        </thead>
+                        <tbody id="menuPermTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="menu-perm-footer">
+                <button type="button" id="menuPermResetBtn" class="btn btn-secondary btn-sm">↩ คืนค่าเริ่มต้น</button>
+                <div class="menu-perm-footer-right">
+                    <button type="button" id="menuPermCancelBtn" class="btn btn-secondary">ยกเลิก</button>
+                    <button type="button" id="menuPermSaveBtn" class="btn" style="background: #be185d;">💾 บันทึกสิทธิ์</button>
                 </div>
             </div>
         </div>

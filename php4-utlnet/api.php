@@ -494,13 +494,50 @@ function api_filter_employees_for_role($employees, $role) {
     return $out;
 }
 
+function api_default_menu_permissions() {
+    return array(
+        'dashboard' => array('admin', 'editor', 'viewer'),
+        'employees' => array('admin', 'editor', 'viewer'),
+        'expire' => array('admin', 'editor', 'viewer'),
+        'logs' => array('admin', 'editor', 'viewer'),
+        'users' => array('admin'),
+        'company' => array('admin', 'editor', 'viewer')
+    );
+}
+
+function api_sanitize_menu_permissions($raw) {
+    $defaults = api_default_menu_permissions();
+    $valid_roles = array('admin', 'editor', 'viewer');
+    $out = array();
+    foreach ($defaults as $page => $def_roles) {
+        if (is_array($raw) && isset($raw[$page]) && is_array($raw[$page])) {
+            $picked = array();
+            for ($i = 0; $i < count($valid_roles); $i++) {
+                $r = $valid_roles[$i];
+                if (in_array($r, $raw[$page], true)) {
+                    $picked[] = $r;
+                }
+            }
+            $out[$page] = $picked;
+        } else {
+            $out[$page] = $def_roles;
+        }
+    }
+    if (!in_array('admin', $out['users'], true)) {
+        array_unshift($out['users'], 'admin');
+    }
+    return $out;
+}
+
 function api_output_full_data(&$db, $role) {
     $visible_employees = api_filter_employees_for_role($db['employees'], $role);
+    $menu_perms = api_sanitize_menu_permissions(isset($db['menuPermissions']) ? $db['menuPermissions'] : null);
     echo '{"version":' . php4_json_encode($db['version'])
         . ',"employees":' . php4_json_encode_object($visible_employees)
         . ',"lists":' . php4_json_encode($db['lists'])
         . ',"logs":' . php4_json_encode_object($db['logs'])
         . ',"users":' . php4_json_encode_object(api_sanitize_users_map($db['users']))
+        . ',"menuPermissions":' . php4_json_encode_object($menu_perms)
         . '}';
     exit;
 }
@@ -641,7 +678,8 @@ if ($action === 'setup' && $method === 'POST') {
     $token = api_create_session('admin', 'admin');
     api_send_json(array(
         'token' => $token,
-        'user' => api_sanitize_user('admin', $db['users']['admin'])
+        'user' => api_sanitize_user('admin', $db['users']['admin']),
+        'menuPermissions' => api_sanitize_menu_permissions(isset($db['menuPermissions']) ? $db['menuPermissions'] : null)
     ), 200, 'OK');
 }
 
@@ -674,7 +712,8 @@ if ($action === 'login' && $method === 'POST') {
     $token = api_create_session($username, $role);
     api_send_json(array(
         'token' => $token,
-        'user' => api_sanitize_user($username, $db['users'][$username])
+        'user' => api_sanitize_user($username, $db['users'][$username]),
+        'menuPermissions' => api_sanitize_menu_permissions(isset($db['menuPermissions']) ? $db['menuPermissions'] : null)
     ), 200, 'OK');
 }
 
@@ -692,7 +731,8 @@ if ($action === 'me') {
     $session = api_require_auth($db);
     $username = $session['username'];
     api_send_json(array(
-        'user' => api_sanitize_user($username, $db['users'][$username])
+        'user' => api_sanitize_user($username, $db['users'][$username]),
+        'menuPermissions' => api_sanitize_menu_permissions(isset($db['menuPermissions']) ? $db['menuPermissions'] : null)
     ), 200, 'OK');
 }
 
@@ -1070,6 +1110,21 @@ if ($action === 'logo_reset' && $method === 'POST') {
     $log = api_add_log($db, 'LOGO_RESET', $session['username'], array('action' => 'Reset logo to default'), null);
     api_save_db($db);
     api_send_json(array('ok' => true, 'version' => $db['version'], 'log' => $log), 200, 'OK');
+}
+
+if ($action === 'menu_permissions_save' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin'));
+    $body = api_read_json_body();
+    $raw = isset($body['menuPermissions']) && is_array($body['menuPermissions']) ? $body['menuPermissions'] : null;
+    if ($raw === null) {
+        api_send_error(400, 'Bad Request', 'ข้อมูลสิทธิ์เมนูไม่ถูกต้อง');
+    }
+    $clean = api_sanitize_menu_permissions($raw);
+    $db['menuPermissions'] = $clean;
+    $log = api_add_log($db, 'MENU_PERMISSIONS', $session['username'], array('action' => 'Updated menu visibility by level'), null);
+    api_save_db($db);
+    api_send_json(array('ok' => true, 'menuPermissions' => $clean, 'version' => $db['version'], 'log' => $log), 200, 'OK');
 }
 
 api_send_error(404, 'Not Found', 'Unknown API action');

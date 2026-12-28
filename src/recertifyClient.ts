@@ -60,6 +60,7 @@ interface ApiDataResponse {
   lists: ListsData;
   logs: Record<string, LogRecord>;
   users: Record<string, UserRecord>;
+  menuPermissions?: Record<string, UserRole[]>;
 }
 
 const DEFAULT_AVATAR_SM =
@@ -236,15 +237,81 @@ function checkPermissionAndShow(action: string, element: HTMLElement | null = nu
   return true;
 }
 
+interface MenuPageMeta {
+  key: string;
+  icon: string;
+  label: string;
+  desc: string;
+}
+
+const MENU_PAGE_META: MenuPageMeta[] = [
+  { key: 'dashboard', icon: '📊', label: 'Dashboard', desc: 'หน้าภาพรวมและกราฟสถิติ' },
+  { key: 'employees', icon: '👥', label: 'Employees', desc: 'จัดการและดูรายชื่อพนักงาน' },
+  { key: 'expire', icon: '⏰', label: 'Expire', desc: 'ติดตามใบรับรองที่ใกล้หมดอายุ' },
+  { key: 'logs', icon: '📜', label: 'Log View', desc: 'ดูประวัติการใช้งานและแก้ไข' },
+  { key: 'users', icon: '🔐', label: 'User Management', desc: 'ดูรายชื่อผู้ใช้งานระบบ' },
+  { key: 'company', icon: '🏢', label: 'Company Employees', desc: 'ฐานข้อมูลพนักงานบริษัท' },
+];
+const MENU_ROLE_ORDER: UserRole[] = ['admin', 'editor', 'viewer'];
+const DEFAULT_MENU_PERMISSIONS: Record<string, UserRole[]> = {
+  dashboard: ['admin', 'editor', 'viewer'],
+  employees: ['admin', 'editor', 'viewer'],
+  expire: ['admin', 'editor', 'viewer'],
+  logs: ['admin', 'editor', 'viewer'],
+  users: ['admin'],
+  company: ['admin', 'editor', 'viewer'],
+};
+
+function sanitizeMenuPermissions(raw: unknown): Record<string, UserRole[]> {
+  const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
+  const out: Record<string, UserRole[]> = {};
+  MENU_PAGE_META.forEach((m) => {
+    const page = m.key;
+    if (src && Array.isArray(src[page])) {
+      const list = src[page] as unknown[];
+      out[page] = MENU_ROLE_ORDER.filter((r) => list.includes(r));
+    } else {
+      out[page] = [...DEFAULT_MENU_PERMISSIONS[page]];
+    }
+  });
+  if (!out.users.includes('admin')) out.users.unshift('admin');
+  return out;
+}
+
+let menuPermissions: Record<string, UserRole[]> = sanitizeMenuPermissions(DEFAULT_MENU_PERMISSIONS);
+let menuPermDraft: Record<string, UserRole[]> | null = null;
+
+function isPageAllowedForRole(pageName: string, role: UserRole | null): boolean {
+  if (!role) return false;
+  if (pageName === 'users' && role === 'admin') return true;
+  const allowed = menuPermissions[pageName];
+  if (!Array.isArray(allowed)) return role === 'admin';
+  return allowed.includes(role);
+}
+
+function getFirstAllowedPageForRole(role: UserRole | null): string {
+  for (const m of MENU_PAGE_META) {
+    if (isPageAllowedForRole(m.key, role)) return m.key;
+  }
+  return '';
+}
+
 function updateUIBasedOnRole(): void {
   if (!currentUserRole) return;
+  MENU_PAGE_META.forEach((m) => {
+    const tab = document.querySelector<HTMLElement>(`.nav-tab[data-page="${m.key}"]`);
+    if (tab) {
+      tab.style.display = isPageAllowedForRole(m.key, currentUserRole) ? '' : 'none';
+    }
+  });
+
   const elementsToCheck: Array<{ id?: string; selector?: string; permission: string }> = [
     { id: 'addEmployeeBtn', permission: 'add_employee' },
     { id: 'updateDataBtn', permission: 'update_data' },
     { id: 'showHiddenGroup', permission: 'edit_employee' },
-    { selector: '[data-page="users"]', permission: 'manage_users' },
     { id: 'addUserBtn', permission: 'manage_users' },
     { id: 'uploadLogoBtn', permission: 'manage_users' },
+    { id: 'menuPermissionsBtn', permission: 'manage_users' },
     { id: 'deleteLogsBtn', permission: 'delete_logs' },
   ];
 
@@ -260,7 +327,109 @@ function updateUIBasedOnRole(): void {
     if (showHiddenCb) showHiddenCb.checked = false;
   }
 
+  const activePageEl = document.querySelector<HTMLElement>('.page.active');
+  const activePageId = activePageEl ? activePageEl.id : '';
+  if (!activePageId || !isPageAllowedForRole(activePageId, currentUserRole)) {
+    const fallbackPage = getFirstAllowedPageForRole(currentUserRole);
+    if (fallbackPage) {
+      switchPage(fallbackPage, true);
+    } else {
+      document.querySelectorAll('.page').forEach((page) => page.classList.remove('active'));
+      document.querySelectorAll('.nav-tab').forEach((tab) => tab.classList.remove('active'));
+    }
+  }
+
   updateTableActionButtons();
+}
+
+function renderMenuPermissionsTable(): void {
+  const tbody = optEl<HTMLElement>('menuPermTableBody');
+  if (!tbody || !menuPermDraft) return;
+  tbody.innerHTML = MENU_PAGE_META.map((m) => {
+    const rolesForPage = menuPermDraft?.[m.key] || [];
+    const cells = MENU_ROLE_ORDER.map((r) => {
+      const checked = rolesForPage.includes(r);
+      const locked = m.key === 'users' && r === 'admin';
+      return `<td>
+        <label class="menu-perm-switch" title="${escapeHtml(m.label)} - ${escapeHtml(r)}${locked ? ' (ล็อกไว้เพื่อความปลอดภัย)' : ''}">
+          <input type="checkbox" data-menu-perm-page="${escapeHtml(m.key)}" data-menu-perm-role="${escapeHtml(r)}"${checked ? ' checked' : ''}${locked ? ' disabled' : ''}>
+          <span class="menu-perm-slider"></span>
+        </label>
+      </td>`;
+    }).join('');
+    const lockBadge = m.key === 'users' ? `<span class="menu-perm-lock-hint">Admin ล็อกไว้</span>` : '';
+    return `<tr>
+      <td class="menu-perm-page-cell">
+        <div class="menu-perm-page-name"><span>${m.icon}</span><span>${escapeHtml(m.label)}</span>${lockBadge}</div>
+        <div class="menu-perm-page-desc">${escapeHtml(m.desc)}</div>
+      </td>
+      ${cells}
+    </tr>`;
+  }).join('');
+
+  tbody.querySelectorAll<HTMLInputElement>('input[data-menu-perm-page]').forEach((inp) => {
+    inp.addEventListener('change', () => {
+      const page = inp.getAttribute('data-menu-perm-page');
+      const role = inp.getAttribute('data-menu-perm-role') as UserRole | null;
+      if (!page || !role || !menuPermDraft) return;
+      const list = menuPermDraft[page] ? [...menuPermDraft[page]] : [];
+      const idx = list.indexOf(role);
+      if (inp.checked && idx < 0) list.push(role);
+      else if (!inp.checked && idx >= 0) list.splice(idx, 1);
+      if (page === 'users' && !list.includes('admin')) list.unshift('admin');
+      menuPermDraft[page] = MENU_ROLE_ORDER.filter((rk) => list.includes(rk));
+    });
+  });
+}
+
+function openMenuPermissionsModal(): void {
+  if (!checkPermissionAndShow('manage_users')) return;
+  menuPermDraft = sanitizeMenuPermissions(menuPermissions);
+  renderMenuPermissionsTable();
+  optEl<HTMLElement>('menuPermissionsModal')?.classList.add('active');
+}
+
+function closeMenuPermissionsModal(): void {
+  optEl<HTMLElement>('menuPermissionsModal')?.classList.remove('active');
+  menuPermDraft = null;
+}
+
+function resetMenuPermissionsDraft(): void {
+  menuPermDraft = sanitizeMenuPermissions(DEFAULT_MENU_PERMISSIONS);
+  renderMenuPermissionsTable();
+}
+
+async function saveMenuPermissions(): Promise<void> {
+  if (!checkPermissionAndShow('manage_users')) return;
+  if (!menuPermDraft) return;
+  const saveBtn = optEl<HTMLButtonElement>('menuPermSaveBtn');
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'กำลังบันทึก...';
+  }
+  try {
+    const payload = sanitizeMenuPermissions(menuPermDraft);
+    const res = await apiRequest<{ ok: boolean; menuPermissions?: Record<string, UserRole[]> }>(
+      '/api/settings/menu-permissions',
+      {
+        method: 'POST',
+        body: JSON.stringify({ menuPermissions: payload }),
+      },
+    );
+    menuPermissions = sanitizeMenuPermissions(res.menuPermissions || payload);
+    updateUIBasedOnRole();
+    closeMenuPermissionsModal();
+    showNotification('บันทึกสิทธิ์การมองเห็นเมนูเรียบร้อยแล้ว', 'success');
+    await fetchSections(['logs']);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'ไม่สามารถบันทึกสิทธิ์เมนูได้';
+    showNotification(msg, 'error');
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = '💾 บันทึกสิทธิ์';
+    }
+  }
 }
 
 function updateTableActionButtons(): void {
@@ -365,7 +534,11 @@ function applyAllData(data: ApiDataResponse): void {
   lists = data.lists || { ...DEFAULT_LISTS };
   logs = data.logs || {};
   users = data.users || {};
+  if (data.menuPermissions && typeof data.menuPermissions === 'object') {
+    menuPermissions = sanitizeMenuPermissions(data.menuPermissions);
+  }
 
+  updateUIBasedOnRole();
   populateDropdowns();
   updateDashboard();
   updateEmployeesTable();
@@ -567,9 +740,12 @@ async function tryRestoreSession(): Promise<boolean> {
       return false;
     }
     if (!res.ok) return false;
-    const data = (await res.json()) as { user?: UserRecord & { username?: string } };
+    const data = (await res.json()) as {
+      user?: UserRecord & { username?: string };
+      menuPermissions?: Record<string, UserRole[]>;
+    };
     if (data?.user?.username) {
-      enterApp(data.user.username, data.user, savedToken, true);
+      enterApp(data.user.username, data.user, savedToken, true, data.menuPermissions);
       return true;
     }
     clearStoredSession();
@@ -605,11 +781,20 @@ async function checkAuthStatus(skipRestore = false): Promise<void> {
   }
 }
 
-function enterApp(username: string, userData: UserRecord, token: string, isRestore = false): void {
+function enterApp(
+  username: string,
+  userData: UserRecord,
+  token: string,
+  isRestore = false,
+  serverMenuPerms?: Record<string, UserRole[]>,
+): void {
   authToken = token;
   saveStoredToken(token);
   currentUser = username;
   currentUserRole = userData.role;
+  if (serverMenuPerms && typeof serverMenuPerms === 'object') {
+    menuPermissions = sanitizeMenuPermissions(serverMenuPerms);
+  }
 
   const roleDisplayNames: Record<UserRole, string> = {
     admin: 'ผู้ดูแลระบบ',
@@ -625,15 +810,14 @@ function enterApp(username: string, userData: UserRecord, token: string, isResto
   el<HTMLElement>('loginContainer').style.display = 'none';
   el<HTMLElement>('appContainer').style.display = 'block';
 
-  updateUIBasedOnRole();
   const targetPage = isRestore ? getStoredActivePage() : '';
-  if (targetPage && targetPage !== 'dashboard') {
-    const tab = document.querySelector<HTMLElement>(`[data-page="${targetPage}"]`);
-    const pageEl = optEl<HTMLElement>(targetPage);
-    if (tab && pageEl && tab.style.display !== 'none') {
-      switchPage(targetPage);
-    }
+  if (targetPage && isPageAllowedForRole(targetPage, currentUserRole)) {
+    switchPage(targetPage, true);
+  } else {
+    const firstAllowed = getFirstAllowedPageForRole(currentUserRole);
+    if (firstAllowed) switchPage(firstAllowed, true);
   }
+  updateUIBasedOnRole();
   void fetchAllData().then(() => startEventStream());
 }
 
@@ -3070,10 +3254,61 @@ function updateLogFilters(): void {
   if (currentDayValue) dayFilter.value = currentDayValue;
 }
 
+let userRoleFilter = 'all';
+let userSearchQuery = '';
+
+function resetUsersFilters(): void {
+  userRoleFilter = 'all';
+  userSearchQuery = '';
+  const input = optEl<HTMLInputElement>('userSearchInput');
+  if (input) input.value = '';
+  updateUsersTable();
+}
+
 // User management
 function updateUsersTable(): void {
   const tbody = el<HTMLElement>('usersTable');
-  tbody.innerHTML = Object.entries(users)
+  const allEntries = Object.entries(users || {});
+  const counts: Record<string, number> = { all: allEntries.length, admin: 0, editor: 0, viewer: 0 };
+  allEntries.forEach(([, userData]) => {
+    const r = String(userData?.role || '').trim().toLowerCase();
+    if (r === 'admin' || r === 'editor' || r === 'viewer') counts[r]++;
+  });
+  Object.keys(counts).forEach((key) => {
+    const badge = document.querySelector<HTMLElement>(`[data-role-count="${key}"]`);
+    if (badge) badge.textContent = String(counts[key]);
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-user-role-filter]').forEach((btn) => {
+    const f = btn.getAttribute('data-user-role-filter') || 'all';
+    btn.classList.toggle('active', f === userRoleFilter);
+  });
+  const clearBtn = optEl<HTMLButtonElement>('userSearchClearBtn');
+  if (clearBtn) clearBtn.classList.toggle('visible', userSearchQuery.trim().length > 0);
+  const q = userSearchQuery.trim().toLowerCase();
+  const filtered = allEntries.filter(([username, userData]) => {
+    const roleVal = String(userData?.role || '').trim().toLowerCase();
+    if (userRoleFilter !== 'all' && roleVal !== userRoleFilter) return false;
+    if (q) {
+      const fullNameVal = String(userData?.fullName || '').toLowerCase();
+      if (!username.toLowerCase().includes(q) && !fullNameVal.includes(q) && !roleVal.includes(q)) {
+        return false;
+      }
+    }
+    return true;
+  });
+  const summaryEl = optEl<HTMLElement>('usersCountSummary');
+  if (summaryEl) {
+    summaryEl.textContent =
+      userRoleFilter !== 'all' || q
+        ? `แสดง ${filtered.length} จาก ${allEntries.length} คน`
+        : `ทั้งหมด ${allEntries.length} คน`;
+  }
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr class="users-empty-row"><td colspan="6"><div>ไม่พบผู้ใช้ที่ตรงกับเงื่อนไขการค้นหา</div><button type="button" class="users-reset-inline-btn" id="usersEmptyResetBtn">ล้างตัวกรอง</button></td></tr>`;
+    optEl<HTMLButtonElement>('usersEmptyResetBtn')?.addEventListener('click', resetUsersFilters);
+    return;
+  }
+  tbody.innerHTML = filtered
     .map(([username, userData]) => {
       const photoUrl = sanitizeImageUrl(userData.profilePicture, DEFAULT_AVATAR_SM);
       const displayName = userData.fullName || username;
@@ -3252,7 +3487,13 @@ function closeUserModal(): void {
 }
 
 // Navigation
-function switchPage(pageName: string): void {
+function switchPage(pageName: string, skipCheck = false): void {
+  if (!skipCheck && currentUserRole && !isPageAllowedForRole(pageName, currentUserRole)) {
+    const fallback = getFirstAllowedPageForRole(currentUserRole);
+    showNotification('คุณไม่มีสิทธิ์เข้าดูเมนูนี้', 'error');
+    if (fallback && fallback !== pageName) switchPage(fallback, true);
+    return;
+  }
   document.querySelectorAll('.nav-tab').forEach((tab) => tab.classList.remove('active'));
   document.querySelector(`[data-page="${pageName}"]`)?.classList.add('active');
 
@@ -4485,11 +4726,15 @@ export function initRecertifyApp(): void {
 
     spinner.style.display = 'inline-block';
     try {
-      const res = await apiRequest<{ token: string; user: UserRecord }>('/api/auth/setup', {
+      const res = await apiRequest<{
+        token: string;
+        user: UserRecord;
+        menuPermissions?: Record<string, UserRole[]>;
+      }>('/api/auth/setup', {
         method: 'POST',
         body: JSON.stringify({ fullName, password }),
       });
-      enterApp('admin', res.user, res.token);
+      enterApp('admin', res.user, res.token, false, res.menuPermissions);
       showNotification('ตั้งค่าบัญชีผู้ดูแลระบบเรียบร้อยแล้ว', 'success');
     } catch (err) {
       showError(err instanceof Error ? err.message : 'Setup failed');
@@ -4507,11 +4752,15 @@ export function initRecertifyApp(): void {
 
     spinner.style.display = 'inline-block';
     try {
-      const res = await apiRequest<{ token: string; user: UserRecord }>('/api/auth/login', {
+      const res = await apiRequest<{
+        token: string;
+        user: UserRecord;
+        menuPermissions?: Record<string, UserRole[]>;
+      }>('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify({ username, password }),
       });
-      enterApp(res.user.username || username, res.user, res.token);
+      enterApp(res.user.username || username, res.user, res.token, false, res.menuPermissions);
       showNotification(`เข้าสู่ระบบสำเร็จ ยินดีต้อนรับ ${username}`, 'success');
     } catch (err) {
       showError(err instanceof Error ? err.message : 'Invalid username or password');
@@ -4595,8 +4844,36 @@ export function initRecertifyApp(): void {
   // Main action buttons
   el<HTMLButtonElement>('addEmployeeBtn').addEventListener('click', openAddEmployeeModal);
   el<HTMLButtonElement>('addUserBtn').addEventListener('click', openAddUserModal);
+  const userSearchInputEl = optEl<HTMLInputElement>('userSearchInput');
+  userSearchInputEl?.addEventListener('input', () => {
+    userSearchQuery = userSearchInputEl.value;
+    updateUsersTable();
+  });
+  optEl<HTMLButtonElement>('userSearchClearBtn')?.addEventListener('click', () => {
+    userSearchQuery = '';
+    if (userSearchInputEl) {
+      userSearchInputEl.value = '';
+      userSearchInputEl.focus();
+    }
+    updateUsersTable();
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-user-role-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      userRoleFilter = btn.getAttribute('data-user-role-filter') || 'all';
+      updateUsersTable();
+    });
+  });
   const uploadLogoBtn = optEl<HTMLButtonElement>('uploadLogoBtn');
   if (uploadLogoBtn) uploadLogoBtn.addEventListener('click', openLogoModal);
+  optEl<HTMLButtonElement>('menuPermissionsBtn')?.addEventListener('click', openMenuPermissionsModal);
+  optEl<HTMLButtonElement>('menuPermCloseBtn')?.addEventListener('click', closeMenuPermissionsModal);
+  optEl<HTMLButtonElement>('menuPermCancelBtn')?.addEventListener('click', closeMenuPermissionsModal);
+  optEl<HTMLButtonElement>('menuPermResetBtn')?.addEventListener('click', resetMenuPermissionsDraft);
+  optEl<HTMLButtonElement>('menuPermSaveBtn')?.addEventListener('click', () => void saveMenuPermissions());
+  const menuPermModalEl = optEl<HTMLElement>('menuPermissionsModal');
+  menuPermModalEl?.addEventListener('click', (e) => {
+    if (e.target === menuPermModalEl) closeMenuPermissionsModal();
+  });
   const logoFileInput = optEl<HTMLInputElement>('logoFileInput');
   if (logoFileInput) logoFileInput.addEventListener('change', handleLogoFileSelect);
   const saveLogoBtn = optEl<HTMLButtonElement>('saveLogoBtn');

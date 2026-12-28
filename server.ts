@@ -72,6 +72,7 @@ interface DatabaseSchema {
   lists: ListsData;
   logs: Record<string, LogRecord>;
   users: Record<string, UserRecord>;
+  menuPermissions?: Record<string, UserRole[]>;
 }
 
 interface Session {
@@ -500,12 +501,41 @@ function getEmployeesForRole(role?: UserRole): Record<string, EmployeeRecord> {
   return visible;
 }
 
+const MENU_PAGE_KEYS = ['dashboard', 'employees', 'expire', 'logs', 'users', 'company'] as const;
+const MENU_ROLE_ORDER: UserRole[] = ['admin', 'editor', 'viewer'];
+const DEFAULT_MENU_PERMISSIONS: Record<string, UserRole[]> = {
+  dashboard: ['admin', 'editor', 'viewer'],
+  employees: ['admin', 'editor', 'viewer'],
+  expire: ['admin', 'editor', 'viewer'],
+  logs: ['admin', 'editor', 'viewer'],
+  users: ['admin'],
+  company: ['admin', 'editor', 'viewer'],
+};
+
+function sanitizeMenuPermissions(raw: unknown): Record<string, UserRole[]> {
+  const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
+  const out: Record<string, UserRole[]> = {};
+  for (const page of MENU_PAGE_KEYS) {
+    if (src && Array.isArray(src[page])) {
+      const list = src[page] as unknown[];
+      out[page] = MENU_ROLE_ORDER.filter((r) => list.includes(r));
+    } else {
+      out[page] = [...DEFAULT_MENU_PERMISSIONS[page]];
+    }
+  }
+  if (!out.users.includes('admin')) {
+    out.users.unshift('admin');
+  }
+  return out;
+}
+
 function getAllDataPayload(role?: UserRole) {
   return {
     employees: getEmployeesForRole(role),
     lists: db.lists,
     logs: db.logs,
     users: getSanitizedUsersMap(db.users),
+    menuPermissions: sanitizeMenuPermissions(db.menuPermissions),
   };
 }
 
@@ -710,6 +740,7 @@ app.post('/api/auth/setup', async (req, res) => {
     res.status(201).json({
       token,
       user: sanitizeUserRecord('admin', db.users.admin),
+      menuPermissions: sanitizeMenuPermissions(db.menuPermissions),
     });
   } catch (err) {
     setupLocked = false;
@@ -757,6 +788,7 @@ app.post('/api/auth/login', async (req, res) => {
       res.json({
         token,
         user: sanitizeUserRecord('admin', db.users.admin),
+        menuPermissions: sanitizeMenuPermissions(db.menuPermissions),
       });
       return;
     }
@@ -791,6 +823,7 @@ app.post('/api/auth/login', async (req, res) => {
     res.json({
       token,
       user: sanitizeUserRecord(username, userRecord),
+      menuPermissions: sanitizeMenuPermissions(db.menuPermissions),
     });
   } catch (err) {
     console.error('Login error:', err);
@@ -819,7 +852,10 @@ app.get('/api/auth/me', requireAuth, (req: AuthenticatedRequest, res) => {
     res.status(401).json({ error: 'Unauthorized' });
     return;
   }
-  res.json({ user: sanitizeUserRecord(username, record) });
+  res.json({
+    user: sanitizeUserRecord(username, record),
+    menuPermissions: sanitizeMenuPermissions(db.menuPermissions),
+  });
 });
 
 // Real-time event stream (Bearer token header via fetch streaming)
@@ -857,6 +893,25 @@ app.get('/api/logs', requireAuth, (_req, res) => {
 
 app.get('/api/users', requireAuth, (_req, res) => {
   res.json(getSanitizedUsersMap(db.users));
+});
+
+app.post('/api/settings/menu-permissions', requireAuth, requireRole('admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    if (!body.menuPermissions || typeof body.menuPermissions !== 'object') {
+      res.status(400).json({ error: 'ข้อมูลสิทธิ์เมนูไม่ถูกต้อง' });
+      return;
+    }
+    const clean = sanitizeMenuPermissions(body.menuPermissions);
+    db.menuPermissions = clean;
+    addLog('MENU_PERMISSIONS', req.session!.username, { action: 'Updated menu visibility by level' });
+    await persistDatabase();
+    broadcastChange(['all']);
+    res.json({ ok: true, menuPermissions: clean });
+  } catch (err) {
+    console.error('Menu permissions save error:', err);
+    res.status(500).json({ error: 'ไม่สามารถบันทึกสิทธิ์เมนูได้' });
+  }
 });
 
 // Company employee directory (live MySQL lookup runs on utlnet PHP 4 server)
