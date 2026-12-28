@@ -31,27 +31,496 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         }
 
         .login-container {
+            position: relative;
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 1.5rem;
+            overflow: hidden;
+            background: radial-gradient(ellipse at 20% 20%, #172554 0%, #0f172a 48%, #090d1f 100%);
+            perspective: 1100px;
+        }
+
+        .login-bg-grid {
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(139, 92, 246, 0.08) 1px, transparent 1px);
+            background-size: 46px 46px;
+            -webkit-mask-image: radial-gradient(ellipse 75% 75% at 50% 50%, #000 30%, transparent 100%);
+            mask-image: radial-gradient(ellipse 75% 75% at 50% 50%, #000 30%, transparent 100%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .login-aurora {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(85px);
+            opacity: 0.42;
+            pointer-events: none;
+            z-index: 0;
+            will-change: transform;
+        }
+
+        .login-aurora.orb-1 {
+            width: 460px;
+            height: 460px;
+            top: -140px;
+            left: -120px;
+            background: radial-gradient(circle, #06b6d4 0%, #2563eb 60%, transparent 80%);
+            animation: loginOrbDrift1 16s ease-in-out infinite alternate;
+        }
+
+        .login-aurora.orb-2 {
+            width: 500px;
+            height: 500px;
+            bottom: -160px;
+            right: -130px;
+            background: radial-gradient(circle, #ec4899 0%, #7c3aed 58%, transparent 80%);
+            animation: loginOrbDrift2 19s ease-in-out infinite alternate;
+        }
+
+        .login-aurora.orb-3 {
+            width: 340px;
+            height: 340px;
+            top: 42%;
+            left: 55%;
+            background: radial-gradient(circle, #38bdf8 0%, #6366f1 62%, transparent 80%);
+            opacity: 0.24;
+            animation: loginOrbDrift3 14s ease-in-out infinite alternate;
+        }
+
+        @keyframes loginOrbDrift1 {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(90px, 65px) scale(1.12); }
+        }
+
+        @keyframes loginOrbDrift2 {
+            0% { transform: translate(0, 0) scale(1.05); }
+            100% { transform: translate(-85px, -70px) scale(0.95); }
+        }
+
+        @keyframes loginOrbDrift3 {
+            0% { transform: translate(-40%, -50%) scale(0.92); }
+            100% { transform: translate(-20%, -35%) scale(1.15); }
+        }
+
+        .login-particles {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 0;
+        }
+
+        .login-particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background: rgba(125, 211, 252, 0.72);
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+            animation: loginParticleFloat linear infinite;
+        }
+
+        .login-particle.p1 { left: 12%; top: 82%; width: 5px; height: 5px; animation-duration: 13s; animation-delay: 0s; }
+        .login-particle.p2 { left: 26%; top: 92%; width: 3px; height: 3px; animation-duration: 17s; animation-delay: -4s; background: rgba(232, 121, 249, 0.75); box-shadow: 0 0 12px rgba(232, 121, 249, 0.85); }
+        .login-particle.p3 { left: 42%; top: 88%; width: 4px; height: 4px; animation-duration: 15s; animation-delay: -8s; }
+        .login-particle.p4 { left: 68%; top: 95%; width: 5px; height: 5px; animation-duration: 19s; animation-delay: -2s; background: rgba(129, 140, 248, 0.78); box-shadow: 0 0 12px rgba(129, 140, 248, 0.9); }
+        .login-particle.p5 { left: 84%; top: 86%; width: 3px; height: 3px; animation-duration: 14s; animation-delay: -6s; }
+        .login-particle.p6 { left: 91%; top: 72%; width: 4px; height: 4px; animation-duration: 16s; animation-delay: -10s; background: rgba(244, 114, 182, 0.72); box-shadow: 0 0 12px rgba(244, 114, 182, 0.8); }
+
+        @keyframes loginParticleFloat {
+            0% { transform: translateY(0) scale(0.8); opacity: 0; }
+            15% { opacity: 0.85; }
+            85% { opacity: 0.65; }
+            100% { transform: translateY(-95vh) scale(1.25); opacity: 0; }
         }
 
         .login-card {
-            background: white;
-            padding: 2rem;
-            border-radius: 12px;
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+            position: relative;
+            z-index: 2;
+            background: rgba(15, 23, 42, 0.68);
+            -webkit-backdrop-filter: blur(22px);
+            backdrop-filter: blur(22px);
+            padding: 2.35rem 2.15rem 2.1rem;
+            border-radius: 26px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            box-shadow:
+                0 30px 65px -15px rgba(2, 6, 23, 0.78),
+                0 0 0 1px rgba(56, 189, 248, 0.08) inset,
+                0 1px 0 rgba(255, 255, 255, 0.14) inset;
             width: 100%;
-            max-width: 400px;
+            max-width: 420px;
+            overflow: hidden;
+            transform-style: preserve-3d;
+            transition: transform 0.22s ease-out, box-shadow 0.3s ease;
+            animation: loginCardRise 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
 
-        .login-card h1 {
+        @keyframes loginCardRise {
+            from { opacity: 0; transform: translateY(22px) scale(0.96); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .login-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 12%;
+            right: 12%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #22d3ee 28%, #818cf8 55%, #ec4899 80%, transparent);
+            opacity: 0.9;
+            pointer-events: none;
+        }
+
+        .login-card-spotlight {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(320px circle at var(--spot-x, 50%) var(--spot-y, 20%), rgba(56, 189, 248, 0.14), transparent 62%);
+            opacity: 0;
+            transition: opacity 0.35s ease;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .login-card:hover .login-card-spotlight {
+            opacity: 1;
+        }
+
+        .login-card > *:not(.login-card-spotlight) {
+            position: relative;
+            z-index: 1;
+        }
+
+        .login-brand {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1.75rem;
             text-align: center;
-            margin-bottom: 2rem;
-            color: #1e293b;
-            font-size: 1.5rem;
+        }
+
+        .login-logo-stage {
+            position: relative;
+            width: 162px;
+            height: 162px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1.15rem;
+        }
+
+        .login-logo-glow {
+            position: absolute;
+            inset: -10px;
+            border-radius: 50%;
+            background: conic-gradient(from 0deg, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #06b6d4);
+            filter: blur(18px);
+            opacity: 0.45;
+            animation: loginRingSpin 8s linear infinite, loginGlowPulse 4s ease-in-out infinite alternate;
+            pointer-events: none;
+        }
+
+        .login-logo-ring {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            padding: 3px;
+            background: conic-gradient(from 0deg, #22d3ee, #3b82f6, #a855f7, #ec4899, #22d3ee);
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            animation: loginRingSpin 6.5s linear infinite;
+            pointer-events: none;
+        }
+
+        .login-logo-orbit {
+            position: absolute;
+            inset: -11px;
+            border-radius: 50%;
+            border: 1px dashed rgba(125, 211, 252, 0.34);
+            animation: loginRingSpinReverse 18s linear infinite;
+            pointer-events: none;
+        }
+
+        @keyframes loginRingSpin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        @keyframes loginRingSpinReverse {
+            from { transform: rotate(360deg); }
+            to { transform: rotate(0deg); }
+        }
+
+        @keyframes loginGlowPulse {
+            from { opacity: 0.34; transform: scale(0.96); }
+            to { opacity: 0.58; transform: scale(1.04); }
+        }
+
+        .login-logo-stage img.app-logo-img {
+            position: relative;
+            z-index: 1;
+            width: 146px;
+            height: 146px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 3px solid rgba(15, 23, 42, 0.9);
+            box-shadow: 0 12px 30px rgba(2, 6, 23, 0.65);
+            transition: transform 0.35s cubic-bezier(0.34, 1.35, 0.64, 1);
+        }
+
+        .login-card:hover .login-logo-stage img.app-logo-img {
+            transform: scale(1.04);
+        }
+
+        .login-card h1.login-title {
+            margin: 0;
+            font-family: 'Kanit', sans-serif;
+            font-size: 1.62rem;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            background: linear-gradient(135deg, #ffffff 0%, #bae6fd 48%, #c4b5fd 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-align: center;
+            line-height: 1.25;
+        }
+
+        .login-subtitle {
+            margin: 0.3rem 0 0;
+            font-size: 0.8rem;
+            font-weight: 500;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: rgba(148, 163, 184, 0.88);
+        }
+
+        .login-card .form-group {
+            margin-bottom: 1.05rem;
+        }
+
+        .login-card .form-group::before {
+            display: none !important;
+            content: none !important;
+        }
+
+        .login-card .form-group label {
+            color: rgba(226, 232, 240, 0.92);
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            margin-bottom: 0.42rem;
+        }
+
+        .login-input-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .login-input-icon {
+            position: absolute;
+            left: 0.88rem;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 18px;
+            height: 18px;
+            color: rgba(125, 211, 252, 0.78);
+            pointer-events: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.22s ease, transform 0.22s ease;
+        }
+
+        .login-input-icon svg {
+            width: 17px;
+            height: 17px;
+            display: block;
+        }
+
+        .login-card .form-group input {
+            width: 100%;
+            padding: 0.78rem 2.75rem 0.78rem 2.65rem;
+            border: 1.5px solid rgba(148, 163, 184, 0.24);
+            border-radius: 13px;
+            font-size: 0.94rem;
+            color: #f8fafc;
+            background: rgba(15, 23, 42, 0.62);
+            box-shadow: inset 0 2px 6px rgba(2, 6, 23, 0.28);
+            text-transform: none !important;
+            transition: border-color 0.24s ease, box-shadow 0.24s ease, background 0.24s ease, transform 0.2s ease;
+        }
+
+        .login-card .form-group input::placeholder {
+            color: rgba(148, 163, 184, 0.56);
+        }
+
+        .login-card .form-group input:focus {
+            outline: none;
+            border-color: #38bdf8;
+            background: rgba(15, 23, 42, 0.84);
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22), 0 8px 20px -8px rgba(56, 189, 248, 0.45);
+            transform: translateY(-1px);
+        }
+
+        .login-input-wrap:focus-within .login-input-icon {
+            color: #38bdf8;
+            transform: translateY(-50%) scale(1.08);
+        }
+
+        .login-card .form-group input:-webkit-autofill,
+        .login-card .form-group input:-webkit-autofill:focus {
+            -webkit-text-fill-color: #f8fafc;
+            -webkit-box-shadow: 0 0 0 40px #121c33 inset;
+            transition: background-color 5000s ease-in-out 0s;
+        }
+
+        .login-pw-toggle {
+            position: absolute;
+            right: 0.55rem;
+            top: 50%;
+            transform: translateY(-50%);
+            border: none;
+            background: transparent;
+            color: rgba(148, 163, 184, 0.78);
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+            transition: color 0.18s ease, background 0.18s ease;
+        }
+
+        .login-pw-toggle:hover {
+            color: #e0f2fe;
+            background: rgba(148, 163, 184, 0.14);
+        }
+
+        .login-pw-toggle svg {
+            width: 17px;
+            height: 17px;
+            display: block;
+        }
+
+        .login-submit-btn {
+            position: relative;
+            width: 100%;
+            margin-top: 0.65rem;
+            padding: 0.86rem 1.25rem;
+            border: none;
+            border-radius: 13px;
+            background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 52%, #8b5cf6 100%);
+            background-size: 180% 180%;
+            color: #ffffff;
+            font-size: 0.98rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            overflow: hidden;
+            box-shadow: 0 10px 26px -8px rgba(59, 130, 246, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+            transition: transform 0.2s cubic-bezier(0.34, 1.35, 0.64, 1), box-shadow 0.25s ease, background-position 0.45s ease;
+        }
+
+        .login-submit-btn::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -80%;
+            width: 55%;
+            height: 100%;
+            background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.34) 50%, transparent 100%);
+            transform: skewX(-20deg);
+            transition: left 0.6s ease;
+            pointer-events: none;
+        }
+
+        .login-submit-btn:hover {
+            transform: translateY(-2px);
+            background-position: 100% 50%;
+            box-shadow: 0 14px 30px -8px rgba(56, 189, 248, 0.7), 0 0 18px rgba(139, 92, 246, 0.3);
+        }
+
+        .login-submit-btn:hover::after {
+            left: 135%;
+        }
+
+        .login-submit-btn:active {
+            transform: translateY(0) scale(0.98);
+        }
+
+        .login-submit-arrow {
+            display: inline-flex;
+            transition: transform 0.22s ease;
+        }
+
+        .login-submit-btn:hover .login-submit-arrow {
+            transform: translateX(4px);
+        }
+
+        .login-card .alert-error {
+            background: rgba(190, 18, 60, 0.22);
+            color: #fecdd3;
+            border: 1px solid rgba(251, 113, 133, 0.4);
+            border-radius: 12px;
+            font-size: 0.85rem;
+            padding: 0.7rem 0.9rem;
+            margin-bottom: 1rem;
+            animation: loginShake 0.38s ease;
+        }
+
+        .login-card .alert-success {
+            background: rgba(16, 185, 129, 0.16);
+            color: #a7f3d0;
+            border: 1px solid rgba(52, 211, 153, 0.34);
+            border-radius: 12px;
+        }
+
+        @keyframes loginShake {
+            0%, 100% { transform: translateX(0); }
+            22% { transform: translateX(-6px); }
+            48% { transform: translateX(6px); }
+            74% { transform: translateX(-3px); }
+        }
+
+        .login-footer-note {
+            margin-top: 1.35rem;
+            padding-top: 1rem;
+            border-top: 1px solid rgba(148, 163, 184, 0.14);
+            text-align: center;
+            font-size: 0.74rem;
+            color: rgba(148, 163, 184, 0.72);
+            letter-spacing: 0.03em;
+        }
+
+        @media (max-width: 480px) {
+            .login-card {
+                padding: 1.85rem 1.4rem 1.65rem;
+                border-radius: 22px;
+            }
+            .login-logo-stage {
+                width: 136px;
+                height: 136px;
+            }
+            .login-logo-stage img.app-logo-img {
+                width: 122px;
+                height: 122px;
+            }
         }
 
         .form-group {
@@ -6741,60 +7210,91 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 <body>
 <!-- Login Screen -->
     <div id="loginContainer" class="login-container">
-        <div class="login-card">
-            <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 2rem;">
-                <img id="loginLogoImg"
-                     class="app-logo-img"
-                     src="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>"
-                     data-default-logo="<?php echo htmlspecialchars($default_logo_url, ENT_QUOTES); ?>"
-                     alt="Logo" 
-                     style="width: 210px; height: 210px; border-radius: 50%; object-fit: cover; box-shadow: 0 12px 30px rgba(161, 107, 107, 0.4); margin-bottom: 1rem; border: 3px solid rgba(170, 60, 60, 0.9);">
-                <h1 style="
-  margin: 0;
-  color: #042964;
-  font-size: 1.6rem;
-  text-align: center;
-  font-family: 'Kanit', sans-serif;
-">
-  Certification System 2.0
-</h1>
+        <div class="login-bg-grid" aria-hidden="true"></div>
+        <div class="login-aurora orb-1" aria-hidden="true"></div>
+        <div class="login-aurora orb-2" aria-hidden="true"></div>
+        <div class="login-aurora orb-3" aria-hidden="true"></div>
+        <div class="login-particles" aria-hidden="true">
+            <span class="login-particle p1"></span>
+            <span class="login-particle p2"></span>
+            <span class="login-particle p3"></span>
+            <span class="login-particle p4"></span>
+            <span class="login-particle p5"></span>
+            <span class="login-particle p6"></span>
+        </div>
+        <div id="loginCard" class="login-card">
+            <div class="login-card-spotlight" aria-hidden="true"></div>
+            <div class="login-brand">
+                <div class="login-logo-stage">
+                    <div class="login-logo-glow" aria-hidden="true"></div>
+                    <div class="login-logo-orbit" aria-hidden="true"></div>
+                    <div class="login-logo-ring" aria-hidden="true"></div>
+                    <img id="loginLogoImg"
+                         class="app-logo-img"
+                         src="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>"
+                         data-default-logo="<?php echo htmlspecialchars($default_logo_url, ENT_QUOTES); ?>"
+                         alt="Logo">
+                </div>
+                <h1 class="login-title">Certification System 2.0</h1>
+                <p class="login-subtitle">Tech Trainer Portal</p>
             </div>
             <div id="loginError" class="alert alert-error" style="display: none;"></div>
-                        <form id="setupForm" style="display: none;">
-                <div class="alert alert-success" style="margin-bottom: 1rem; font-size: 0.9rem;">
+            <form id="setupForm" style="display: none;">
+                <div class="alert alert-success" style="margin-bottom: 1rem; font-size: 0.86rem;">
                     ตั้งค่ารหัสผ่านผู้ดูแลระบบ (admin) ครั้งแรกสำหรับเซิร์ฟเวอร์ในเครื่องนี้
                 </div>
                 <div class="form-group">
                     <label for="setupFullName">Full Name</label>
-                    <input type="text" id="setupFullName" placeholder="Administrator" value="Administrator">
+                    <div class="login-input-wrap">
+                        <span class="login-input-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                        <input type="text" id="setupFullName" placeholder="Administrator" value="Administrator">
+                    </div>
                 </div>
                 <div class="form-group">
                     <label for="setupPassword">Admin Password (min 6 characters)</label>
-                    <input type="password" id="setupPassword" minlength="6" required>
+                    <div class="login-input-wrap">
+                        <span class="login-input-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+                        <input type="password" id="setupPassword" minlength="6" placeholder="••••••••" required>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label for="setupConfirmPassword">Confirm Password</label>
-                    <input type="password" id="setupConfirmPassword" minlength="6" required>
+                    <div class="login-input-wrap">
+                        <span class="login-input-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+                        <input type="password" id="setupConfirmPassword" minlength="6" placeholder="••••••••" required>
+                    </div>
                 </div>
-                <button type="submit" class="btn btn-full">
+                <button type="submit" class="login-submit-btn">
                     <span id="setupSpinner" class="loading" style="display: none;"></span>
-                    Create Admin &amp; Enter
+                    <span>Create Admin &amp; Enter</span>
+                    <span class="login-submit-arrow" aria-hidden="true">→</span>
                 </button>
             </form>
             <form id="loginForm">
                 <div class="form-group">
                     <label for="username">Username</label>
-                    <input type="text" id="username" required>
+                    <div class="login-input-wrap">
+                        <span class="login-input-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                        <input type="text" id="username" placeholder="Enter your username or E/N" autocomplete="username" required>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label for="password">Password</label>
-                    <input type="password" id="password" required>
+                    <div class="login-input-wrap">
+                        <span class="login-input-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+                        <input type="password" id="password" placeholder="Enter your password" autocomplete="current-password" required>
+                        <button type="button" id="toggleLoginPassword" class="login-pw-toggle" title="แสดง/ซ่อนรหัสผ่าน" aria-label="Show or hide password">
+                            <svg id="loginPwEyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                    </div>
                 </div>
-                <button type="submit" class="btn btn-full">
+                <button type="submit" class="login-submit-btn">
                     <span id="loginSpinner" class="loading" style="display: none;"></span>
-                    Login
+                    <span>Sign In</span>
+                    <span class="login-submit-arrow" aria-hidden="true">→</span>
                 </button>
             </form>
+            <div class="login-footer-note">UTAC Thai Limited • Recertification Management</div>
         </div>
     </div>
 

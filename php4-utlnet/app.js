@@ -4173,6 +4173,55 @@
         spinner.style.display = "none";
       }
     });
+    const toggleLoginPwBtn = optEl("toggleLoginPassword");
+    const loginPwInput = optEl("password");
+    const loginPwEyeIcon = optEl("loginPwEyeIcon");
+    if (toggleLoginPwBtn && loginPwInput) {
+      toggleLoginPwBtn.setAttribute("aria-pressed", "false");
+      toggleLoginPwBtn.addEventListener("click", () => {
+        const show = loginPwInput.type === "password";
+        loginPwInput.type = show ? "text" : "password";
+        toggleLoginPwBtn.setAttribute("aria-pressed", show ? "true" : "false");
+        toggleLoginPwBtn.title = show ? "\u0E0B\u0E48\u0E2D\u0E19\u0E23\u0E2B\u0E31\u0E2A\u0E1C\u0E48\u0E32\u0E19" : "\u0E41\u0E2A\u0E14\u0E07\u0E23\u0E2B\u0E31\u0E2A\u0E1C\u0E48\u0E32\u0E19";
+        if (loginPwEyeIcon) {
+          loginPwEyeIcon.innerHTML = show
+            ? '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>'
+            : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+        }
+        loginPwInput.focus();
+      });
+    }
+    const loginCardEl = optEl("loginCard");
+    if (loginCardEl) {
+      let loginCardReady = false;
+      loginCardEl.addEventListener("animationend", () => {
+        loginCardEl.style.animation = "none";
+        loginCardReady = true;
+      }, { once: true });
+      const canHoverTilt = () => window.innerWidth > 640 && (!window.matchMedia || window.matchMedia("(pointer: fine)").matches);
+      loginCardEl.addEventListener("mousemove", (evt) => {
+        if (!canHoverTilt()) return;
+        const rect = loginCardEl.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const relX = (evt.clientX - rect.left) / rect.width;
+        const relY = (evt.clientY - rect.top) / rect.height;
+        loginCardEl.style.setProperty("--spot-x", (relX * 100).toFixed(2) + "%");
+        loginCardEl.style.setProperty("--spot-y", (relY * 100).toFixed(2) + "%");
+        if (!loginCardReady) {
+          loginCardEl.style.animation = "none";
+          loginCardReady = true;
+        }
+        const maxDeg = 3.2;
+        const rotY = ((relX - 0.5) * 2 * maxDeg).toFixed(2);
+        const rotX = ((0.5 - relY) * 2 * maxDeg).toFixed(2);
+        loginCardEl.style.transform = `perspective(1000px) rotateX(${rotX}deg) rotateY(${rotY}deg) translateY(-2px)`;
+      });
+      loginCardEl.addEventListener("mouseleave", () => {
+        loginCardEl.style.transform = "";
+        loginCardEl.style.removeProperty("--spot-x");
+        loginCardEl.style.removeProperty("--spot-y");
+      });
+    }
     el("logoutBtn").addEventListener("click", () => {
       void logout();
     });

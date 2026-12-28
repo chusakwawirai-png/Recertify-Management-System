@@ -16,60 +16,91 @@
 <body>
 <!-- Login Screen -->
     <div id="loginContainer" class="login-container">
-        <div class="login-card">
-            <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 2rem;">
-                <img id="loginLogoImg"
-                     class="app-logo-img"
-                     src="/api/logo"
-                     data-default-logo="https://i.pinimg.com/1200x/aa/0f/2b/aa0f2bd873a441d87e92e4c408031307.jpg"
-                     alt="Logo" 
-                     style="width: 210px; height: 210px; border-radius: 50%; object-fit: cover; box-shadow: 0 12px 30px rgba(161, 107, 107, 0.4); margin-bottom: 1rem; border: 3px solid rgba(170, 60, 60, 0.9);">
-                <h1 style="
-  margin: 0;
-  color: #042964;
-  font-size: 1.6rem;
-  text-align: center;
-  font-family: 'Kanit', sans-serif;
-">
-  Certification System 2.0
-</h1>
+        <div class="login-bg-grid" aria-hidden="true"></div>
+        <div class="login-aurora orb-1" aria-hidden="true"></div>
+        <div class="login-aurora orb-2" aria-hidden="true"></div>
+        <div class="login-aurora orb-3" aria-hidden="true"></div>
+        <div class="login-particles" aria-hidden="true">
+            <span class="login-particle p1"></span>
+            <span class="login-particle p2"></span>
+            <span class="login-particle p3"></span>
+            <span class="login-particle p4"></span>
+            <span class="login-particle p5"></span>
+            <span class="login-particle p6"></span>
+        </div>
+        <div id="loginCard" class="login-card">
+            <div class="login-card-spotlight" aria-hidden="true"></div>
+            <div class="login-brand">
+                <div class="login-logo-stage">
+                    <div class="login-logo-glow" aria-hidden="true"></div>
+                    <div class="login-logo-orbit" aria-hidden="true"></div>
+                    <div class="login-logo-ring" aria-hidden="true"></div>
+                    <img id="loginLogoImg"
+                         class="app-logo-img"
+                         src="/api/logo"
+                         data-default-logo="https://i.pinimg.com/1200x/aa/0f/2b/aa0f2bd873a441d87e92e4c408031307.jpg"
+                         alt="Logo">
+                </div>
+                <h1 class="login-title">Certification System 2.0</h1>
+                <p class="login-subtitle">Tech Trainer Portal</p>
             </div>
             <div id="loginError" class="alert alert-error" style="display: none;"></div>
-                        <form id="setupForm" style="display: none;">
-                <div class="alert alert-success" style="margin-bottom: 1rem; font-size: 0.9rem;">
+            <form id="setupForm" style="display: none;">
+                <div class="alert alert-success" style="margin-bottom: 1rem; font-size: 0.86rem;">
                     ตั้งค่ารหัสผ่านผู้ดูแลระบบ (admin) ครั้งแรกสำหรับเซิร์ฟเวอร์ในเครื่องนี้
                 </div>
                 <div class="form-group">
                     <label for="setupFullName">Full Name</label>
-                    <input type="text" id="setupFullName" placeholder="Administrator" value="Administrator">
+                    <div class="login-input-wrap">
+                        <span class="login-input-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                        <input type="text" id="setupFullName" placeholder="Administrator" value="Administrator">
+                    </div>
                 </div>
                 <div class="form-group">
                     <label for="setupPassword">Admin Password (min 6 characters)</label>
-                    <input type="password" id="setupPassword" minlength="6" required>
+                    <div class="login-input-wrap">
+                        <span class="login-input-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+                        <input type="password" id="setupPassword" minlength="6" placeholder="••••••••" required>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label for="setupConfirmPassword">Confirm Password</label>
-                    <input type="password" id="setupConfirmPassword" minlength="6" required>
+                    <div class="login-input-wrap">
+                        <span class="login-input-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+                        <input type="password" id="setupConfirmPassword" minlength="6" placeholder="••••••••" required>
+                    </div>
                 </div>
-                <button type="submit" class="btn btn-full">
+                <button type="submit" class="login-submit-btn">
                     <span id="setupSpinner" class="loading" style="display: none;"></span>
-                    Create Admin &amp; Enter
+                    <span>Create Admin &amp; Enter</span>
+                    <span class="login-submit-arrow" aria-hidden="true">→</span>
                 </button>
             </form>
             <form id="loginForm">
                 <div class="form-group">
                     <label for="username">Username</label>
-                    <input type="text" id="username" required>
+                    <div class="login-input-wrap">
+                        <span class="login-input-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                        <input type="text" id="username" placeholder="Enter your username or E/N" autocomplete="username" required>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label for="password">Password</label>
-                    <input type="password" id="password" required>
+                    <div class="login-input-wrap">
+                        <span class="login-input-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+                        <input type="password" id="password" placeholder="Enter your password" autocomplete="current-password" required>
+                        <button type="button" id="toggleLoginPassword" class="login-pw-toggle" title="แสดง/ซ่อนรหัสผ่าน" aria-label="Show or hide password">
+                            <svg id="loginPwEyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                    </div>
                 </div>
-                <button type="submit" class="btn btn-full">
+                <button type="submit" class="login-submit-btn">
                     <span id="loginSpinner" class="loading" style="display: none;"></span>
-                    Login
+                    <span>Sign In</span>
+                    <span class="login-submit-arrow" aria-hidden="true">→</span>
                 </button>
             </form>
+            <div class="login-footer-note">UTAC Thai Limited • Recertification Management</div>
         </div>
     </div>
 
