@@ -267,7 +267,11 @@
                 <div class="card">
                     <div class="card-header">
                         <h2 class="card-title">Employee Management</h2>
-                        <div style="display: flex; gap: 0.5rem;">
+                        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                            <button type="button" id="allEditHistoryBtn" class="btn emp-page-history-btn" onclick="openAllEditHistoryModal()" title="ดูประวัติการแก้ไขพนักงานทั้งหมด">
+                                <span>🕘</span>
+                                <span>ประวัติการแก้ไข</span>
+                            </button>
                             <button id="updateDataBtn" class="btn btn-secondary">
                                 <span id="updateSpinner" class="loading" style="display: none;"></span>
                                 Update Data
@@ -1211,6 +1215,136 @@
             </div>
             <div class="emp-hist-footer">
                 <button type="button" class="company-action-btn primary" onclick="closeEmployeeEditHistoryModal()">← กลับไปหน้าแก้ไข</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- All Employees Edit History Modal -->
+    <div id="allEditHistoryModal" class="modal">
+        <div class="modal-content">
+            <div class="emp-hist-topbar">
+                <div class="emp-hist-head">
+                    <div class="emp-hist-avatar-fb" aria-hidden="true">🕘</div>
+                    <div style="min-width: 0;">
+                        <h3 class="emp-hist-title">
+                            <span>ประวัติการแก้ไขพนักงานทั้งหมด</span>
+                            <span id="allHistBadgeCount" class="ce-modal-badge recert">0 รายการ</span>
+                        </h3>
+                        <div class="emp-hist-sub">กรองตาม Supervisor, Expire Month, Line และ Site (เลือกได้หลายรายการ)</div>
+                    </div>
+                </div>
+                <button type="button" class="ce-modal-close" onclick="closeAllEditHistoryModal()" aria-label="Close">&times;</button>
+            </div>
+            <div class="all-hist-filters">
+                <div class="all-hist-filter-grid">
+                    <div class="all-hist-filter-group">
+                        <label>Supervisor</label>
+                        <select id="allHistSupervisorFilter" multiple style="display: none;"></select>
+                        <div class="multi-dropdown" data-multi-id="allHistSupervisorFilter" data-placeholder="All Supervisors" data-searchable="true">
+                            <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                <span class="multi-dropdown-label">All Supervisors</span>
+                                <span class="multi-dropdown-arrow">&#9662;</span>
+                            </button>
+                            <div class="multi-dropdown-menu">
+                                <div class="multi-dropdown-search-wrap">
+                                    <input type="text" class="multi-dropdown-search" placeholder="Search supervisor...">
+                                </div>
+                                <div class="multi-dropdown-actions">
+                                    <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                    <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                </div>
+                                <div class="multi-dropdown-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="all-hist-filter-group">
+                        <label>Expire Month</label>
+                        <select id="allHistExpireMonthFilter" multiple style="display: none;">
+                            <option value="1">Jan</option>
+                            <option value="2">Feb</option>
+                            <option value="3">Mar</option>
+                            <option value="4">Apr</option>
+                            <option value="5">May</option>
+                            <option value="6">Jun</option>
+                            <option value="7">Jul</option>
+                            <option value="8">Aug</option>
+                            <option value="9">Sep</option>
+                            <option value="10">Oct</option>
+                            <option value="11">Nov</option>
+                            <option value="12">Dec</option>
+                        </select>
+                        <div class="multi-dropdown" data-multi-id="allHistExpireMonthFilter" data-placeholder="All Months">
+                            <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                <span class="multi-dropdown-label">All Months</span>
+                                <span class="multi-dropdown-arrow">&#9662;</span>
+                            </button>
+                            <div class="multi-dropdown-menu">
+                                <div class="multi-dropdown-actions">
+                                    <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                    <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                </div>
+                                <div class="multi-dropdown-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="all-hist-filter-group">
+                        <label>Line</label>
+                        <select id="allHistLineFilter" multiple style="display: none;"></select>
+                        <div class="multi-dropdown" data-multi-id="allHistLineFilter" data-placeholder="All Lines" data-searchable="true">
+                            <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                <span class="multi-dropdown-label">All Lines</span>
+                                <span class="multi-dropdown-arrow">&#9662;</span>
+                            </button>
+                            <div class="multi-dropdown-menu">
+                                <div class="multi-dropdown-search-wrap">
+                                    <input type="text" class="multi-dropdown-search" placeholder="Search line...">
+                                </div>
+                                <div class="multi-dropdown-actions">
+                                    <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                    <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                </div>
+                                <div class="multi-dropdown-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="all-hist-filter-group">
+                        <label>Site</label>
+                        <select id="allHistSiteFilter" multiple style="display: none;"></select>
+                        <div class="multi-dropdown" data-multi-id="allHistSiteFilter" data-placeholder="All Sites">
+                            <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                <span class="multi-dropdown-label">All Sites</span>
+                                <span class="multi-dropdown-arrow">&#9662;</span>
+                            </button>
+                            <div class="multi-dropdown-menu">
+                                <div class="multi-dropdown-actions">
+                                    <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                    <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                </div>
+                                <div class="multi-dropdown-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="all-hist-toolbar-row">
+                    <div class="all-hist-search-wrap">
+                        <input type="text" id="allHistSearch" class="all-hist-search" placeholder="ค้นหา E/N, ชื่อพนักงาน, หรือชื่อผู้แก้ไข..." autocomplete="off">
+                    </div>
+                    <div class="all-hist-actions-right">
+                        <div class="emp-hist-tabs">
+                            <button type="button" class="emp-hist-tab active" data-all-hist-filter="edit">เฉพาะการแก้ไข (Edit)</button>
+                            <button type="button" class="emp-hist-tab" data-all-hist-filter="all">ทั้งหมด</button>
+                        </div>
+                        <button type="button" id="allHistClearBtn" class="all-hist-clear-btn">ล้างตัวกรอง</button>
+                    </div>
+                </div>
+            </div>
+            <div class="all-hist-body">
+                <div id="allHistSummaryBar" class="all-hist-summary-bar"></div>
+                <div id="allHistList" class="emp-hist-list"></div>
+            </div>
+            <div class="emp-hist-footer">
+                <div id="allHistPagination" class="all-hist-pagination"></div>
+                <button type="button" class="company-action-btn" onclick="closeAllEditHistoryModal()">ปิด</button>
             </div>
         </div>
     </div>

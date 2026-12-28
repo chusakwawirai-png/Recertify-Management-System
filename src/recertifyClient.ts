@@ -1731,12 +1731,19 @@ function initMultiDropdowns(): void {
   document.addEventListener('click', closeAllMultiDropdowns);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      const openInsideAllHist = document.querySelector('#allEditHistoryModal .multi-dropdown.open');
       closeAllMultiDropdowns();
+      if (openInsideAllHist) return;
       const alertModal = optEl<HTMLElement>('siteAlertModal');
       if (alertModal && alertModal.classList.contains('active')) closeSiteAlertModal();
       const empHistModal = optEl<HTMLElement>('employeeHistoryModal');
       if (empHistModal && empHistModal.classList.contains('active')) {
         closeEmployeeEditHistoryModal();
+        return;
+      }
+      const allHistModal = optEl<HTMLElement>('allEditHistoryModal');
+      if (allHistModal && allHistModal.classList.contains('active')) {
+        closeAllEditHistoryModal();
         return;
       }
       const ceSubModal = optEl<HTMLElement>('ceSubListModal');
@@ -2246,6 +2253,446 @@ function openEmployeeEditHistoryModal(): void {
 function closeEmployeeEditHistoryModal(): void {
   optEl<HTMLElement>('employeeHistoryModal')?.classList.remove('active');
   empHistoryTargetId = null;
+}
+
+interface AllHistEntry {
+  log: LogRecord;
+  emp: EmployeeRecord | null;
+  empId: string | null;
+  displayName: string;
+  displayEn: string;
+  supDisplay: string;
+  lineDisplay: string;
+  siteDisplay: string;
+  expDisplay: string;
+  expMonthDisplay: string;
+  supSet: Set<string>;
+  lineSet: Set<string>;
+  siteSet: Set<string>;
+  expMonthSet: Set<string>;
+}
+
+let allHistTypeFilter: 'edit' | 'all' = 'edit';
+let allHistPage = 1;
+const ALL_HIST_PAGE_SIZE = 30;
+const ALL_HIST_MONTH_NAMES = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function parseExpireMonthStr(val: unknown): string {
+  if (!val) return '';
+  const s = String(val).trim();
+  const isoMatch = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+  if (isoMatch) {
+    const m = parseInt(isoMatch[2], 10);
+    return m >= 1 && m <= 12 ? String(m) : '';
+  }
+  const slashMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s);
+  if (slashMatch) {
+    const m = parseInt(slashMatch[1], 10);
+    return m >= 1 && m <= 12 ? String(m) : '';
+  }
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) {
+    return String(d.getMonth() + 1);
+  }
+  return '';
+}
+
+function getAllHistMultiValues(selectId: string): string[] {
+  const select = optEl<HTMLSelectElement>(selectId);
+  if (!select) return [];
+  return Array.from(select.options)
+    .filter((o) => o.selected && o.value !== '')
+    .map((o) => o.value);
+}
+
+function buildAllHistEmpIndex(): {
+  byEn: Record<string, { id: string; emp: EmployeeRecord }>;
+  byName: Record<string, { id: string; emp: EmployeeRecord }>;
+} {
+  const byEn: Record<string, { id: string; emp: EmployeeRecord }> = Object.create(null);
+  const byName: Record<string, { id: string; emp: EmployeeRecord }> = Object.create(null);
+  Object.entries(employees || {}).forEach(([id, emp]) => {
+    if (!emp) return;
+    const en = String(ceGetLinkedEn(emp) || emp.en || emp.EN || '').trim().toUpperCase();
+    const name = String(ceGetLinkedName(emp) || emp.name || '').trim().toLowerCase();
+    if (en) {
+      if (!byEn[en] || (byEn[en].emp.deleted && !emp.deleted)) {
+        byEn[en] = { id, emp };
+      }
+    }
+    if (name) {
+      if (!byName[name] || (byName[name].emp.deleted && !emp.deleted)) {
+        byName[name] = { id, emp };
+      }
+    }
+  });
+  return { byEn, byName };
+}
+
+function setAllHistSelectOptions(selectId: string, values: string[]): void {
+  const select = optEl<HTMLSelectElement>(selectId);
+  if (!select) return;
+  const prevSelected = new Set(getAllHistMultiValues(selectId));
+  const uniqueSorted = [...new Set(values.map((v) => String(v || '').trim()).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b)
+  );
+  select.innerHTML = '';
+  uniqueSorted.forEach((val) => {
+    const opt = document.createElement('option');
+    opt.value = val;
+    opt.textContent = val;
+    if (prevSelected.has(val)) opt.selected = true;
+    select.appendChild(opt);
+  });
+  syncMultiDropdown(selectId);
+}
+
+function populateAllHistFilterOptions(): void {
+  const sups: string[] = [];
+  const lines: string[] = [];
+  const sites: string[] = [];
+  Object.values(employees || {}).forEach((emp) => {
+    if (!emp) return;
+    const s = ceGetLinkedSupervisor(emp);
+    const l = emp.line || emp.Line || '';
+    const st = emp.site || '';
+    if (s) sups.push(s);
+    if (l) lines.push(l);
+    if (st) sites.push(st);
+  });
+  Object.values(logs || {}).forEach((log) => {
+    if (!log?.changes) return;
+    const ch = log.changes;
+    if (ch.supervisor) {
+      if (ch.supervisor.from) sups.push(String(ch.supervisor.from));
+      if (ch.supervisor.to) sups.push(String(ch.supervisor.to));
+    }
+    if (ch.line) {
+      if (ch.line.from) lines.push(String(ch.line.from));
+      if (ch.line.to) lines.push(String(ch.line.to));
+    }
+    if (ch.site) {
+      if (ch.site.from) sites.push(String(ch.site.from));
+      if (ch.site.to) sites.push(String(ch.site.to));
+    }
+  });
+  setAllHistSelectOptions('allHistSupervisorFilter', sups);
+  setAllHistSelectOptions('allHistLineFilter', lines);
+  setAllHistSelectOptions('allHistSiteFilter', sites);
+  syncMultiDropdown('allHistExpireMonthFilter');
+}
+
+function collectAllHistEntries(): AllHistEntry[] {
+  const idx = buildAllHistEmpIndex();
+  const entries: AllHistEntry[] = [];
+  Object.values(logs || {}).forEach((log) => {
+    if (!log?.type || !EMP_HIST_ALLOWED_TYPES[log.type]) return;
+    const p = (log.payload || {}) as Record<string, unknown>;
+    const ch = log.changes || {};
+    const logEn = String(p.EN || p.en || '').trim().toUpperCase();
+    const logName = String(p.employee || '').trim();
+    const fromEn = ch.en?.from ? String(ch.en.from).trim().toUpperCase() : '';
+    const toEn = ch.en?.to ? String(ch.en.to).trim().toUpperCase() : '';
+    let matched: { id: string; emp: EmployeeRecord } | null = null;
+    if (logEn && idx.byEn[logEn]) matched = idx.byEn[logEn];
+    else if (toEn && idx.byEn[toEn]) matched = idx.byEn[toEn];
+    else if (fromEn && idx.byEn[fromEn]) matched = idx.byEn[fromEn];
+    else if (logName && idx.byName[logName.toLowerCase()]) matched = idx.byName[logName.toLowerCase()];
+    const emp = matched ? matched.emp : null;
+    const empId = matched ? matched.id : null;
+    const displayName = emp ? ceGetLinkedName(emp) || emp.name || logName || '-' : logName || '-';
+    const displayEn = emp ? ceGetLinkedEn(emp) || emp.en || emp.EN || logEn || '-' : logEn || '-';
+    const supVal = emp ? ceGetLinkedSupervisor(emp) || '' : '';
+    const lineVal = emp ? String(emp.line || emp.Line || '') : '';
+    const siteVal = emp ? String(emp.site || '') : '';
+    const expVal = emp ? String(emp.expire || '') : '';
+    const supSet = new Set<string>();
+    if (supVal) supSet.add(supVal.trim().toLowerCase());
+    if (ch.supervisor?.from) supSet.add(String(ch.supervisor.from).trim().toLowerCase());
+    if (ch.supervisor?.to) supSet.add(String(ch.supervisor.to).trim().toLowerCase());
+    const lineSet = new Set<string>();
+    if (lineVal) lineSet.add(lineVal.trim().toLowerCase());
+    if (ch.line?.from) lineSet.add(String(ch.line.from).trim().toLowerCase());
+    if (ch.line?.to) lineSet.add(String(ch.line.to).trim().toLowerCase());
+    const siteSet = new Set<string>();
+    if (siteVal) siteSet.add(siteVal.trim().toLowerCase());
+    if (ch.site?.from) siteSet.add(String(ch.site.from).trim().toLowerCase());
+    if (ch.site?.to) siteSet.add(String(ch.site.to).trim().toLowerCase());
+    const expMonthSet = new Set<string>();
+    const curM = parseExpireMonthStr(expVal);
+    if (curM) expMonthSet.add(curM);
+    if (ch.expire?.from) {
+      const fm = parseExpireMonthStr(ch.expire.from);
+      if (fm) expMonthSet.add(fm);
+    }
+    if (ch.expire?.to) {
+      const tm = parseExpireMonthStr(ch.expire.to);
+      if (tm) expMonthSet.add(tm);
+    }
+    entries.push({
+      log,
+      emp,
+      empId,
+      displayName,
+      displayEn,
+      supDisplay: supVal || (ch.supervisor?.to ? String(ch.supervisor.to) : ''),
+      lineDisplay: lineVal || (ch.line?.to ? String(ch.line.to) : ''),
+      siteDisplay: siteVal || (ch.site?.to ? String(ch.site.to) : ''),
+      expDisplay: expVal || (ch.expire?.to ? String(ch.expire.to) : ''),
+      expMonthDisplay: curM || (ch.expire?.to ? parseExpireMonthStr(ch.expire.to) : ''),
+      supSet,
+      lineSet,
+      siteSet,
+      expMonthSet,
+    });
+  });
+  entries.sort((a, b) => Number(b.log.at || 0) - Number(a.log.at || 0));
+  return entries;
+}
+
+function renderAllEditHistoryModal(): void {
+  const listEl = optEl<HTMLElement>('allHistList');
+  const badgeEl = optEl<HTMLElement>('allHistBadgeCount');
+  const summaryEl = optEl<HTMLElement>('allHistSummaryBar');
+  const pagEl = optEl<HTMLElement>('allHistPagination');
+  if (!listEl) return;
+  const selSups = getAllHistMultiValues('allHistSupervisorFilter').map((v) => v.toLowerCase());
+  const selMonths = getAllHistMultiValues('allHistExpireMonthFilter');
+  const selLines = getAllHistMultiValues('allHistLineFilter').map((v) => v.toLowerCase());
+  const selSites = getAllHistMultiValues('allHistSiteFilter').map((v) => v.toLowerCase());
+  const searchEl = optEl<HTMLInputElement>('allHistSearch');
+  const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
+  document.querySelectorAll<HTMLButtonElement>('[data-all-hist-filter]').forEach((btn) => {
+    btn.classList.toggle('active', btn.getAttribute('data-all-hist-filter') === allHistTypeFilter);
+  });
+  const allEntries = collectAllHistEntries();
+  const totalEditAll = allEntries.filter((e) => e.log.type === 'EDIT').length;
+  const filtered = allEntries.filter((item) => {
+    if (allHistTypeFilter === 'edit' && item.log.type !== 'EDIT') return false;
+    if (selSups.length > 0 && !selSups.some((s) => item.supSet.has(s))) return false;
+    if (selMonths.length > 0 && !selMonths.some((m) => item.expMonthSet.has(m))) return false;
+    if (selLines.length > 0 && !selLines.some((l) => item.lineSet.has(l))) return false;
+    if (selSites.length > 0 && !selSites.some((st) => item.siteSet.has(st))) return false;
+    if (q) {
+      const actorId = String(item.log.by || '');
+      const actorName = users && users[actorId]?.fullName ? users[actorId].fullName : '';
+      let chText = '';
+      if (item.log.changes) {
+        Object.entries(item.log.changes).forEach(([fk, ch]) => {
+          chText += ` ${fk} ${ch?.from ?? ''} ${ch?.to ?? ''}`;
+        });
+      }
+      const hay =
+        `${item.displayEn} ${item.displayName} ${actorId} ${actorName} ${item.supDisplay} ${item.lineDisplay} ${item.siteDisplay}${chText}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  if (badgeEl) badgeEl.textContent = `${filtered.length} รายการ`;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / ALL_HIST_PAGE_SIZE));
+  if (allHistPage > totalPages) allHistPage = totalPages;
+  if (allHistPage < 1) allHistPage = 1;
+  const startIdx = (allHistPage - 1) * ALL_HIST_PAGE_SIZE;
+  const pageItems = filtered.slice(startIdx, startIdx + ALL_HIST_PAGE_SIZE);
+  if (summaryEl) {
+    const showingText =
+      filtered.length > 0
+        ? `แสดง ${startIdx + 1}–${startIdx + pageItems.length} จาก ${filtered.length} รายการ`
+        : 'ไม่พบรายการที่ตรงกับตัวกรอง';
+    summaryEl.innerHTML = `<span>${escapeHtml(showingText)}</span><span>ทั้งหมดในระบบ: Edit ${totalEditAll} ครั้ง • รวม ${allEntries.length} รายการ</span>`;
+  }
+  listEl.innerHTML = '';
+  if (pageItems.length === 0) {
+    listEl.innerHTML = `<div class="emp-hist-empty"><div class="emp-hist-empty-icon">📭</div><div style="font-weight:700;color:#334155;">ไม่พบประวัติการแก้ไขที่ตรงกับเงื่อนไขที่เลือก</div><div style="font-size:0.78rem;margin-top:0.25rem;">ลองล้างหรือเปลี่ยนตัวกรอง Supervisor, Expire Month, Line หรือ Site</div></div>`;
+  } else {
+    const canEdit = hasPermission('edit_employee');
+    pageItems.forEach((item) => {
+      const log = item.log;
+      const t = String(log.type || '').toUpperCase();
+      const tClass = `t-${t.toLowerCase()}`;
+      const card = document.createElement('div');
+      card.className = `emp-hist-item ${tClass}`;
+      const empRow = document.createElement('div');
+      empRow.className = 'all-hist-emp-row';
+      const ident = document.createElement('div');
+      ident.className = 'all-hist-emp-ident';
+      const initials = ceGetInitials(item.displayName, item.displayEn);
+      const safePic = item.emp ? sanitizeImageUrl(item.emp.picture || '', '') : '';
+      if (safePic) {
+        const img = document.createElement('img');
+        img.className = 'all-hist-avatar';
+        img.src = safePic;
+        img.alt = item.displayName;
+        img.loading = 'lazy';
+        img.referrerPolicy = 'no-referrer';
+        ceAttachAvatarFallback(img, initials, 'all-hist-avatar-fb');
+        ident.appendChild(img);
+      } else {
+        const fb = document.createElement('div');
+        fb.className = 'all-hist-avatar-fb';
+        fb.textContent = initials;
+        ident.appendChild(fb);
+      }
+      const infoBox = document.createElement('div');
+      infoBox.style.minWidth = '0';
+      const nameLine = document.createElement('div');
+      nameLine.className = 'all-hist-emp-name';
+      nameLine.innerHTML = `<span>${escapeHtml(item.displayName)}</span><span class="all-hist-en-chip">E/N ${escapeHtml(item.displayEn)}</span>`;
+      infoBox.appendChild(nameLine);
+      const chipsHtml: string[] = [];
+      if (item.supDisplay) chipsHtml.push(`<span class="all-hist-chip">Sup: ${escapeHtml(item.supDisplay)}</span>`);
+      if (item.lineDisplay) chipsHtml.push(`<span class="all-hist-chip">Line: ${escapeHtml(item.lineDisplay)}</span>`);
+      if (item.siteDisplay) chipsHtml.push(`<span class="all-hist-chip">Site: ${escapeHtml(item.siteDisplay)}</span>`);
+      if (item.expDisplay) {
+        const mLabel = item.expMonthDisplay
+          ? ` (${ALL_HIST_MONTH_NAMES[parseInt(item.expMonthDisplay, 10)] || ''})`
+          : '';
+        chipsHtml.push(
+          `<span class="all-hist-chip is-expire">Expire: ${escapeHtml(item.expDisplay)}${escapeHtml(mLabel)}</span>`
+        );
+      }
+      if (chipsHtml.length > 0) {
+        const chipsWrap = document.createElement('div');
+        chipsWrap.className = 'all-hist-meta-chips';
+        chipsWrap.innerHTML = chipsHtml.join('');
+        infoBox.appendChild(chipsWrap);
+      }
+      ident.appendChild(infoBox);
+      empRow.appendChild(ident);
+      const rightMeta = document.createElement('div');
+      rightMeta.className = 'emp-hist-item-left';
+      const actorId = String(log.by || '-');
+      const actorObj = users && users[actorId] ? users[actorId] : null;
+      const actorLabel = actorObj?.fullName ? `${actorId} (${actorObj.fullName})` : actorId;
+      const timeStr = log.at ? formatTimestamp(log.at) : '-';
+      rightMeta.innerHTML = `<span class="emp-hist-badge ${escapeHtml(tClass)}">${escapeHtml(t)}</span><span class="emp-hist-by">โดย ${escapeHtml(actorLabel)}</span><span class="emp-hist-time">🕒 ${escapeHtml(timeStr)}</span>`;
+      if (canEdit && item.empId && item.emp && !item.emp.deleted) {
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'all-hist-edit-link';
+        editBtn.textContent = '✏️ แก้ไข';
+        const targetId = item.empId;
+        editBtn.addEventListener('click', () => {
+          closeAllEditHistoryModal();
+          editEmployee(targetId);
+        });
+        rightMeta.appendChild(editBtn);
+      }
+      empRow.appendChild(rightMeta);
+      card.appendChild(empRow);
+      const bodyDiv = document.createElement('div');
+      if (log.changes && Object.keys(log.changes).length > 0) {
+        const rowsHtml = Object.entries(log.changes)
+          .map(([field, change]) => {
+            const label = EMP_HIST_FIELD_LABELS[field] || field.charAt(0).toUpperCase() + field.slice(1);
+            const oldDisp = formatEmpHistValDisplay(field, change?.from ?? '');
+            const newDisp = formatEmpHistValDisplay(field, change?.to ?? '');
+            const oldTitle = oldDisp.title ? ` title="${escapeHtml(oldDisp.title)}"` : '';
+            const newTitle = newDisp.title ? ` title="${escapeHtml(newDisp.title)}"` : '';
+            return `<div class="emp-hist-diff-row">
+              <div class="emp-hist-field">${escapeHtml(label)}</div>
+              <div class="emp-hist-vals">
+                <span class="emp-hist-old"${oldTitle}>${escapeHtml(oldDisp.text)}</span>
+                <span class="emp-hist-arrow">→</span>
+                <span class="emp-hist-new"${newTitle}>${escapeHtml(newDisp.text)}</span>
+              </div>
+            </div>`;
+          })
+          .join('');
+        bodyDiv.className = 'emp-hist-changes';
+        bodyDiv.innerHTML = rowsHtml;
+      } else if (t === 'EDIT') {
+        bodyDiv.className = 'emp-hist-note';
+        bodyDiv.textContent = 'ไม่มีการเปลี่ยนแปลงค่าข้อมูล';
+      } else {
+        bodyDiv.className = 'emp-hist-note';
+        bodyDiv.textContent = EMP_HIST_TYPE_NOTES[t] || t;
+      }
+      card.appendChild(bodyDiv);
+      listEl.appendChild(card);
+    });
+  }
+  if (pagEl) {
+    pagEl.innerHTML = '';
+    if (totalPages > 1) {
+      const prevBtn = document.createElement('button');
+      prevBtn.type = 'button';
+      prevBtn.className = 'all-hist-page-btn';
+      prevBtn.textContent = '‹ ก่อนหน้า';
+      prevBtn.disabled = allHistPage <= 1;
+      prevBtn.addEventListener('click', () => {
+        allHistPage--;
+        renderAllEditHistoryModal();
+        const b = document.querySelector<HTMLElement>('#allEditHistoryModal .all-hist-body');
+        if (b) b.scrollTop = 0;
+      });
+      pagEl.appendChild(prevBtn);
+      const startP = Math.max(1, allHistPage - 2);
+      const endP = Math.min(totalPages, startP + 4);
+      for (let pNum = startP; pNum <= endP; pNum++) {
+        const pBtn = document.createElement('button');
+        pBtn.type = 'button';
+        pBtn.className = `all-hist-page-btn${pNum === allHistPage ? ' active' : ''}`;
+        pBtn.textContent = String(pNum);
+        const targetP = pNum;
+        pBtn.addEventListener('click', () => {
+          allHistPage = targetP;
+          renderAllEditHistoryModal();
+          const b = document.querySelector<HTMLElement>('#allEditHistoryModal .all-hist-body');
+          if (b) b.scrollTop = 0;
+        });
+        pagEl.appendChild(pBtn);
+      }
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'all-hist-page-btn';
+      nextBtn.textContent = 'ถัดไป ›';
+      nextBtn.disabled = allHistPage >= totalPages;
+      nextBtn.addEventListener('click', () => {
+        allHistPage++;
+        renderAllEditHistoryModal();
+        const b = document.querySelector<HTMLElement>('#allEditHistoryModal .all-hist-body');
+        if (b) b.scrollTop = 0;
+      });
+      pagEl.appendChild(nextBtn);
+    }
+  }
+}
+
+function clearAllEditHistoryFilters(): void {
+  ['allHistSupervisorFilter', 'allHistExpireMonthFilter', 'allHistLineFilter', 'allHistSiteFilter'].forEach((id) => {
+    const sel = optEl<HTMLSelectElement>(id);
+    if (sel) {
+      Array.from(sel.options).forEach((o) => {
+        o.selected = false;
+      });
+    }
+    const searchIn = document.querySelector<HTMLInputElement>(
+      `.multi-dropdown[data-multi-id="${id}"] .multi-dropdown-search`
+    );
+    if (searchIn) searchIn.value = '';
+    syncMultiDropdown(id);
+  });
+  const searchEl = optEl<HTMLInputElement>('allHistSearch');
+  if (searchEl) searchEl.value = '';
+  allHistPage = 1;
+  renderAllEditHistoryModal();
+}
+
+function openAllEditHistoryModal(): void {
+  const modal = optEl<HTMLElement>('allEditHistoryModal');
+  if (!modal) return;
+  populateAllHistFilterOptions();
+  allHistPage = 1;
+  renderAllEditHistoryModal();
+  const bodyEl = modal.querySelector<HTMLElement>('.all-hist-body');
+  if (bodyEl) bodyEl.scrollTop = 0;
+  modal.classList.add('active');
+}
+
+function closeAllEditHistoryModal(): void {
+  closeAllMultiDropdowns();
+  optEl<HTMLElement>('allEditHistoryModal')?.classList.remove('active');
 }
 
 // Expire page
@@ -3901,6 +4348,8 @@ export function initRecertifyApp(): void {
     closeEmployeeModal,
     openEmployeeEditHistoryModal,
     closeEmployeeEditHistoryModal,
+    openAllEditHistoryModal,
+    closeAllEditHistoryModal,
     clearEmployeeForm,
     updateRecertificationType,
     updateStartDateOption,
@@ -3938,6 +4387,31 @@ export function initRecertifyApp(): void {
       empHistoryFilter = btn.getAttribute('data-emp-hist-filter') === 'edit' ? 'edit' : 'all';
       renderEmployeeEditHistoryModal();
     });
+  });
+
+  const allHistModalEl = optEl<HTMLElement>('allEditHistoryModal');
+  allHistModalEl?.addEventListener('click', (e) => {
+    if (e.target === allHistModalEl) closeAllEditHistoryModal();
+  });
+  ['allHistSupervisorFilter', 'allHistExpireMonthFilter', 'allHistLineFilter', 'allHistSiteFilter'].forEach((id) => {
+    optEl<HTMLSelectElement>(id)?.addEventListener('change', () => {
+      allHistPage = 1;
+      renderAllEditHistoryModal();
+    });
+  });
+  optEl<HTMLInputElement>('allHistSearch')?.addEventListener('input', () => {
+    allHistPage = 1;
+    renderAllEditHistoryModal();
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-all-hist-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      allHistTypeFilter = btn.getAttribute('data-all-hist-filter') === 'all' ? 'all' : 'edit';
+      allHistPage = 1;
+      renderAllEditHistoryModal();
+    });
+  });
+  optEl<HTMLButtonElement>('allHistClearBtn')?.addEventListener('click', () => {
+    clearAllEditHistoryFilters();
   });
 
   initCompanyEmployeesUI();

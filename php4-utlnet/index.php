@@ -4060,6 +4060,342 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             }
         }
 
+        /* Employees Page: All Edit History Button & Modal */
+        .emp-page-history-btn {
+            background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+            color: #fff;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            white-space: nowrap;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+        }
+
+        .emp-page-history-btn:hover {
+            background: linear-gradient(135deg, #4338ca 0%, #4f46e5 100%);
+            box-shadow: 0 6px 16px rgba(79, 70, 229, 0.36);
+        }
+
+        #allEditHistoryModal {
+            z-index: 1150;
+        }
+
+        #allEditHistoryModal .modal-content {
+            max-width: 1080px;
+            width: 95%;
+            max-height: 90vh;
+            padding: 0;
+            border-radius: 20px;
+            overflow: visible;
+            display: flex;
+            flex-direction: column;
+            border: none;
+            box-shadow: 0 30px 80px rgba(15, 23, 42, 0.38);
+            animation: modalPopIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        #allEditHistoryModal .emp-hist-topbar {
+            border-radius: 20px 20px 0 0;
+        }
+
+        .all-hist-filters {
+            padding: 0.88rem 1.2rem 0.78rem;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            flex-shrink: 0;
+            position: relative;
+            z-index: 20;
+        }
+
+        .all-hist-filter-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 0.7rem;
+            margin-bottom: 0.68rem;
+        }
+
+        .all-hist-filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.28rem;
+            min-width: 0;
+        }
+
+        .all-hist-filter-group label {
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: #475569;
+            letter-spacing: 0.01em;
+        }
+
+        .all-hist-filter-group .multi-dropdown {
+            width: 100%;
+            min-width: 0;
+        }
+
+        .all-hist-filter-group .multi-dropdown-toggle {
+            width: 100%;
+            min-height: 36px;
+            font-size: 0.8rem;
+        }
+
+        .all-hist-filter-group:last-child .multi-dropdown-menu {
+            left: auto;
+            right: 0;
+        }
+
+        .all-hist-toolbar-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .all-hist-search-wrap {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            flex: 1 1 260px;
+            min-width: 0;
+        }
+
+        .all-hist-search {
+            flex: 1;
+            min-width: 0;
+            padding: 0.44rem 0.78rem;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            font-size: 0.82rem;
+            background: #f8fafc;
+            color: #0f172a;
+            outline: none;
+            transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+        }
+
+        .all-hist-search:focus {
+            background: #fff;
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+        }
+
+        .all-hist-actions-right {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .all-hist-clear-btn {
+            padding: 0.38rem 0.76rem;
+            border-radius: 9px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            color: #475569;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.16s ease;
+            white-space: nowrap;
+        }
+
+        .all-hist-clear-btn:hover {
+            background: #e2e8f0;
+            color: #1e293b;
+        }
+
+        .all-hist-body {
+            padding: 0.85rem 1.2rem 1rem;
+            background: #f8fafc;
+            flex: 1 1 auto;
+            min-height: 220px;
+            overflow-y: auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        .all-hist-summary-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.7rem;
+            font-size: 0.79rem;
+            font-weight: 600;
+            color: #64748b;
+        }
+
+        .all-hist-emp-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.65rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.44rem;
+        }
+
+        .all-hist-emp-ident {
+            display: flex;
+            align-items: center;
+            gap: 0.58rem;
+            min-width: 0;
+        }
+
+        .all-hist-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            object-fit: cover;
+            object-position: top center;
+            border: 1.5px solid #cbd5e1;
+            background: #f1f5f9;
+            flex-shrink: 0;
+        }
+
+        .all-hist-avatar-fb {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+            color: #3730a3;
+            font-weight: 800;
+            font-size: 0.8rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .all-hist-emp-name {
+            font-size: 0.88rem;
+            font-weight: 800;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+        }
+
+        .all-hist-en-chip {
+            padding: 0.08rem 0.42rem;
+            border-radius: 6px;
+            background: #eef2ff;
+            color: #3730a3;
+            border: 1px solid #c7d2fe;
+            font-size: 0.72rem;
+            font-weight: 800;
+        }
+
+        .all-hist-meta-chips {
+            display: flex;
+            align-items: center;
+            gap: 0.34rem;
+            flex-wrap: wrap;
+            margin-top: 0.16rem;
+        }
+
+        .all-hist-chip {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.08rem 0.42rem;
+            border-radius: 6px;
+            background: #f1f5f9;
+            color: #475569;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+
+        .all-hist-chip.is-expire {
+            background: #fffbeb;
+            color: #92400e;
+            border: 1px solid #fde68a;
+        }
+
+        .all-hist-edit-link {
+            padding: 0.24rem 0.56rem;
+            border-radius: 8px;
+            border: 1px solid #c7d2fe;
+            background: #eef2ff;
+            color: #4338ca;
+            font-size: 0.72rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.15s ease;
+        }
+
+        .all-hist-edit-link:hover {
+            background: #4f46e5;
+            border-color: #4f46e5;
+            color: #fff;
+        }
+
+        #allEditHistoryModal .emp-hist-footer {
+            border-radius: 0 0 20px 20px;
+            justify-content: space-between;
+            flex-wrap: wrap;
+        }
+
+        .all-hist-pagination {
+            display: flex;
+            align-items: center;
+            gap: 0.36rem;
+            flex-wrap: wrap;
+        }
+
+        .all-hist-page-btn {
+            padding: 0.28rem 0.62rem;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            background: #fff;
+            color: #334155;
+            font-size: 0.76rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .all-hist-page-btn:hover:not(:disabled) {
+            border-color: #6366f1;
+            color: #4f46e5;
+            background: #eef2ff;
+        }
+
+        .all-hist-page-btn.active {
+            background: #4f46e5;
+            border-color: #4f46e5;
+            color: #fff;
+        }
+
+        .all-hist-page-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        @media (max-width: 900px) {
+            .all-hist-filter-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .all-hist-filter-group:nth-child(2n) .multi-dropdown-menu {
+                left: auto;
+                right: 0;
+            }
+        }
+
+        @media (max-width: 560px) {
+            .all-hist-filter-grid {
+                grid-template-columns: 1fr;
+            }
+            .all-hist-filter-group .multi-dropdown-menu,
+            .all-hist-filter-group:last-child .multi-dropdown-menu {
+                left: 0;
+                right: 0;
+                max-width: 100%;
+                min-width: 0;
+            }
+        }
+
         .close-btn {
             background: rgba(255, 255, 255, 0.2);
             border: none;
@@ -6017,7 +6353,11 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 <div class="card">
                     <div class="card-header">
                         <h2 class="card-title">Employee Management</h2>
-                        <div style="display: flex; gap: 0.5rem;">
+                        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                            <button type="button" id="allEditHistoryBtn" class="btn emp-page-history-btn" onclick="openAllEditHistoryModal()" title="ดูประวัติการแก้ไขพนักงานทั้งหมด">
+                                <span>🕘</span>
+                                <span>ประวัติการแก้ไข</span>
+                            </button>
                             <button id="updateDataBtn" class="btn btn-secondary">
                                 <span id="updateSpinner" class="loading" style="display: none;"></span>
                                 Update Data
@@ -6961,6 +7301,136 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             </div>
             <div class="emp-hist-footer">
                 <button type="button" class="company-action-btn primary" onclick="closeEmployeeEditHistoryModal()">← กลับไปหน้าแก้ไข</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- All Employees Edit History Modal -->
+    <div id="allEditHistoryModal" class="modal">
+        <div class="modal-content">
+            <div class="emp-hist-topbar">
+                <div class="emp-hist-head">
+                    <div class="emp-hist-avatar-fb" aria-hidden="true">🕘</div>
+                    <div style="min-width: 0;">
+                        <h3 class="emp-hist-title">
+                            <span>ประวัติการแก้ไขพนักงานทั้งหมด</span>
+                            <span id="allHistBadgeCount" class="ce-modal-badge recert">0 รายการ</span>
+                        </h3>
+                        <div class="emp-hist-sub">กรองตาม Supervisor, Expire Month, Line และ Site (เลือกได้หลายรายการ)</div>
+                    </div>
+                </div>
+                <button type="button" class="ce-modal-close" onclick="closeAllEditHistoryModal()" aria-label="Close">&times;</button>
+            </div>
+            <div class="all-hist-filters">
+                <div class="all-hist-filter-grid">
+                    <div class="all-hist-filter-group">
+                        <label>Supervisor</label>
+                        <select id="allHistSupervisorFilter" multiple style="display: none;"></select>
+                        <div class="multi-dropdown" data-multi-id="allHistSupervisorFilter" data-placeholder="All Supervisors" data-searchable="true">
+                            <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                <span class="multi-dropdown-label">All Supervisors</span>
+                                <span class="multi-dropdown-arrow">&#9662;</span>
+                            </button>
+                            <div class="multi-dropdown-menu">
+                                <div class="multi-dropdown-search-wrap">
+                                    <input type="text" class="multi-dropdown-search" placeholder="Search supervisor...">
+                                </div>
+                                <div class="multi-dropdown-actions">
+                                    <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                    <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                </div>
+                                <div class="multi-dropdown-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="all-hist-filter-group">
+                        <label>Expire Month</label>
+                        <select id="allHistExpireMonthFilter" multiple style="display: none;">
+                            <option value="1">Jan</option>
+                            <option value="2">Feb</option>
+                            <option value="3">Mar</option>
+                            <option value="4">Apr</option>
+                            <option value="5">May</option>
+                            <option value="6">Jun</option>
+                            <option value="7">Jul</option>
+                            <option value="8">Aug</option>
+                            <option value="9">Sep</option>
+                            <option value="10">Oct</option>
+                            <option value="11">Nov</option>
+                            <option value="12">Dec</option>
+                        </select>
+                        <div class="multi-dropdown" data-multi-id="allHistExpireMonthFilter" data-placeholder="All Months">
+                            <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                <span class="multi-dropdown-label">All Months</span>
+                                <span class="multi-dropdown-arrow">&#9662;</span>
+                            </button>
+                            <div class="multi-dropdown-menu">
+                                <div class="multi-dropdown-actions">
+                                    <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                    <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                </div>
+                                <div class="multi-dropdown-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="all-hist-filter-group">
+                        <label>Line</label>
+                        <select id="allHistLineFilter" multiple style="display: none;"></select>
+                        <div class="multi-dropdown" data-multi-id="allHistLineFilter" data-placeholder="All Lines" data-searchable="true">
+                            <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                <span class="multi-dropdown-label">All Lines</span>
+                                <span class="multi-dropdown-arrow">&#9662;</span>
+                            </button>
+                            <div class="multi-dropdown-menu">
+                                <div class="multi-dropdown-search-wrap">
+                                    <input type="text" class="multi-dropdown-search" placeholder="Search line...">
+                                </div>
+                                <div class="multi-dropdown-actions">
+                                    <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                    <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                </div>
+                                <div class="multi-dropdown-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="all-hist-filter-group">
+                        <label>Site</label>
+                        <select id="allHistSiteFilter" multiple style="display: none;"></select>
+                        <div class="multi-dropdown" data-multi-id="allHistSiteFilter" data-placeholder="All Sites">
+                            <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                <span class="multi-dropdown-label">All Sites</span>
+                                <span class="multi-dropdown-arrow">&#9662;</span>
+                            </button>
+                            <div class="multi-dropdown-menu">
+                                <div class="multi-dropdown-actions">
+                                    <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                    <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                </div>
+                                <div class="multi-dropdown-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="all-hist-toolbar-row">
+                    <div class="all-hist-search-wrap">
+                        <input type="text" id="allHistSearch" class="all-hist-search" placeholder="ค้นหา E/N, ชื่อพนักงาน, หรือชื่อผู้แก้ไข..." autocomplete="off">
+                    </div>
+                    <div class="all-hist-actions-right">
+                        <div class="emp-hist-tabs">
+                            <button type="button" class="emp-hist-tab active" data-all-hist-filter="edit">เฉพาะการแก้ไข (Edit)</button>
+                            <button type="button" class="emp-hist-tab" data-all-hist-filter="all">ทั้งหมด</button>
+                        </div>
+                        <button type="button" id="allHistClearBtn" class="all-hist-clear-btn">ล้างตัวกรอง</button>
+                    </div>
+                </div>
+            </div>
+            <div class="all-hist-body">
+                <div id="allHistSummaryBar" class="all-hist-summary-bar"></div>
+                <div id="allHistList" class="emp-hist-list"></div>
+            </div>
+            <div class="emp-hist-footer">
+                <div id="allHistPagination" class="all-hist-pagination"></div>
+                <button type="button" class="company-action-btn" onclick="closeAllEditHistoryModal()">ปิด</button>
             </div>
         </div>
     </div>
