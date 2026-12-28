@@ -340,6 +340,7 @@ function updateUIBasedOnRole(): void {
   }
 
   updateTableActionButtons();
+  window.requestAnimationFrame(() => updateNavTabIndicator(true));
 }
 
 function renderMenuPermissionsTable(): void {
@@ -3486,6 +3487,62 @@ function closeUserModal(): void {
   editingUser = null;
 }
 
+const NAV_TAB_THEMES: Record<string, { grad: string; glow: string }> = {
+  dashboard: { grad: 'linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%)', glow: 'rgba(37, 99, 235, 0.48)' },
+  employees: { grad: 'linear-gradient(135deg, #6d28d9 0%, #8b5cf6 100%)', glow: 'rgba(124, 58, 237, 0.48)' },
+  expire: { grad: 'linear-gradient(135deg, #c2410c 0%, #f59e0b 100%)', glow: 'rgba(234, 88, 12, 0.48)' },
+  logs: { grad: 'linear-gradient(135deg, #0e7490 0%, #06b6d4 100%)', glow: 'rgba(8, 145, 178, 0.48)' },
+  users: { grad: 'linear-gradient(135deg, #9d174d 0%, #db2777 100%)', glow: 'rgba(190, 24, 93, 0.48)' },
+  company: { grad: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)', glow: 'rgba(79, 70, 229, 0.48)' },
+};
+
+function updateNavTabIndicator(immediate = false): void {
+  const nav = optEl<HTMLElement>('mainNavTabs') || document.querySelector<HTMLElement>('.nav-tabs');
+  const indicator = optEl<HTMLElement>('navTabIndicator');
+  if (!nav || !indicator) return;
+  const activeTab = nav.querySelector<HTMLElement>('.nav-tab.active');
+  if (!activeTab || activeTab.style.display === 'none' || activeTab.offsetWidth === 0) {
+    indicator.style.opacity = '0';
+    return;
+  }
+  const pageKey = activeTab.getAttribute('data-page') || 'dashboard';
+  const theme = NAV_TAB_THEMES[pageKey] || NAV_TAB_THEMES.dashboard;
+  if (immediate) {
+    indicator.style.transition = 'none';
+  }
+  indicator.style.transform = `translateX(${activeTab.offsetLeft}px)`;
+  indicator.style.width = `${activeTab.offsetWidth}px`;
+  indicator.style.background = theme.grad;
+  indicator.style.boxShadow = `0 6px 18px -4px ${theme.glow}, inset 0 1px 0 rgba(255, 255, 255, 0.32)`;
+  indicator.style.opacity = '1';
+  if (immediate) {
+    void indicator.offsetWidth;
+    indicator.style.transition = '';
+  }
+  if (nav.scrollWidth > nav.clientWidth) {
+    const targetScroll = activeTab.offsetLeft - (nav.clientWidth - activeTab.offsetWidth) / 2;
+    if (typeof nav.scrollTo === 'function') {
+      nav.scrollTo({ left: Math.max(0, targetScroll), behavior: immediate ? 'auto' : 'smooth' });
+    }
+  }
+}
+
+function spawnNavTabRipple(tab: HTMLElement, evt: MouseEvent): void {
+  if (!tab || !evt || typeof evt.clientX !== 'number') return;
+  const rect = tab.getBoundingClientRect();
+  const size = Math.max(rect.width, rect.height) * 0.85;
+  const ripple = document.createElement('span');
+  ripple.className = 'nav-tab-ripple';
+  ripple.style.width = `${size}px`;
+  ripple.style.height = `${size}px`;
+  ripple.style.left = `${evt.clientX - rect.left - size / 2}px`;
+  ripple.style.top = `${evt.clientY - rect.top - size / 2}px`;
+  tab.appendChild(ripple);
+  window.setTimeout(() => {
+    ripple.remove();
+  }, 600);
+}
+
 // Navigation
 function switchPage(pageName: string, skipCheck = false): void {
   if (!skipCheck && currentUserRole && !isPageAllowedForRole(pageName, currentUserRole)) {
@@ -3499,6 +3556,7 @@ function switchPage(pageName: string, skipCheck = false): void {
 
   document.querySelectorAll('.page').forEach((page) => page.classList.remove('active'));
   optEl<HTMLElement>(pageName)?.classList.add('active');
+  updateNavTabIndicator(false);
   saveActivePage(pageName);
 
   if (pageName === 'employees') {
@@ -4774,10 +4832,15 @@ export function initRecertifyApp(): void {
   });
 
   document.querySelectorAll<HTMLElement>('.nav-tab').forEach((tab) => {
-    tab.addEventListener('click', () => {
+    tab.addEventListener('click', (evt) => {
+      spawnNavTabRipple(tab, evt);
       if (tab.dataset.page) switchPage(tab.dataset.page);
     });
   });
+  window.addEventListener('resize', () => updateNavTabIndicator(true));
+  if (document.fonts?.ready) {
+    void document.fonts.ready.then(() => updateNavTabIndicator(true));
+  }
 
   // Employee form submit
   el<HTMLFormElement>('employeeForm').addEventListener('submit', async (e) => {

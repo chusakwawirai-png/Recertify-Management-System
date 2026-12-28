@@ -323,31 +323,206 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         }
 
         .nav-tabs {
-            background: white;
-            border-bottom: 1px solid #e2e8f0;
-            padding: 0 2rem;
+            position: relative;
+            background: rgba(255, 255, 255, 0.92);
+            -webkit-backdrop-filter: blur(14px);
+            backdrop-filter: blur(14px);
+            border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+            padding: 0.62rem 1.75rem;
             display: flex;
-            gap: 2rem;
+            align-items: center;
+            gap: 0.45rem;
             overflow-x: auto;
+            overflow-y: hidden;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+            scrollbar-width: none;
+            z-index: 20;
+        }
+
+        .nav-tabs::-webkit-scrollbar {
+            display: none;
+        }
+
+        .nav-tab-indicator {
+            position: absolute;
+            top: 0.62rem;
+            left: 0;
+            height: calc(100% - 1.24rem);
+            width: 0;
+            border-radius: 13px;
+            background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+            box-shadow: 0 6px 18px -4px rgba(37, 99, 235, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+            pointer-events: none;
+            opacity: 0;
+            z-index: 0;
+            overflow: hidden;
+            transition:
+                transform 0.38s cubic-bezier(0.34, 1.28, 0.64, 1),
+                width 0.38s cubic-bezier(0.34, 1.28, 0.64, 1),
+                background 0.32s ease,
+                box-shadow 0.32s ease,
+                opacity 0.2s ease;
+        }
+
+        .nav-tab-indicator::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -75%;
+            width: 55%;
+            height: 100%;
+            background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.28) 50%, transparent 100%);
+            transform: skewX(-18deg);
+            animation: navIndicatorSheen 4.8s ease-in-out infinite;
+        }
+
+        @keyframes navIndicatorSheen {
+            0%, 62%, 100% { left: -75%; opacity: 0; }
+            72% { opacity: 1; }
+            90% { left: 130%; opacity: 0; }
         }
 
         .nav-tab {
-            padding: 1rem 0;
+            position: relative;
+            z-index: 1;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.52rem;
+            padding: 0.54rem 0.98rem;
             cursor: pointer;
-            border-bottom: 2px solid transparent;
-            color: #64748b;
-            font-weight: 500;
+            border-radius: 13px;
+            color: #475569;
+            font-size: 0.89rem;
+            font-weight: 600;
+            letter-spacing: 0.01em;
             white-space: nowrap;
-            transition: all 0.2s;
+            user-select: none;
+            overflow: hidden;
+            transition: color 0.24s ease, background 0.24s ease, transform 0.22s ease, box-shadow 0.24s ease;
+            --tab-color: #2563eb;
+            --tab-soft: rgba(37, 99, 235, 0.1);
+            --tab-grad: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+            --tab-glow: rgba(37, 99, 235, 0.45);
+        }
+
+        .nav-tab[data-page="dashboard"] {
+            --tab-color: #2563eb;
+            --tab-soft: rgba(37, 99, 235, 0.11);
+            --tab-grad: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%);
+            --tab-glow: rgba(37, 99, 235, 0.48);
+        }
+
+        .nav-tab[data-page="employees"] {
+            --tab-color: #7c3aed;
+            --tab-soft: rgba(124, 58, 237, 0.11);
+            --tab-grad: linear-gradient(135deg, #6d28d9 0%, #8b5cf6 100%);
+            --tab-glow: rgba(124, 58, 237, 0.48);
+        }
+
+        .nav-tab[data-page="expire"] {
+            --tab-color: #ea580c;
+            --tab-soft: rgba(234, 88, 12, 0.11);
+            --tab-grad: linear-gradient(135deg, #c2410c 0%, #f59e0b 100%);
+            --tab-glow: rgba(234, 88, 12, 0.48);
+        }
+
+        .nav-tab[data-page="logs"] {
+            --tab-color: #0891b2;
+            --tab-soft: rgba(8, 145, 178, 0.11);
+            --tab-grad: linear-gradient(135deg, #0e7490 0%, #06b6d4 100%);
+            --tab-glow: rgba(8, 145, 178, 0.48);
+        }
+
+        .nav-tab[data-page="users"] {
+            --tab-color: #be185d;
+            --tab-soft: rgba(190, 24, 93, 0.11);
+            --tab-grad: linear-gradient(135deg, #9d174d 0%, #db2777 100%);
+            --tab-glow: rgba(190, 24, 93, 0.48);
+        }
+
+        .nav-tab[data-page="company"] {
+            --tab-color: #3730a3;
+            --tab-soft: rgba(79, 70, 229, 0.11);
+            --tab-grad: linear-gradient(135deg, #312e81 0%, #4f46e5 100%);
+            --tab-glow: rgba(79, 70, 229, 0.48);
+        }
+
+        .nav-tab-icon {
+            width: 26px;
+            height: 26px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--tab-soft);
+            color: var(--tab-color);
+            flex-shrink: 0;
+            pointer-events: none;
+            transition: transform 0.25s cubic-bezier(0.34, 1.4, 0.64, 1), background 0.24s ease, color 0.24s ease;
+        }
+
+        .nav-tab-icon svg {
+            width: 15px;
+            height: 15px;
+            display: block;
+            pointer-events: none;
+        }
+
+        .nav-tab-label {
+            pointer-events: none;
+            line-height: 1.2;
+        }
+
+        .nav-tab:not(.active):hover {
+            color: var(--tab-color);
+            background: var(--tab-soft);
+            transform: translateY(-1px);
+        }
+
+        .nav-tab:not(.active):hover .nav-tab-icon {
+            transform: scale(1.1) rotate(-4deg);
+            background: #ffffff;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+        }
+
+        .nav-tab:active {
+            transform: scale(0.97);
         }
 
         .nav-tab.active {
-            color: #3b82f6;
-            border-bottom-color: #3b82f6;
+            color: #ffffff;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
         }
 
-        .nav-tab:hover {
-            color: #3b82f6;
+        .nav-tabs.no-indicator .nav-tab.active {
+            background: var(--tab-grad);
+            box-shadow: 0 6px 18px -4px var(--tab-glow);
+        }
+
+        .nav-tab.active .nav-tab-icon {
+            background: rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+            transform: scale(1.06);
+        }
+
+        .nav-tab-ripple {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.42);
+            transform: scale(0);
+            animation: navTabRipple 0.55s ease-out forwards;
+            pointer-events: none;
+        }
+
+        .nav-tab:not(.active) .nav-tab-ripple {
+            background: var(--tab-soft);
+        }
+
+        @keyframes navTabRipple {
+            to {
+                transform: scale(3.2);
+                opacity: 0;
+            }
         }
 
         .main-content {
@@ -6342,7 +6517,13 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             }
 
             .nav-tabs {
-                padding: 0 1rem;
+                padding: 0.52rem 0.85rem;
+                gap: 0.35rem;
+            }
+
+            .nav-tab {
+                padding: 0.48rem 0.78rem;
+                font-size: 0.83rem;
             }
 
             .stats-grid {
@@ -6650,13 +6831,32 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         </header>
 
         <!-- Navigation -->
-        <nav class="nav-tabs">
-            <div class="nav-tab active" data-page="dashboard">Dashboard</div>
-            <div class="nav-tab" data-page="employees">Employees</div>
-            <div class="nav-tab" data-page="expire">Expire</div>
-            <div class="nav-tab" data-page="logs">Log View</div>
-            <div class="nav-tab" data-page="users">User Management</div>
-            <div class="nav-tab" data-page="company">Company Employees</div>
+        <nav class="nav-tabs" id="mainNavTabs">
+            <div class="nav-tab-indicator" id="navTabIndicator" aria-hidden="true"></div>
+            <div class="nav-tab active" data-page="dashboard">
+                <span class="nav-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span>
+                <span class="nav-tab-label">Dashboard</span>
+            </div>
+            <div class="nav-tab" data-page="employees">
+                <span class="nav-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+                <span class="nav-tab-label">Employees</span>
+            </div>
+            <div class="nav-tab" data-page="expire">
+                <span class="nav-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></span>
+                <span class="nav-tab-label">Expire</span>
+            </div>
+            <div class="nav-tab" data-page="logs">
+                <span class="nav-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></span>
+                <span class="nav-tab-label">Log View</span>
+            </div>
+            <div class="nav-tab" data-page="users">
+                <span class="nav-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="10" r="2.2"/><path d="M9.5 15a2.8 2.8 0 0 1 5 0"/></svg></span>
+                <span class="nav-tab-label">User Management</span>
+            </div>
+            <div class="nav-tab" data-page="company">
+                <span class="nav-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M16 10h.01M8 10h.01M12 14h.01M16 14h.01M8 14h.01"/></svg></span>
+                <span class="nav-tab-label">Company Employees</span>
+            </div>
         </nav>
 
         <!-- Main Content -->
