@@ -7253,17 +7253,18 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             margin-top: 0.2rem;
         }
 
-        /* ===== Dashboard Cyber-Glass Theme (Matches Login Screen) ===== */
+        /* ===== Dashboard Crystal-Glass Theme (Light, Airy & Easy on the Eyes) ===== */
         #dashboard {
             background:
-                radial-gradient(ellipse at 12% 8%, rgba(6, 182, 212, 0.2) 0%, transparent 42%),
-                radial-gradient(ellipse at 88% 12%, rgba(124, 58, 237, 0.22) 0%, transparent 45%),
-                radial-gradient(ellipse at 72% 88%, rgba(236, 72, 153, 0.14) 0%, transparent 45%),
-                radial-gradient(ellipse at 20% 20%, #172554 0%, #0f172a 52%, #090d1f 100%);
+                radial-gradient(ellipse at 10% 6%, rgba(56, 189, 248, 0.14) 0%, transparent 45%),
+                radial-gradient(ellipse at 88% 10%, rgba(129, 140, 248, 0.14) 0%, transparent 46%),
+                radial-gradient(ellipse at 78% 88%, rgba(244, 114, 182, 0.11) 0%, transparent 46%),
+                radial-gradient(ellipse at 20% 82%, rgba(45, 212, 191, 0.09) 0%, transparent 44%),
+                linear-gradient(160deg, #f8fafc 0%, #f1f5ff 48%, #f8f5ff 100%);
             min-height: calc(100vh - 120px);
             position: relative;
             overflow: hidden;
-            color: #e2e8f0;
+            color: #0f172a;
         }
 
         #dashboard::before {
@@ -7271,11 +7272,11 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             position: absolute;
             inset: 0;
             background-image:
-                linear-gradient(rgba(56, 189, 248, 0.055) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(139, 92, 246, 0.055) 1px, transparent 1px);
+                linear-gradient(rgba(99, 102, 241, 0.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(14, 165, 233, 0.04) 1px, transparent 1px);
             background-size: 48px 48px;
-            -webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 25%, #000 35%, transparent 100%);
-            mask-image: radial-gradient(ellipse 90% 80% at 50% 25%, #000 35%, transparent 100%);
+            -webkit-mask-image: radial-gradient(ellipse 92% 85% at 50% 25%, #000 35%, transparent 100%);
+            mask-image: radial-gradient(ellipse 92% 85% at 50% 25%, #000 35%, transparent 100%);
             pointer-events: none;
             z-index: 0;
         }
@@ -7283,13 +7284,13 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         #dashboard::after {
             content: '';
             position: absolute;
-            top: -120px;
+            top: -110px;
             left: 50%;
             transform: translateX(-50%);
             width: 72%;
-            height: 260px;
-            background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.12) 0%, rgba(129, 140, 248, 0.06) 45%, transparent 72%);
-            filter: blur(28px);
+            height: 240px;
+            background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.14) 0%, rgba(167, 139, 250, 0.08) 45%, transparent 72%);
+            filter: blur(30px);
             pointer-events: none;
             z-index: 0;
         }
@@ -7301,255 +7302,263 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         /* Top KPI Stat Cards */
         #dashboard .stat-card {
-            background: rgba(15, 23, 42, 0.68);
+            background: rgba(255, 255, 255, 0.72);
             -webkit-backdrop-filter: blur(18px);
             backdrop-filter: blur(18px);
-            border: 1px solid rgba(148, 163, 184, 0.18);
+            border: 1px solid rgba(255, 255, 255, 0.92);
             box-shadow:
-                0 18px 40px -14px rgba(2, 6, 23, 0.72),
-                0 1px 0 rgba(255, 255, 255, 0.08) inset;
+                0 10px 30px -12px rgba(15, 23, 42, 0.1),
+                0 0 0 1px rgba(148, 163, 184, 0.16),
+                inset 0 1px 0 rgba(255, 255, 255, 0.95);
             border-radius: 20px;
             transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, border-color 0.22s ease;
         }
 
         #dashboard .stat-card::before {
-            height: 2.5px;
-            left: 10%;
-            right: 10%;
-            background: linear-gradient(90deg, transparent, #22d3ee 30%, #818cf8 70%, transparent);
-            opacity: 0.95;
+            height: 3px;
+            left: 12%;
+            right: 12%;
+            border-radius: 0 0 999px 999px;
+            background: linear-gradient(90deg, #06b6d4, #6366f1);
+            opacity: 0.9;
         }
 
         #dashboard .stat-card::after {
-            background: radial-gradient(circle, rgba(56, 189, 248, 0.18) 0%, transparent 70%);
+            background: radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, transparent 70%);
         }
 
         #dashboard .stat-card:hover {
             transform: translateY(-4px);
-            border-color: rgba(56, 189, 248, 0.42);
+            background: rgba(255, 255, 255, 0.88);
             box-shadow:
-                0 24px 48px -16px rgba(2, 6, 23, 0.85),
-                0 0 26px rgba(56, 189, 248, 0.16),
-                0 1px 0 rgba(255, 255, 255, 0.12) inset;
+                0 18px 36px -14px rgba(14, 165, 233, 0.22),
+                0 0 0 1px rgba(56, 189, 248, 0.32),
+                inset 0 1px 0 #ffffff;
         }
 
         #dashboard .stat-card.success::before {
-            background: linear-gradient(90deg, transparent, #34d399 35%, #10b981 65%, transparent);
+            background: linear-gradient(90deg, #10b981, #34d399);
         }
         #dashboard .stat-card.success::after {
-            background: radial-gradient(circle, rgba(52, 211, 153, 0.18) 0%, transparent 70%);
+            background: radial-gradient(circle, rgba(16, 185, 129, 0.14) 0%, transparent 70%);
         }
         #dashboard .stat-card.success:hover {
-            border-color: rgba(52, 211, 153, 0.44);
             box-shadow:
-                0 24px 48px -16px rgba(2, 6, 23, 0.85),
-                0 0 26px rgba(16, 185, 129, 0.18);
+                0 18px 36px -14px rgba(16, 185, 129, 0.22),
+                0 0 0 1px rgba(52, 211, 153, 0.38);
         }
 
         #dashboard .stat-card.warning::before {
-            background: linear-gradient(90deg, transparent, #fbbf24 35%, #f59e0b 65%, transparent);
+            background: linear-gradient(90deg, #f59e0b, #fbbf24);
         }
         #dashboard .stat-card.warning::after {
-            background: radial-gradient(circle, rgba(251, 191, 36, 0.18) 0%, transparent 70%);
+            background: radial-gradient(circle, rgba(245, 158, 11, 0.14) 0%, transparent 70%);
         }
         #dashboard .stat-card.warning:hover {
-            border-color: rgba(251, 191, 36, 0.45);
             box-shadow:
-                0 24px 48px -16px rgba(2, 6, 23, 0.85),
-                0 0 26px rgba(245, 158, 11, 0.18);
+                0 18px 36px -14px rgba(245, 158, 11, 0.22),
+                0 0 0 1px rgba(251, 191, 36, 0.42);
         }
 
         #dashboard .stat-card.danger::before {
-            background: linear-gradient(90deg, transparent, #fb7185 35%, #ec4899 65%, transparent);
+            background: linear-gradient(90deg, #f43f5e, #ec4899);
         }
         #dashboard .stat-card.danger::after {
-            background: radial-gradient(circle, rgba(251, 113, 133, 0.2) 0%, transparent 70%);
+            background: radial-gradient(circle, rgba(244, 63, 94, 0.14) 0%, transparent 70%);
         }
         #dashboard .stat-card.danger:hover {
-            border-color: rgba(251, 113, 133, 0.48);
             box-shadow:
-                0 24px 48px -16px rgba(2, 6, 23, 0.85),
-                0 0 26px rgba(244, 63, 94, 0.22);
+                0 18px 36px -14px rgba(244, 63, 94, 0.22),
+                0 0 0 1px rgba(251, 113, 133, 0.42);
         }
 
         #dashboard .stat-icon {
-            background: linear-gradient(135deg, rgba(56, 189, 248, 0.2) 0%, rgba(99, 102, 241, 0.22) 100%);
+            background: linear-gradient(135deg, rgba(224, 242, 254, 0.92) 0%, rgba(224, 231, 255, 0.92) 100%);
             border: 1px solid rgba(56, 189, 248, 0.28);
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 6px 18px rgba(56, 189, 248, 0.15);
+            box-shadow: 0 4px 12px rgba(14, 165, 233, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
         }
         #dashboard .stat-card.success .stat-icon {
-            background: linear-gradient(135deg, rgba(52, 211, 153, 0.2) 0%, rgba(16, 185, 129, 0.22) 100%);
-            border-color: rgba(52, 211, 153, 0.3);
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 6px 18px rgba(16, 185, 129, 0.16);
+            background: linear-gradient(135deg, rgba(209, 250, 229, 0.92) 0%, rgba(236, 253, 245, 0.95) 100%);
+            border-color: rgba(16, 185, 129, 0.26);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
         }
         #dashboard .stat-card.warning .stat-icon {
-            background: linear-gradient(135deg, rgba(251, 191, 36, 0.2) 0%, rgba(245, 158, 11, 0.22) 100%);
-            border-color: rgba(251, 191, 36, 0.32);
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 6px 18px rgba(245, 158, 11, 0.16);
+            background: linear-gradient(135deg, rgba(254, 243, 199, 0.92) 0%, rgba(255, 251, 235, 0.95) 100%);
+            border-color: rgba(245, 158, 11, 0.28);
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
         }
         #dashboard .stat-card.danger .stat-icon {
-            background: linear-gradient(135deg, rgba(251, 113, 133, 0.22) 0%, rgba(236, 72, 153, 0.22) 100%);
-            border-color: rgba(251, 113, 133, 0.34);
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 6px 18px rgba(244, 63, 94, 0.18);
+            background: linear-gradient(135deg, rgba(255, 228, 230, 0.92) 0%, rgba(252, 231, 243, 0.92) 100%);
+            border-color: rgba(244, 63, 94, 0.28);
+            box-shadow: 0 4px 12px rgba(244, 63, 94, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
         }
 
         #dashboard .stat-value {
-            color: #7dd3fc;
-            text-shadow: 0 0 22px rgba(56, 189, 248, 0.26);
+            color: #0369a1;
+            text-shadow: none;
         }
         #dashboard .stat-card.success .stat-value {
-            color: #34d399;
-            text-shadow: 0 0 22px rgba(52, 211, 153, 0.24);
+            color: #047857;
+            text-shadow: none;
         }
         #dashboard .stat-card.warning .stat-value {
-            color: #fbbf24;
-            text-shadow: 0 0 22px rgba(251, 191, 36, 0.24);
+            color: #b45309;
+            text-shadow: none;
         }
         #dashboard .stat-card.danger .stat-value {
-            color: #fb7185;
-            text-shadow: 0 0 22px rgba(251, 113, 133, 0.26);
+            color: #be123c;
+            text-shadow: none;
         }
 
         #dashboard .stat-label {
-            color: #cbd5e1;
-            letter-spacing: 0.015em;
+            color: #475569;
+            letter-spacing: 0.01em;
         }
 
         #dashboard .stat-pct-pill {
-            background: rgba(56, 189, 248, 0.14);
-            color: #bae6fd;
-            border-color: rgba(56, 189, 248, 0.3);
+            background: rgba(14, 165, 233, 0.1);
+            color: #0369a1;
+            border-color: rgba(14, 165, 233, 0.24);
         }
         #dashboard .stat-card.success .stat-pct-pill {
-            background: rgba(16, 185, 129, 0.15);
-            color: #a7f3d0;
-            border-color: rgba(52, 211, 153, 0.3);
+            background: rgba(16, 185, 129, 0.11);
+            color: #047857;
+            border-color: rgba(16, 185, 129, 0.24);
         }
         #dashboard .stat-card.warning .stat-pct-pill {
-            background: rgba(245, 158, 11, 0.15);
-            color: #fde68a;
-            border-color: rgba(251, 191, 36, 0.32);
+            background: rgba(245, 158, 11, 0.12);
+            color: #b45309;
+            border-color: rgba(245, 158, 11, 0.26);
         }
         #dashboard .stat-card.danger .stat-pct-pill {
-            background: rgba(244, 63, 94, 0.16);
-            color: #fecdd3;
-            border-color: rgba(251, 113, 133, 0.34);
+            background: rgba(244, 63, 94, 0.11);
+            color: #be123c;
+            border-color: rgba(244, 63, 94, 0.26);
         }
 
         #dashboard .stat-click-hint {
-            color: #94a3b8;
+            color: #64748b;
         }
         #dashboard .stat-card.warning.clickable:hover .stat-click-hint {
-            color: #fde68a;
+            color: #b45309;
         }
         #dashboard .stat-card.danger.clickable:hover .stat-click-hint {
-            color: #fecdd3;
+            color: #be123c;
         }
 
         /* Site Summary Cards */
         #dashboard .site-summary-card {
-            background: rgba(15, 23, 42, 0.66);
+            background: rgba(255, 255, 255, 0.72);
             -webkit-backdrop-filter: blur(18px);
             backdrop-filter: blur(18px);
-            border: 1px solid rgba(148, 163, 184, 0.18);
+            border: 1px solid rgba(255, 255, 255, 0.92);
             border-radius: 18px;
-            box-shadow: 0 16px 36px -14px rgba(2, 6, 23, 0.68), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+            box-shadow:
+                0 10px 26px -12px rgba(15, 23, 42, 0.09),
+                0 0 0 1px rgba(148, 163, 184, 0.16),
+                inset 0 1px 0 rgba(255, 255, 255, 0.95);
             transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, border-color 0.22s ease;
         }
 
         #dashboard .site-summary-card::before {
-            height: 2.5px;
-            left: 10%;
-            right: 10%;
-            background: linear-gradient(90deg, transparent, #34d399, transparent);
+            height: 3px;
+            left: 12%;
+            right: 12%;
+            border-radius: 0 0 999px 999px;
+            background: linear-gradient(90deg, #10b981, #34d399);
         }
         #dashboard .site-summary-card.has-warning::before {
-            background: linear-gradient(90deg, transparent, #fbbf24, transparent);
+            background: linear-gradient(90deg, #f59e0b, #fbbf24);
         }
         #dashboard .site-summary-card.has-danger::before {
-            background: linear-gradient(90deg, transparent, #fb7185 35%, #ec4899 65%, transparent);
+            background: linear-gradient(90deg, #f43f5e, #ec4899);
         }
 
         #dashboard .site-summary-card:hover {
             transform: translateY(-3px);
-            border-color: rgba(56, 189, 248, 0.38);
-            box-shadow: 0 22px 44px -14px rgba(2, 6, 23, 0.82), 0 0 22px rgba(56, 189, 248, 0.12);
+            background: rgba(255, 255, 255, 0.88);
+            box-shadow:
+                0 16px 32px -12px rgba(15, 23, 42, 0.14),
+                0 0 0 1px rgba(56, 189, 248, 0.32);
         }
 
         #dashboard .site-summary-card.is-active {
-            border-color: rgba(56, 189, 248, 0.72);
-            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28), 0 18px 40px -12px rgba(2, 6, 23, 0.78);
+            background: rgba(255, 255, 255, 0.92);
+            box-shadow:
+                0 0 0 2px rgba(14, 165, 233, 0.45),
+                0 14px 30px -12px rgba(14, 165, 233, 0.22);
         }
 
         #dashboard .site-summary-name {
-            color: #f8fafc;
+            color: #0f172a;
         }
         #dashboard .site-summary-icon {
-            background: linear-gradient(135deg, rgba(56, 189, 248, 0.2) 0%, rgba(129, 140, 248, 0.22) 100%);
-            border: 1px solid rgba(56, 189, 248, 0.28);
+            background: linear-gradient(135deg, rgba(224, 242, 254, 0.92) 0%, rgba(224, 231, 255, 0.92) 100%);
+            border: 1px solid rgba(99, 102, 241, 0.2);
         }
         #dashboard .site-summary-total-num {
-            color: #f8fafc;
+            color: #0f172a;
             font-variant-numeric: tabular-nums;
         }
         #dashboard .site-summary-total-label {
-            color: #94a3b8;
+            color: #64748b;
         }
         #dashboard .site-progress-bar {
-            background: rgba(148, 163, 184, 0.16);
+            background: rgba(148, 163, 184, 0.2);
         }
         #dashboard .site-mini-stat.active {
-            background: rgba(16, 185, 129, 0.12);
-            border-color: rgba(52, 211, 153, 0.2);
-            color: #6ee7b7;
+            background: rgba(236, 253, 245, 0.86);
+            border-color: rgba(16, 185, 129, 0.18);
+            color: #047857;
         }
         #dashboard .site-mini-stat.active:hover {
-            border-color: rgba(52, 211, 153, 0.5);
-            box-shadow: 0 6px 16px rgba(16, 185, 129, 0.16);
+            border-color: rgba(16, 185, 129, 0.48);
+            box-shadow: 0 5px 14px rgba(16, 185, 129, 0.14);
         }
         #dashboard .site-mini-stat.expiring {
-            background: rgba(245, 158, 11, 0.12);
-            border-color: rgba(251, 191, 36, 0.22);
-            color: #fcd34d;
+            background: rgba(255, 251, 235, 0.88);
+            border-color: rgba(245, 158, 11, 0.2);
+            color: #b45309;
         }
         #dashboard .site-mini-stat.expiring:hover {
-            border-color: rgba(251, 191, 36, 0.5);
-            box-shadow: 0 6px 16px rgba(245, 158, 11, 0.16);
+            border-color: rgba(245, 158, 11, 0.48);
+            box-shadow: 0 5px 14px rgba(245, 158, 11, 0.14);
         }
         #dashboard .site-mini-stat.expired {
-            background: rgba(244, 63, 94, 0.13);
-            border-color: rgba(251, 113, 133, 0.24);
-            color: #fda4af;
+            background: rgba(255, 241, 242, 0.88);
+            border-color: rgba(244, 63, 94, 0.2);
+            color: #be123c;
         }
         #dashboard .site-mini-stat.expired:hover {
-            border-color: rgba(251, 113, 133, 0.52);
-            box-shadow: 0 6px 16px rgba(244, 63, 94, 0.18);
+            border-color: rgba(244, 63, 94, 0.48);
+            box-shadow: 0 5px 14px rgba(244, 63, 94, 0.14);
         }
         #dashboard .site-summary-footer {
-            border-top-color: rgba(148, 163, 184, 0.16);
-            color: #94a3b8;
+            border-top-color: rgba(148, 163, 184, 0.22);
+            color: #64748b;
         }
         #dashboard .site-summary-cta {
-            color: #38bdf8;
+            color: #0284c7;
         }
         #dashboard .site-summary-empty {
-            background: rgba(15, 23, 42, 0.62);
-            border-color: rgba(148, 163, 184, 0.24);
-            color: #94a3b8;
+            background: rgba(255, 255, 255, 0.68);
+            border-color: rgba(148, 163, 184, 0.36);
+            color: #64748b;
         }
 
         /* Main Dashboard Glass Cards (Filters, Charts, Alerts) */
         #dashboard .card {
             position: relative;
-            background: rgba(15, 23, 42, 0.66);
+            background: rgba(255, 255, 255, 0.72);
             -webkit-backdrop-filter: blur(20px);
             backdrop-filter: blur(20px);
-            border: 1px solid rgba(148, 163, 184, 0.18);
+            border: 1px solid rgba(255, 255, 255, 0.92);
             border-radius: 22px;
             box-shadow:
-                0 24px 52px -18px rgba(2, 6, 23, 0.78),
-                0 1px 0 rgba(255, 255, 255, 0.09) inset;
-            color: #e2e8f0;
+                0 14px 36px -14px rgba(15, 23, 42, 0.1),
+                0 0 0 1px rgba(148, 163, 184, 0.16),
+                inset 0 1px 0 rgba(255, 255, 255, 0.96);
+            color: #0f172a;
         }
 
         #dashboard .card::before {
@@ -7558,21 +7567,21 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             top: 0;
             left: 10%;
             right: 10%;
-            height: 2px;
-            background: linear-gradient(90deg, transparent, #22d3ee 28%, #818cf8 55%, #ec4899 82%, transparent);
-            opacity: 0.85;
+            height: 2.5px;
+            background: linear-gradient(90deg, transparent, #06b6d4 28%, #6366f1 55%, #ec4899 82%, transparent);
+            opacity: 0.78;
             pointer-events: none;
             z-index: 2;
         }
 
         #dashboard .card-header {
-            background: rgba(15, 23, 42, 0.35);
-            border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+            background: rgba(255, 255, 255, 0.38);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.18);
             padding: 1.15rem 1.4rem;
         }
 
         #dashboard .card-title {
-            color: #f8fafc;
+            color: #0f172a;
             font-size: 1.12rem;
             font-weight: 700;
             letter-spacing: 0.01em;
@@ -7584,393 +7593,396 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         /* Dashboard Buttons & Filter Inputs */
         #dashboard .btn-secondary {
-            background: rgba(30, 41, 59, 0.82);
-            border: 1px solid rgba(148, 163, 184, 0.28);
-            color: #e2e8f0;
-            box-shadow: none;
+            background: rgba(255, 255, 255, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.32);
+            color: #334155;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
         }
 
         #dashboard .btn-secondary:hover {
-            background: rgba(56, 189, 248, 0.18);
-            border-color: rgba(56, 189, 248, 0.52);
-            color: #ffffff;
-            box-shadow: 0 6px 18px rgba(56, 189, 248, 0.2);
+            background: rgba(224, 242, 254, 0.8);
+            border-color: rgba(14, 165, 233, 0.45);
+            color: #0369a1;
+            box-shadow: 0 4px 12px rgba(14, 165, 233, 0.15);
         }
 
         #dashboard .filter-group label {
-            color: #cbd5e1;
+            color: #334155;
             font-weight: 600;
             letter-spacing: 0.01em;
         }
 
         #dashboard .filter-group select,
         #dashboard .filter-group input {
-            background: rgba(15, 23, 42, 0.78);
-            border: 1px solid rgba(148, 163, 184, 0.26);
-            color: #f1f5f9;
-            color-scheme: dark;
+            background: rgba(255, 255, 255, 0.86);
+            border: 1px solid rgba(148, 163, 184, 0.34);
+            color: #1e293b;
+            color-scheme: light;
             border-radius: 11px;
             transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
         }
 
         #dashboard .filter-group select:hover,
         #dashboard .filter-group input:hover {
-            border-color: rgba(56, 189, 248, 0.42);
+            border-color: rgba(14, 165, 233, 0.48);
+            background: #ffffff;
         }
 
         #dashboard .filter-group select:focus,
         #dashboard .filter-group input:focus {
             outline: none;
-            background: rgba(15, 23, 42, 0.94);
-            border-color: #38bdf8;
-            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+            background: #ffffff;
+            border-color: #0ea5e9;
+            box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.16);
         }
 
         #dashboard .filter-group select option {
-            background: #0f172a;
-            color: #f1f5f9;
+            background: #ffffff;
+            color: #0f172a;
         }
 
         /* 12-Month Expiration Chart */
         #dashboard .monthly-chart-shell {
-            background: rgba(9, 13, 31, 0.52);
-            border: 1px solid rgba(148, 163, 184, 0.15);
+            background: rgba(248, 250, 252, 0.68);
+            border: 1px solid rgba(148, 163, 184, 0.2);
             border-radius: 16px;
         }
 
         #dashboard .monthly-summary-pill {
-            background: rgba(56, 189, 248, 0.14);
-            color: #bae6fd;
-            border-color: rgba(56, 189, 248, 0.3);
+            background: rgba(14, 165, 233, 0.1);
+            color: #0369a1;
+            border-color: rgba(14, 165, 233, 0.24);
         }
 
         #dashboard .monthly-summary-pill.peak {
-            background: rgba(244, 63, 94, 0.16);
-            color: #fecdd3;
-            border-color: rgba(251, 113, 133, 0.34);
+            background: rgba(244, 63, 94, 0.1);
+            color: #be123c;
+            border-color: rgba(244, 63, 94, 0.26);
         }
 
         #dashboard .monthly-chart-legend {
-            color: #94a3b8;
+            color: #64748b;
         }
 
         #dashboard .monthly-plot-area {
-            border-bottom-color: rgba(148, 163, 184, 0.28);
+            border-bottom-color: rgba(148, 163, 184, 0.34);
         }
 
         #dashboard .monthly-gridline {
-            border-top-color: rgba(148, 163, 184, 0.14);
+            border-top-color: rgba(148, 163, 184, 0.22);
         }
 
         #dashboard .monthly-gridline-label {
-            color: #94a3b8;
+            color: #64748b;
         }
 
         #dashboard .monthly-col:hover {
-            background: rgba(56, 189, 248, 0.08);
+            background: rgba(14, 165, 233, 0.06);
         }
 
         #dashboard .monthly-value-badge {
-            color: #e2e8f0;
+            color: #334155;
         }
 
         #dashboard .monthly-col:hover .monthly-value-badge {
-            color: #ffffff;
+            color: #0f172a;
         }
 
         #dashboard .monthly-value-badge.is-peak {
-            background: rgba(244, 63, 94, 0.22);
-            color: #fecdd3;
-            border-color: rgba(251, 113, 133, 0.44);
+            background: rgba(255, 228, 230, 0.92);
+            color: #be123c;
+            border-color: rgba(244, 63, 94, 0.3);
         }
 
         #dashboard .monthly-value-badge.is-zero {
-            color: #475569;
+            color: #cbd5e1;
         }
 
         #dashboard .monthly-bar.zero {
-            background: rgba(148, 163, 184, 0.2);
+            background: rgba(148, 163, 184, 0.24);
         }
 
         #dashboard .monthly-tooltip {
-            background: rgba(9, 13, 31, 0.96);
-            border: 1px solid rgba(56, 189, 248, 0.38);
-            box-shadow: 0 14px 30px rgba(2, 6, 23, 0.72), 0 0 16px rgba(56, 189, 248, 0.16);
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid rgba(56, 189, 248, 0.32);
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22);
         }
 
         #dashboard .monthly-tooltip::after {
-            border-top-color: rgba(9, 13, 31, 0.96);
+            border-top-color: rgba(15, 23, 42, 0.95);
         }
 
         #dashboard .monthly-label {
-            color: #94a3b8;
+            color: #475569;
         }
 
         #dashboard .monthly-label.is-current {
-            background: rgba(56, 189, 248, 0.16);
-            color: #7dd3fc;
+            background: rgba(14, 165, 233, 0.12);
+            color: #0369a1;
         }
 
         #dashboard .monthly-label.is-peak {
-            color: #fda4af;
+            color: #be123c;
         }
 
         #dashboard .monthly-chart-hint {
-            color: #94a3b8;
+            color: #64748b;
         }
 
         /* Status Overview Donut Chart */
         #dashboard .so-empty-state {
-            color: #94a3b8;
+            color: #64748b;
         }
 
         #dashboard .so-top-pill.good {
-            background: rgba(16, 185, 129, 0.15);
-            color: #6ee7b7;
-            border-color: rgba(52, 211, 153, 0.34);
+            background: rgba(236, 253, 245, 0.92);
+            color: #047857;
+            border-color: rgba(16, 185, 129, 0.26);
         }
         #dashboard .so-top-pill.warn {
-            background: rgba(245, 158, 11, 0.15);
-            color: #fcd34d;
-            border-color: rgba(251, 191, 36, 0.34);
+            background: rgba(255, 251, 235, 0.92);
+            color: #b45309;
+            border-color: rgba(245, 158, 11, 0.28);
         }
         #dashboard .so-top-pill.bad {
-            background: rgba(244, 63, 94, 0.16);
-            color: #fda4af;
-            border-color: rgba(251, 113, 133, 0.36);
+            background: rgba(255, 241, 242, 0.92);
+            color: #be123c;
+            border-color: rgba(244, 63, 94, 0.28);
         }
 
         #dashboard .so-donut-svg {
-            filter: drop-shadow(0 10px 24px rgba(2, 6, 23, 0.55));
+            filter: drop-shadow(0 8px 18px rgba(15, 23, 42, 0.09));
         }
 
         #dashboard .so-donut-track {
-            stroke: rgba(148, 163, 184, 0.14);
+            stroke: rgba(148, 163, 184, 0.16);
         }
 
         #dashboard .so-donut-box.has-hover .so-donut-seg.is-hovered {
-            filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.25));
+            filter: drop-shadow(0 4px 12px rgba(15, 23, 42, 0.18));
         }
 
         #dashboard .so-center-val {
-            color: #f8fafc;
+            color: #0f172a;
         }
         #dashboard .so-center-val[data-so-color="active"] {
-            color: #34d399;
+            color: #059669;
         }
         #dashboard .so-center-val[data-so-color="expiring"] {
-            color: #fbbf24;
+            color: #d97706;
         }
         #dashboard .so-center-val[data-so-color="expired"] {
-            color: #fb7185;
+            color: #e11d48;
         }
         #dashboard .so-center-label {
-            color: #cbd5e1;
+            color: #475569;
         }
         #dashboard .so-center-sub {
-            color: #94a3b8;
+            color: #64748b;
         }
 
         #dashboard .so-legend-card {
-            background: rgba(9, 13, 31, 0.52);
-            border-color: rgba(148, 163, 184, 0.16);
-            color: #e2e8f0;
+            background: rgba(255, 255, 255, 0.68);
+            border-color: rgba(148, 163, 184, 0.22);
+            color: #1e293b;
         }
         #dashboard .so-legend-card:hover,
         #dashboard .so-legend-card.is-hovered {
-            background: rgba(30, 41, 59, 0.78);
-            box-shadow: 0 10px 24px rgba(2, 6, 23, 0.52);
+            background: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
         }
         #dashboard .so-legend-name {
-            color: #f1f5f9;
+            color: #1e293b;
         }
         #dashboard .so-legend-name span {
-            color: #94a3b8 !important;
+            color: #64748b !important;
         }
         #dashboard .so-legend-bar-track {
-            background: rgba(148, 163, 184, 0.16);
+            background: rgba(148, 163, 184, 0.2);
         }
         #dashboard .so-legend-count {
-            color: #f8fafc;
+            color: #0f172a;
         }
         #dashboard .so-legend-pct {
-            color: #94a3b8;
+            color: #64748b;
         }
         #dashboard .so-hint {
-            color: #94a3b8;
+            color: #64748b;
         }
 
         /* Expiration Alerts by Site */
         #dashboard .site-alerts-empty {
-            color: #94a3b8;
+            color: #64748b;
         }
         #dashboard .site-alerts-empty-title {
-            color: #f8fafc;
+            color: #0f172a;
         }
         #dashboard .site-alerts-filter-empty {
-            background: rgba(9, 13, 31, 0.45);
-            border-color: rgba(148, 163, 184, 0.24);
-            color: #94a3b8;
+            background: rgba(248, 250, 252, 0.72);
+            border-color: rgba(148, 163, 184, 0.34);
+            color: #64748b;
         }
         #dashboard .site-alerts-filter-empty-title {
-            color: #f1f5f9;
+            color: #334155;
         }
 
         #dashboard .site-alerts-toolbar {
-            background: rgba(9, 13, 31, 0.55);
-            border: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(248, 250, 252, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.22);
         }
 
         #dashboard .site-alerts-summary-chips {
-            color: #cbd5e1;
+            color: #334155;
         }
 
         #dashboard .site-summary-chip {
-            background: rgba(30, 41, 59, 0.78);
-            border-color: rgba(148, 163, 184, 0.24);
-            color: #e2e8f0;
+            background: rgba(255, 255, 255, 0.88);
+            border-color: rgba(148, 163, 184, 0.28);
+            color: #334155;
         }
         #dashboard .site-summary-chip.exp {
-            background: rgba(244, 63, 94, 0.15);
-            border-color: rgba(251, 113, 133, 0.34);
-            color: #fda4af;
+            background: rgba(255, 241, 242, 0.92);
+            border-color: rgba(244, 63, 94, 0.26);
+            color: #be123c;
         }
         #dashboard .site-summary-chip.crit {
-            background: rgba(245, 158, 11, 0.15);
-            border-color: rgba(251, 191, 36, 0.34);
-            color: #fcd34d;
+            background: rgba(255, 251, 235, 0.92);
+            border-color: rgba(245, 158, 11, 0.28);
+            color: #b45309;
         }
         #dashboard .site-summary-chip.warn {
-            background: rgba(56, 189, 248, 0.14);
-            border-color: rgba(56, 189, 248, 0.32);
-            color: #7dd3fc;
+            background: rgba(240, 249, 255, 0.92);
+            border-color: rgba(14, 165, 233, 0.26);
+            color: #0369a1;
         }
 
         #dashboard .site-filter-btn {
-            background: rgba(30, 41, 59, 0.72);
-            border-color: rgba(148, 163, 184, 0.24);
-            color: #cbd5e1;
+            background: rgba(255, 255, 255, 0.86);
+            border-color: rgba(148, 163, 184, 0.3);
+            color: #475569;
         }
         #dashboard .site-filter-btn:hover {
-            border-color: rgba(56, 189, 248, 0.52);
-            color: #f8fafc;
+            border-color: rgba(14, 165, 233, 0.48);
+            color: #0369a1;
         }
         #dashboard .site-filter-btn.active {
             background: linear-gradient(135deg, #06b6d4 0%, #4f46e5 55%, #7c3aed 100%);
-            border-color: rgba(125, 211, 252, 0.4);
+            border-color: transparent;
             color: #ffffff;
-            box-shadow: 0 6px 18px rgba(79, 70, 229, 0.38);
+            box-shadow: 0 4px 14px rgba(79, 70, 229, 0.26);
         }
 
         #dashboard .site-alert-card {
-            background: rgba(9, 13, 31, 0.58);
-            border: 1px solid rgba(148, 163, 184, 0.18);
-            border-top: 2.5px solid #fb7185;
-            box-shadow: 0 14px 32px -12px rgba(2, 6, 23, 0.72);
+            background: rgba(255, 255, 255, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.94);
+            border-top: 3px solid #f43f5e;
+            box-shadow:
+                0 8px 24px -10px rgba(15, 23, 42, 0.08),
+                0 0 0 1px rgba(148, 163, 184, 0.16);
         }
         #dashboard .site-alert-card.warning {
-            border-top-color: #fbbf24;
+            border-top-color: #f59e0b;
         }
         #dashboard .site-alert-card.success {
-            border-top-color: #38bdf8;
+            border-top-color: #0ea5e9;
         }
         #dashboard .site-alert-card:hover {
-            border-color: rgba(56, 189, 248, 0.38);
-            border-top-color: #fb7185;
-            box-shadow: 0 22px 44px -14px rgba(2, 6, 23, 0.85), 0 0 24px rgba(244, 63, 94, 0.14);
+            background: rgba(255, 255, 255, 0.94);
+            border-top-color: #f43f5e;
+            box-shadow:
+                0 14px 30px -12px rgba(15, 23, 42, 0.14),
+                0 0 0 1px rgba(56, 189, 248, 0.28);
         }
         #dashboard .site-alert-card.warning:hover {
-            border-top-color: #fbbf24;
-            box-shadow: 0 22px 44px -14px rgba(2, 6, 23, 0.85), 0 0 24px rgba(245, 158, 11, 0.14);
+            border-top-color: #f59e0b;
         }
         #dashboard .site-alert-card.success:hover {
-            border-top-color: #38bdf8;
-            box-shadow: 0 22px 44px -14px rgba(2, 6, 23, 0.85), 0 0 24px rgba(56, 189, 248, 0.14);
+            border-top-color: #0ea5e9;
         }
 
         #dashboard .site-alert-top {
-            background: linear-gradient(180deg, rgba(244, 63, 94, 0.12) 0%, rgba(15, 23, 42, 0) 100%);
+            background: linear-gradient(180deg, rgba(255, 241, 242, 0.65) 0%, rgba(255, 255, 255, 0) 100%);
         }
         #dashboard .site-alert-card.warning .site-alert-top {
-            background: linear-gradient(180deg, rgba(245, 158, 11, 0.12) 0%, rgba(15, 23, 42, 0) 100%);
+            background: linear-gradient(180deg, rgba(255, 251, 235, 0.72) 0%, rgba(255, 255, 255, 0) 100%);
         }
         #dashboard .site-alert-card.success .site-alert-top {
-            background: linear-gradient(180deg, rgba(56, 189, 248, 0.12) 0%, rgba(15, 23, 42, 0) 100%);
+            background: linear-gradient(180deg, rgba(240, 249, 255, 0.72) 0%, rgba(255, 255, 255, 0) 100%);
         }
 
         #dashboard .site-alert-title {
-            color: #f8fafc;
+            color: #0f172a;
         }
         #dashboard .site-risk-bar {
-            background: rgba(148, 163, 184, 0.16);
+            background: rgba(148, 163, 184, 0.2);
         }
         #dashboard .site-mini-pill.exp {
-            background: rgba(244, 63, 94, 0.18);
-            color: #fecdd3;
+            background: #ffe4e6;
+            color: #9f1239;
         }
         #dashboard .site-mini-pill.crit {
-            background: rgba(245, 158, 11, 0.18);
-            color: #fde68a;
+            background: #fef3c7;
+            color: #92400e;
         }
         #dashboard .site-mini-pill.warn {
-            background: rgba(56, 189, 248, 0.18);
-            color: #bae6fd;
+            background: #e0f2fe;
+            color: #075985;
         }
 
         #dashboard .site-alert-item {
-            background: rgba(30, 41, 59, 0.56);
-            border-color: rgba(148, 163, 184, 0.14);
+            background: rgba(248, 250, 252, 0.85);
+            border-color: rgba(148, 163, 184, 0.2);
         }
         #dashboard .site-alert-item:hover {
-            background: rgba(56, 189, 248, 0.12);
-            border-color: rgba(56, 189, 248, 0.34);
+            background: rgba(240, 249, 255, 0.96);
+            border-color: rgba(56, 189, 248, 0.42);
         }
         #dashboard .site-alert-initials.expired {
-            background: rgba(244, 63, 94, 0.22);
-            color: #fecdd3;
+            background: #ffe4e6;
+            color: #be123c;
         }
         #dashboard .site-alert-initials.critical {
-            background: rgba(245, 158, 11, 0.22);
-            color: #fde68a;
+            background: #fef3c7;
+            color: #b45309;
         }
         #dashboard .site-alert-initials.warning {
-            background: rgba(56, 189, 248, 0.22);
-            color: #bae6fd;
+            background: #e0f2fe;
+            color: #0369a1;
         }
         #dashboard .site-alert-name {
-            color: #f1f5f9;
+            color: #0f172a;
         }
         #dashboard .site-alert-sub {
-            color: #94a3b8;
+            color: #64748b;
         }
 
         #dashboard .site-alert-days.expired {
-            background: rgba(244, 63, 94, 0.18);
-            color: #fecdd3;
-            border-color: rgba(251, 113, 133, 0.4);
+            background: #ffe4e6;
+            color: #9f1239;
+            border-color: #fda4af;
         }
         #dashboard .site-alert-days.critical {
-            background: rgba(245, 158, 11, 0.18);
-            color: #fde68a;
-            border-color: rgba(251, 191, 36, 0.4);
+            background: #fef3c7;
+            color: #92400e;
+            border-color: #fcd34d;
         }
         #dashboard .site-alert-days.warning {
-            background: rgba(56, 189, 248, 0.18);
-            color: #bae6fd;
-            border-color: rgba(56, 189, 248, 0.38);
+            background: #e0f2fe;
+            color: #075985;
+            border-color: #7dd3fc;
         }
 
         #dashboard .site-alert-more-btn {
-            background: rgba(56, 189, 248, 0.1);
-            border: 1px dashed rgba(56, 189, 248, 0.38);
-            color: #7dd3fc;
+            background: rgba(240, 249, 255, 0.85);
+            border: 1px dashed rgba(14, 165, 233, 0.42);
+            color: #0369a1;
         }
         #dashboard .site-alert-card:hover .site-alert-more-btn {
             background: linear-gradient(135deg, #06b6d4 0%, #4f46e5 55%, #7c3aed 100%);
             border-color: transparent;
             border-style: solid;
             color: #ffffff;
-            box-shadow: 0 6px 20px rgba(79, 70, 229, 0.38);
+            box-shadow: 0 4px 14px rgba(79, 70, 229, 0.25);
         }
 
         @media (prefers-reduced-motion: reduce) {
