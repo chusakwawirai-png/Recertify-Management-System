@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         UTL Moodle Login -> Exam Dashboard Redirect
 // @namespace    http://utlnet/
-// @version      2.0.0
-// @description  เมื่อเปิดหน้า Moodle Login จากปุ่ม Exam ใน Certification System 2.0 หลัง Login เสร็จจะดึงรายวิชา รหัสวิชา และผลสอบล่าสุดของพนักงานคนนั้นจาก Moodle แล้วเปลี่ยนไปหน้า UTL e-Learning (exam.php) ให้อัตโนมัติ
+// @version      2.1.0
+// @description  หลัง Login ใน Moodle และหลังกดส่งคำตอบข้อสอบ (ส่งคำตอบแล้วสิ้นสุดการทำแบบทดสอบ) จะดึงรายวิชา รหัสวิชา และผลสอบล่าสุดของพนักงานคนนั้นจาก Moodle แล้วเด้งกลับไปหน้า UTL e-Learning (exam.php) ให้อัตโนมัติ
 // @match        http://th1srelearning/moodle/*
 // @run-at       document-idle
 // @grant        none
@@ -16,14 +16,23 @@
     'http://utlnet/tpm/master_file/Tech-Triner-Portal/Recertify-Management-System-main2/Recertify-Management-System-main/php4-utlnet/exam.php';
 
   const FLAG_KEY = 'utl_exam_redirect_pending';
+  const AFTER_SUBMIT_KEY = 'utl_exam_after_submit';
+  const SUBMIT_COURSE_KEY = 'utl_exam_submit_course_id';
+  const SUBMIT_TS_KEY = 'utl_exam_submit_ts';
   const HINT_EN_KEY = 'utl_exam_hint_en';
   const HINT_USER_KEY = 'utl_exam_hint_user';
+  const LAST_EN_PREFIX = 'utl_exam_last_en_';
+  const LAST_USER_PREFIX = 'utl_exam_last_user_';
   const MAX_HASH_LENGTH = 120000;
   const MAX_CONCURRENCY = 5;
   const MAX_QUIZZES_PER_COURSE = 4;
+  const SUBMIT_WINDOW_MS = 3 * 60 * 1000;
 
   const path = location.pathname || '';
   const isLoginPage = /\/login\/index\.php$/i.test(path);
+  const isQuizSummaryPage = /\/mod\/quiz\/summary\.php$/i.test(path);
+  const isQuizAttemptPage = /\/mod\/quiz\/attempt\.php$/i.test(path);
+  const isQuizPostSubmitPage = /\/mod\/quiz\/(review|view)\.php$/i.test(path);
 
   function parseHashParams() {
     const raw = (location.hash || '').replace(/^#/, '');
@@ -121,7 +130,7 @@
     return { uid, user };
   }
 
-  function createOverlay() {
+  function createOverlay(headingText) {
     const wrap = document.createElement('div');
     wrap.id = 'utl-exam-sync-overlay';
     wrap.style.cssText =
@@ -135,7 +144,7 @@
       'width:min(440px,92vw);box-shadow:0 24px 60px rgba(0,0,0,0.4);text-align:center;';
 
     const title = document.createElement('div');
-    title.textContent = 'กำลังดึงรายวิชาและผลสอบจาก Moodle...';
+    title.textContent = headingText || 'กำลังดึงรายวิชาและผลสอบจาก Moodle...';
     title.style.cssText = 'font-size:16px;font-weight:700;margin-bottom:8px;color:#1e293b;';
 
     const status = document.createElement('div');
@@ -434,47 +443,111 @@
     return EXAM_DASHBOARD_URL + '#' + params.toString();
   }
 
-  if (isLoginPage) {
-    const h = parseHashParams();
-    if (h.get('utl_exam_flow') === '1') {
-      try {
-        sessionStorage.setItem(FLAG_KEY, '1');
-        if (h.get('en')) sessionStorage.setItem(HINT_EN_KEY, h.get('en'));
-        else sessionStorage.removeItem(HINT_EN_KEY);
-        if (h.get('user')) sessionStorage.setItem(HINT_USER_KEY, h.get('user'));
-        else sessionStorage.removeItem(HINT_USER_KEY);
-      } catch (_err) {}
+  function findCurrentCourseId() {
+    const links = document.querySelectorAll(
+      'nav.breadcrumb a[href*="/course/view.php?id="], .breadcrumb a[href*="/course/view.php?id="], a[href*="/course/view.php?id="]'
+    );
+    for (let i = 0; i < links.length; i++) {
+      const cid = extractCourseIdFromHref(links[i].getAttribute('href') || '');
+      if (cid && cid !== '1') return cid;
     }
-    return;
+    return '';
   }
 
-  let pending = '';
-  try {
-    pending = sessionStorage.getItem(FLAG_KEY) || '';
-  } catch (_err) {
-    return;
+  function isQuizConfirmSubmitText(text) {
+    const t = cleanText(text).toLowerCase();
+    if (!t) return false;
+    return (
+      t.includes('ส่งคำตอบแล้วสิ้นสุด') ||
+      t.includes('ส่งคำตอบทั้งหมดและสิ้นสุด') ||
+      t.includes('ส่งคำตอบและสิ้นสุด') ||
+      t.includes('submit all and finish')
+    );
   }
-  if (pending !== '1') return;
 
-  const info = getLoggedInUserInfo();
-  if (!info) return;
+  function isCancelText(text) {
+    const t = cleanText(text).toLowerCase();
+    if (!t) return false;
+    return (
+      t === 'ยกเลิก' ||
+      t === 'cancel' ||
+      t.includes('return to attempt') ||
+      t.includes('กลับไปทำแบบทดสอบ')
+    );
+  }
 
-  let hintEn = '';
-  let hintUser = '';
-  try {
-    hintEn = sessionStorage.getItem(HINT_EN_KEY) || '';
-    hintUser = sessionStorage.getItem(HINT_USER_KEY) || '';
-    sessionStorage.removeItem(FLAG_KEY);
-    sessionStorage.removeItem(HINT_EN_KEY);
-    sessionStorage.removeItem(HINT_USER_KEY);
-  } catch (_err) {}
+  function markAfterSubmit() {
+    try {
+      sessionStorage.setItem(AFTER_SUBMIT_KEY, '1');
+      sessionStorage.setItem(SUBMIT_TS_KEY, String(Date.now()));
+      const cid = findCurrentCourseId();
+      if (cid) sessionStorage.setItem(SUBMIT_COURSE_KEY, cid);
+    } catch (_err) {}
+  }
 
-  (async function syncAndRedirect() {
-    const overlay = createOverlay();
+  function clearAfterSubmit() {
+    try {
+      sessionStorage.removeItem(AFTER_SUBMIT_KEY);
+      sessionStorage.removeItem(SUBMIT_TS_KEY);
+      sessionStorage.removeItem(SUBMIT_COURSE_KEY);
+    } catch (_err) {}
+  }
+
+  function setupQuizSubmitWatcher() {
+    // ตรวจจับทั้งการคลิกปุ่มยืนยัน "ส่งคำตอบแล้วสิ้นสุดการทำแบบทดสอบ" และ event submit ของฟอร์ม processattempt.php
+    document.addEventListener(
+      'click',
+      (e) => {
+        const el = e.target && e.target.closest ? e.target.closest('button, input[type="submit"], input[type="button"], a') : null;
+        if (!el) return;
+        const label = el.tagName === 'INPUT' ? el.value : el.textContent;
+        if (isCancelText(label)) {
+          clearAfterSubmit();
+          return;
+        }
+        if (isQuizConfirmSubmitText(label)) {
+          // ตรวจว่าอยู่ใน dialog การยืนยันหรือฟอร์มส่งจริง (กันกรณีคลิกปุ่มแรกเพื่อแค่เปิดกล่องยืนยัน แล้วมากดยกเลิกทีหลัง)
+          const inDialog = Boolean(
+            el.closest('.confirmation-dialogue, .moodle-dialogue, .moodle-dialogue-confirm, .modal, .modal-dialog, [role="dialog"]')
+          );
+          const inProcessForm = Boolean(el.closest('form[action*="processattempt.php"]'));
+          if (inDialog || inProcessForm) {
+            markAfterSubmit();
+          }
+        }
+      },
+      true
+    );
+
+    document.addEventListener(
+      'submit',
+      (e) => {
+        const form = e.target;
+        if (!form || !form.getAttribute) return;
+        const action = form.getAttribute('action') || '';
+        if (!/processattempt\.php/i.test(action)) return;
+        const finishInput = form.querySelector('input[name="finishattempt"][value="1"], button[name="finishattempt"][value="1"]');
+        if (finishInput) {
+          markAfterSubmit();
+        }
+      },
+      true
+    );
+  }
+
+  async function syncAndRedirect(info, hintEn, hintUser, options) {
+    const opts = options || {};
+    const overlay = createOverlay(opts.overlayTitle);
     const courseMap = new Map();
     const overviewGrades = new Map();
     let profileEn = '';
     let resolvedUser = info.user || hintUser;
+
+    // เก็บ EN / ชื่อไว้ใน sessionStorage ตาม uid เพื่อใช้ตอนกดส่งคำตอบข้อสอบแล้วเด้งกลับ
+    try {
+      if (info.uid && hintEn) sessionStorage.setItem(LAST_EN_PREFIX + info.uid, hintEn);
+      if (info.uid && resolvedUser) sessionStorage.setItem(LAST_USER_PREFIX + info.uid, resolvedUser);
+    } catch (_err) {}
 
     try {
       overlay.update('กำลังดึงรายวิชาที่ลงทะเบียนจาก Moodle...', 15);
@@ -512,8 +585,12 @@
       });
 
       const courses = Array.from(courseMap.values());
-      const allExams = [];
+      // หากเพิ่งส่งคำตอบจากวิชาใด ให้ดึงวิชานั้นก่อนเป็นอันดับแรกเพื่ออัปเดตผลสอบทันที
+      if (opts.priorityCourseId) {
+        courses.sort((a, b) => (a.id === opts.priorityCourseId ? -1 : b.id === opts.priorityCourseId ? 1 : 0));
+      }
 
+      const allExams = [];
       if (courses.length > 0) {
         let doneCount = 0;
         overlay.update('พบ ' + courses.length + ' วิชา กำลังดึงผลสอบล่าสุด...', 30);
@@ -522,15 +599,19 @@
           exList.forEach((x) => allExams.push(x));
           doneCount++;
           const pct = 30 + (doneCount / courses.length) * 65;
-          overlay.update('กำลังดึงผลสอบ... (' + doneCount + '/' + courses.length + ' วิชา)', pct);
+          overlay.update('กำลังดึงผลสอบล่าสุด... (' + doneCount + '/' + courses.length + ' วิชา)', pct);
         });
       } else {
-        // กรณีไม่มีรายวิชาจาก quiz page แต่มีคะแนนใน overview
         overviewGrades.forEach((v) => allExams.push(v));
       }
 
-      overlay.update('เสร็จเรียบร้อย! กำลังเปิดหน้า UTL e-Learning...', 100);
       const finalEn = profileEn || hintEn;
+      try {
+        if (info.uid && finalEn) sessionStorage.setItem(LAST_EN_PREFIX + info.uid, finalEn);
+        if (info.uid && resolvedUser) sessionStorage.setItem(LAST_USER_PREFIX + info.uid, resolvedUser);
+      } catch (_err) {}
+
+      overlay.update('เสร็จเรียบร้อย! กำลังกลับไปหน้า UTL e-Learning...', 100);
       const dest = buildDestinationUrl(info.uid, finalEn, resolvedUser, courses, allExams);
       location.replace(dest);
     } catch (_err) {
@@ -539,5 +620,85 @@
       const fallbackEn = profileEn || hintEn;
       location.replace(buildDestinationUrl(info.uid, fallbackEn, resolvedUser, courses, []));
     }
-  })();
+  }
+
+  // ติดตั้งตัวจับปุ่มส่งคำตอบข้อสอบบนหน้า summary.php / attempt.php
+  if (isQuizSummaryPage || isQuizAttemptPage) {
+    setupQuizSubmitWatcher();
+  }
+
+  if (isLoginPage) {
+    const h = parseHashParams();
+    if (h.get('utl_exam_flow') === '1') {
+      try {
+        sessionStorage.setItem(FLAG_KEY, '1');
+        if (h.get('en')) sessionStorage.setItem(HINT_EN_KEY, h.get('en'));
+        else sessionStorage.removeItem(HINT_EN_KEY);
+        if (h.get('user')) sessionStorage.setItem(HINT_USER_KEY, h.get('user'));
+        else sessionStorage.removeItem(HINT_USER_KEY);
+      } catch (_err) {}
+    }
+    return;
+  }
+
+  const info = getLoggedInUserInfo();
+  if (!info) return;
+
+  // กรณีที่ 1: เพิ่งกดยืนยัน "ส่งคำตอบแล้วสิ้นสุดการทำแบบทดสอบ" และเด้งมาหน้า review.php หรือ view.php
+  if (isQuizPostSubmitPage) {
+    let afterSubmit = '';
+    let submitTs = 0;
+    let priorityCourseId = '';
+    try {
+      afterSubmit = sessionStorage.getItem(AFTER_SUBMIT_KEY) || '';
+      submitTs = parseInt(sessionStorage.getItem(SUBMIT_TS_KEY) || '0', 10) || 0;
+      priorityCourseId = sessionStorage.getItem(SUBMIT_COURSE_KEY) || findCurrentCourseId();
+    } catch (_err) {}
+
+    if (afterSubmit === '1' && submitTs > 0 && Date.now() - submitTs <= SUBMIT_WINDOW_MS) {
+      let savedEn = '';
+      let savedUser = '';
+      try {
+        savedEn =
+          (info.uid && sessionStorage.getItem(LAST_EN_PREFIX + info.uid)) ||
+          sessionStorage.getItem(HINT_EN_KEY) ||
+          '';
+        savedUser =
+          (info.uid && sessionStorage.getItem(LAST_USER_PREFIX + info.uid)) ||
+          sessionStorage.getItem(HINT_USER_KEY) ||
+          '';
+      } catch (_err) {}
+      clearAfterSubmit();
+      void syncAndRedirect(info, savedEn, savedUser, {
+        overlayTitle: 'ส่งคำตอบเรียบร้อยแล้ว! กำลังอัปเดตผลสอบล่าสุด...',
+        priorityCourseId,
+      });
+      return;
+    } else if (afterSubmit === '1') {
+      clearAfterSubmit();
+    }
+  }
+
+  // กรณีที่ 2: เพิ่ง Login เสร็จหลังจากเปิดมาจากปุ่ม Exam ใน Certification System 2.0
+  let pending = '';
+  try {
+    pending = sessionStorage.getItem(FLAG_KEY) || '';
+  } catch (_err) {
+    return;
+  }
+  if (pending !== '1') return;
+
+  let hintEn = '';
+  let hintUser = '';
+  try {
+    hintEn = sessionStorage.getItem(HINT_EN_KEY) || '';
+    hintUser = sessionStorage.getItem(HINT_USER_KEY) || '';
+    sessionStorage.removeItem(FLAG_KEY);
+    sessionStorage.removeItem(HINT_EN_KEY);
+    sessionStorage.removeItem(HINT_USER_KEY);
+  } catch (_err) {}
+
+  void syncAndRedirect(info, hintEn, hintUser, {
+    overlayTitle: 'กำลังดึงรายวิชาและผลสอบจาก Moodle...',
+  });
 })();
