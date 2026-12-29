@@ -927,9 +927,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
 
   <section class="workspace">
     <div class="tabs-row">
-      <div class="tabs" id="tabsList">
-        <button class="tab active" data-cat="all" type="button">ทั้งหมด <span class="tab-cnt mono" id="tabAll">0</span></button>
-      </div>
+      <div class="tabs" id="tabsList"></div>
       <div class="right-controls">
         <span id="roleChip" class="role-label">ดูอย่างเดียว</span>
         <button id="manageBlocksBtn" class="btn" type="button" style="display:none;">จัดการบล็อค</button>
@@ -1860,13 +1858,17 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     const assignVis = visibleAssignableBlocks();
     const assignAll = assignableBlocks();
 
-    // Ensure active filter still refers to a visible block
-    if (state.catFilter !== 'all') {
+    // Default directly to the first visible Certify/block (no "ทั้งหมด" tab unless all blocks are hidden)
+    const preferredBlk = assignVis[0] || visBlocks[0] || null;
+    if (visBlocks.length > 0) {
       const activeBlk = visBlocks.find((b) => b.id === state.catFilter);
       if (!activeBlk) {
-        state.catFilter = 'all';
+        state.catFilter = preferredBlk ? preferredBlk.id : 'all';
         state.confirmBarDelete = false;
       }
+    } else {
+      state.catFilter = 'all';
+      state.confirmBarDelete = false;
     }
     const activeBlock = state.catFilter === 'all' ? null : blockById(state.catFilter);
     const setsByBlockId = {};
@@ -1956,23 +1958,30 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     });
     document.getElementById('kpiStrip').innerHTML = kpiHtml;
 
-    // Render dynamic tabs
+    // Render dynamic tabs strictly by visible Certify/blocks (fallback to "ทั้งหมด" only when every block is hidden)
     const tabsEl = document.getElementById('tabsList');
-    let tabsHtml = '<button class="tab' + (state.catFilter === 'all' ? ' active' : '') + '" data-cat="all" type="button">ทั้งหมด <span class="tab-cnt mono">' + total + '</span></button>';
-    let addedSep = false;
-    visBlocks.forEach((b) => {
-      if (b.kind !== 'builtin_cat' && !addedSep) {
-        tabsHtml += '<span class="tab-sep" aria-hidden="true"></span>';
-        addedSep = true;
-      }
-      const cnt = b.kind === 'builtin_cat'
-        ? (b.id === 'required' ? reqRows.length : genRows.length)
-        : (setsByBlockId[b.id] ? setsByBlockId[b.id].size : 0);
-      const tone = blockTone(b);
-      const cls = b.kind === 'builtin_cat' ? '' : (tone === '6m' ? ' cycle-6m' : (tone === '1y' ? ' cycle-1y' : (' cert-' + tone)));
-      tabsHtml += '<button class="tab' + cls + (state.catFilter === b.id ? ' active' : '') + '" data-cat="' + esc(b.id) + '" type="button">' +
-        esc(b.label) + ' <span class="tab-cnt mono">' + cnt + '</span></button>';
-    });
+    let tabsHtml = '';
+    if (visBlocks.length === 0) {
+      tabsHtml = '<button class="tab active" data-cat="all" type="button">ทั้งหมด <span class="tab-cnt mono">' + total + '</span></button>';
+    } else {
+      let sawBuiltin = false;
+      let addedSep = false;
+      visBlocks.forEach((b) => {
+        if (b.kind === 'builtin_cat') {
+          sawBuiltin = true;
+        } else if (sawBuiltin && !addedSep) {
+          tabsHtml += '<span class="tab-sep" aria-hidden="true"></span>';
+          addedSep = true;
+        }
+        const cnt = b.kind === 'builtin_cat'
+          ? (b.id === 'required' ? reqRows.length : genRows.length)
+          : (setsByBlockId[b.id] ? setsByBlockId[b.id].size : 0);
+        const tone = blockTone(b);
+        const cls = b.kind === 'builtin_cat' ? '' : (tone === '6m' ? ' cycle-6m' : (tone === '1y' ? ' cycle-1y' : (' cert-' + tone)));
+        tabsHtml += '<button class="tab' + cls + (state.catFilter === b.id ? ' active' : '') + '" data-cat="' + esc(b.id) + '" type="button">' +
+          esc(b.label) + ' <span class="tab-cnt mono">' + cnt + '</span></button>';
+      });
+    }
     tabsEl.innerHTML = tabsHtml;
 
     document.getElementById('histCount').textContent = histList.length;
@@ -2271,12 +2280,13 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     if (data && Array.isArray(data.recertifyTypes) && data.recertifyTypes.length) {
       state.recertifyTypes = data.recertifyTypes;
     }
-    if (state.catFilter !== 'all') {
-      const active = blockById(state.catFilter);
-      if (!active || active.hidden) {
-        state.catFilter = 'all';
-        state.confirmBarDelete = false;
-      }
+    const nextAssign = visibleAssignableBlocks();
+    const nextVis = visibleBlocks();
+    const active = state.catFilter === 'all' ? null : blockById(state.catFilter);
+    if (!active || active.hidden) {
+      const nextPreferred = nextAssign[0] || nextVis[0] || null;
+      state.catFilter = nextPreferred ? nextPreferred.id : 'all';
+      state.confirmBarDelete = false;
     }
     render();
     if (document.getElementById('blocksBg').classList.contains('open')) renderBlocksManager();
@@ -2780,7 +2790,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
         showToast('บล็อค "' + blk.label + '" ถูกซ่อนอยู่ กด "จัดการบล็อค" เพื่อแสดง');
         return;
       }
-      state.catFilter = (state.catFilter === blkId ? 'all' : blkId);
+      state.catFilter = blkId;
       state.statusFilter = 'all';
       state.confirmBarDelete = false;
     } else {
