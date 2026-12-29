@@ -3059,6 +3059,10 @@ function updateExpireTable(): void {
       const supVal = ceGetLinkedSupervisor(emp) || '-';
       const supTitle = ceGetLinkedSupervisorTitle(emp);
       const details = `${enVal} | ${posVal} | ${supVal}`;
+      const examParams: string[] = [];
+      if (enVal && enVal !== '-') examParams.push(`en=${encodeURIComponent(enVal)}`);
+      if (nameVal && nameVal !== '-') examParams.push(`user=${encodeURIComponent(nameVal)}`);
+      const examHref = `exam.php${examParams.length ? `?${examParams.join('&')}` : ''}`;
 
       return `
         <tr class="${isUrgent ? 'urgent-expiry' : ''}">
@@ -3082,6 +3086,20 @@ function updateExpireTable(): void {
           <td>${escapeHtml(formatDate(emp.expire))}</td>
           <td>${daysLeft}</td>
           <td><span class="status-badge status-${statusClass}">${escapeHtml(status)}</span></td>
+          <td class="expire-exam-cell">
+            <a class="expire-exam-btn"
+               href="${escapeHtml(examHref)}"
+               target="_blank"
+               rel="noopener noreferrer"
+               title="เข้าทำข้อสอบ / ตรวจสอบสถานะการสอบ: ${escapeHtml(nameVal)}"
+               aria-label="เข้าทำข้อสอบ ${escapeHtml(nameVal)}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
+                <rect x="9" y="3" width="6" height="4" rx="1"></rect>
+                <path d="m9 14 2 2 4-4"></path>
+              </svg>
+            </a>
+          </td>
         </tr>
       `;
     })

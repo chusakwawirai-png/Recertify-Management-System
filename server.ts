@@ -1445,6 +1445,19 @@ app.post('/api/admin/import', requireAuth, requireRole('admin'), async (req: Aut
 });
 
 async function startServer(): Promise<void> {
+  // Serve php4-utlnet/exam.php directly so the Exam icon button works in the Node.js preview too
+  app.get('/exam.php', (_req, res) => {
+    const examPath = path.resolve(process.cwd(), 'php4-utlnet', 'exam.php');
+    if (!fs.existsSync(examPath)) {
+      res.status(404).type('text/plain').send('exam.php not found');
+      return;
+    }
+    const raw = fs.readFileSync(examPath, 'utf8');
+    const html = raw.replace(/^\s*<\?php[\s\S]*?\?>\s*/, '');
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(html);
+  });
+
   if (IS_PROD && fs.existsSync(path.resolve(DIST_DIR, 'index.html'))) {
     app.use(express.static(DIST_DIR));
     app.get('*', (req, res, next) => {

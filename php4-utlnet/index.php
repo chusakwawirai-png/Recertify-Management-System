@@ -7995,6 +7995,48 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 animation: none !important;
             }
         }
+
+        /* Expire page Exam action column */
+        #expire .table th.expire-exam-col,
+        #expire .table td.expire-exam-cell {
+            text-align: center;
+            width: 68px;
+            white-space: nowrap;
+        }
+        .expire-exam-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+            color: #ffffff;
+            border: 1px solid rgba(79, 70, 229, 0.25);
+            box-shadow: 0 3px 10px rgba(79, 70, 229, 0.28);
+            text-decoration: none;
+            cursor: pointer;
+            vertical-align: middle;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+        }
+        .expire-exam-btn:hover {
+            background: linear-gradient(135deg, #4338ca 0%, #4f46e5 100%);
+            color: #ffffff;
+            transform: translateY(-1px) scale(1.05);
+            box-shadow: 0 6px 16px rgba(79, 70, 229, 0.38);
+        }
+        .expire-exam-btn:active {
+            transform: translateY(0) scale(0.97);
+        }
+        .expire-exam-btn:focus-visible {
+            outline: 2px solid #4f46e5;
+            outline-offset: 2px;
+        }
+        .expire-exam-btn svg {
+            width: 17px;
+            height: 17px;
+            display: block;
+        }
     </style>
 </head>
 <body>
@@ -8655,6 +8697,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                                         <th>Expire</th>
                                         <th>Days Left</th>
                                         <th>Status</th>
+                                        <th class="expire-exam-col" style="width: 68px; text-align: center;">Exam</th>
                                     </tr>
                                 </thead>
                                 <tbody id="expireTable"></tbody>
