@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         UTL Moodle Login -> Exam Dashboard Redirect
 // @namespace    http://utlnet/
-// @version      2.2.0
-// @description  เร็วขึ้นมาก: หลังกดส่งคำตอบข้อสอบจะอ่านผลสอบล่าสุดจากหน้า review.php ทันที (ไม่สแกนซ้ำทั้ง 68 วิชา) และหลัง Login จะสแกนเฉพาะวิชาที่มีคะแนนหรือคะแนนเปลี่ยนเท่านั้น
+// @version      2.3.0
+// @description  เร็วและครบถ้วน: ดึงวันที่สอบล่าสุดได้ทั้งหน้า review.php (ไทย/อังกฤษ) และตารางประวัติการสอบ พร้อมไม่ให้ช่องวันที่ว่าง
 // @match        http://th1srelearning/moodle/*
 // @run-at       document-idle
 // @grant        none
@@ -23,8 +23,8 @@
   const HINT_USER_KEY = 'utl_exam_hint_user';
   const LAST_EN_PREFIX = 'utl_exam_last_en_';
   const LAST_USER_PREFIX = 'utl_exam_last_user_';
-  const OVERVIEW_CACHE_PREFIX = 'utl_moodle_ov_v2_';
-  const SYNCED_UID_PREFIX = 'utl_moodle_synced_v2_';
+  const OVERVIEW_CACHE_PREFIX = 'utl_moodle_ov_v3_';
+  const SYNCED_UID_PREFIX = 'utl_moodle_synced_v3_';
   const MAX_HASH_LENGTH = 120000;
   const MAX_CONCURRENCY = 10;
   const MAX_QUIZZES_PER_COURSE = 4;
@@ -304,16 +304,20 @@
       const texts = cells.map((c) => cleanText(c.textContent));
 
       // หาวันที่ส่งข้อสอบจากข้อความในคอลัมน์สถานะ
+      const stripStatusPrefix = (txt) =>
+        cleanText(txt)
+          .replace(/^(Finished|Submitted|Completed|เสร็จสมบูรณ์|เสร็จสิ้น|แล้วเสร็จ|ทำเสร็จแล้ว|ทำเสร็จ|เสร็จเมื่อ|เสร็จ|ส่งแล้ว|ส่งเมื่อ)\s*/i, '')
+          .trim();
+
       let dateText = '';
       if (stateIdx >= 0 && texts[stateIdx]) {
-        dateText = texts[stateIdx]
-          .replace(/^(Finished|Submitted|เสร็จสิ้น|ส่งแล้ว)\s*/i, '')
-          .trim();
+        const candidate = stripStatusPrefix(texts[stateIdx]);
+        if (/\d{4}/.test(candidate)) dateText = candidate;
       }
       if (!dateText) {
         for (let i = 0; i < texts.length; i++) {
           if (/\d{4}/.test(texts[i]) && /(\d{1,2}:\d{2}|am|pm|ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(texts[i])) {
-            dateText = texts[i].replace(/^(Finished|Submitted|เสร็จสิ้น|ส่งแล้ว)\s*/i, '').trim();
+            dateText = stripStatusPrefix(texts[i]);
             break;
           }
         }
@@ -572,12 +576,33 @@
     return null;
   }
 
+  function formatMoodleDate(d) {
+    const dt = d instanceof Date ? d : new Date();
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const months = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ];
+    let h = dt.getHours();
+    const m = String(dt.getMinutes()).padStart(2, '0');
+    const ap = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    return `${days[dt.getDay()]}, ${dt.getDate()} ${months[dt.getMonth()]} ${dt.getFullYear()}, ${h}:${m}${ap}`;
+  }
+
+  function looksLikeDateText(val) {
+    const s = cleanText(val);
+    if (!s || !/\d{4}/.test(s)) return false;
+    return /(\d{1,2}:\d{2}|am|pm|ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(s);
+  }
+
   function parseReviewPageAttempt(doc, fallbackCourse) {
     if (!doc) return null;
     const summaryRows = doc.querySelectorAll('table.quizreviewsummary tr');
     if (summaryRows.length === 0) return null;
 
     let dateText = '';
+    let fallbackDateText = '';
     let gradeText = '';
     let marksText = '';
 
@@ -588,9 +613,16 @@
       const label = cleanText(th.textContent).toLowerCase();
       const val = cleanText(td.textContent);
       if (!val) return;
-      if (/(completed on|เสร็จสิ้นเมื่อ|เสร็จเมื่อ|ส่งเมื่อ|submitted)/i.test(label)) {
+
+      // รองรับหัวข้อทั้งภาษาไทย (เสร็จ/ทำเสร็จ/แล้วเสร็จ/สิ้นสุด/ส่งเมื่อ/เวลาที่เสร็จ) และอังกฤษ (Completed on/Finished)
+      if (/(completed\s*on|^completed$|finished\s*on|submitted|เสร็จ|แล้วเสร็จ|ทำเสร็จ|ส่งเมื่อ|สิ้นสุด|จบเมื่อ)/i.test(label) && looksLikeDateText(val)) {
         dateText = val;
-      } else if (/(^grade$|\bgrade\b|คะแนนเต็ม|เกรด)/i.test(label)) {
+      } else if (looksLikeDateText(val)) {
+        // ใน Moodle แถวที่สองของวันที่มักเป็น Completed on (หลัง Started on)
+        fallbackDateText = val;
+      }
+
+      if (/(^grade$|\bgrade\b|คะแนนเต็ม|เกรด)/i.test(label)) {
         gradeText = val;
       } else if (/(marks|คะแนน)/i.test(label)) {
         if (!gradeText) marksText = val;
@@ -598,6 +630,7 @@
       }
     });
 
+    const finalDate = dateText || fallbackDateText || formatMoodleDate(new Date());
     const chosenGrade = normalizeGradeText(gradeText || marksText);
     if (!chosenGrade) return null;
 
@@ -612,8 +645,8 @@
       exam: {
         code: courseInfo.code,
         quiz: quizTitle,
-        date: dateText,
-        year: extractYearFromDate(dateText),
+        date: finalDate,
+        year: extractYearFromDate(finalDate),
         grade: chosenGrade,
       },
     };

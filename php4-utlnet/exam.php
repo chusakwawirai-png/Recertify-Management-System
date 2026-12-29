@@ -648,7 +648,17 @@ tbody tr:hover { background: var(--surface-2); }
     const keyOf = (ex) => `${normCode(ex.code)}|${(ex.quiz || '').trim()}|${(ex.date || '').trim()}|${(ex.grade || '').trim()}`;
     (examsCache[uidKey] || []).forEach((x) => mergedMap.set(keyOf(x), x));
     incoming.exams.forEach((x) => mergedMap.set(keyOf(x), x));
-    const mergedExams = Array.from(mergedMap.values());
+    const mergedExamsRaw = Array.from(mergedMap.values());
+    // ลบรายการเก่าที่วันที่ว่างหากมีรายการที่มีวันที่จริงแล้วสำหรับรหัสวิชาและคะแนนเดียวกัน
+    const datedCodeGrade = new Set(
+      mergedExamsRaw
+        .filter((x) => String(x.date || '').trim() !== '')
+        .map((x) => `${normCode(x.code)}|${String(x.grade || '').trim()}`)
+    );
+    const mergedExams = mergedExamsRaw.filter((x) => {
+      if (String(x.date || '').trim() !== '') return true;
+      return !datedCodeGrade.has(`${normCode(x.code)}|${String(x.grade || '').trim()}`);
+    });
     if (mergedExams.length) { examsCache[uidKey] = mergedExams; saveJson(K_EXAMS, examsCache); }
 
     let mergedCodes = incoming.codes.slice();
@@ -708,6 +718,8 @@ tbody tr:hover { background: var(--surface-2); }
     return codes.map((code) => {
       const meta = CATALOG[code];
       const attempts = (byCode[code] || []).sort((a, b) => {
+        if (a.ts && !b.ts) return -1;
+        if (!a.ts && b.ts) return 1;
         if (a.ts && b.ts && a.ts !== b.ts) return b.ts - a.ts;
         return b.idx - a.idx;
       });
@@ -727,7 +739,7 @@ tbody tr:hover { background: var(--surface-2); }
         code, title, category, status,
         scorePercent,
         scoreRaw: latest ? latest.grade : '-',
-        displayDate: latest ? latest.date : '-',
+        displayDate: latest && String(latest.date || '').trim() ? latest.date : '-',
         attempts, courseUrl
       };
     }).sort((a, b) => (a.category === b.category ? a.code.localeCompare(b.code) : (a.category === 'required' ? -1 : 1)));
