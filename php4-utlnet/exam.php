@@ -225,7 +225,7 @@ main {
 }
 .emp-photo-frame img {
   width: 100%; height: 100%; object-fit: cover; object-position: top center;
-  display: block; position: relative; z-index: 2;
+  display: block; position: relative; z-index: 2; background: var(--surface);
 }
 .emp-photo-initials { position: relative; z-index: 1; letter-spacing: 0.02em; }
 .emp-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -353,6 +353,9 @@ main {
 .tab.active { background: var(--surface); color: var(--indigo-text); border-color: var(--border); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }
 .tab.cycle-6m.active { background: var(--emerald-soft); color: var(--emerald-text); border-color: var(--emerald-border); box-shadow: none; }
 .tab.cycle-1y.active { background: var(--violet-soft); color: var(--violet-text); border-color: var(--violet-border); box-shadow: none; }
+.tab.cert-year.active { background: var(--indigo-soft); color: var(--indigo-text); border-color: var(--indigo-border); box-shadow: none; }
+.tab.cert-auto.active { background: var(--emerald-soft); color: var(--emerald-text); border-color: var(--emerald-border); box-shadow: none; }
+.tab.cert-other.active { background: var(--amber-soft); color: var(--amber-text); border-color: var(--amber-border); box-shadow: none; }
 .tab-cnt { font-size: 11px; opacity: 0.72; font-weight: 700; }
 .tab.active .tab-cnt { opacity: 1; }
 .tab-sep { width: 1px; height: 18px; background: var(--border-strong); margin: 0 4px; }
@@ -406,10 +409,22 @@ html.dark .btn.active { background: var(--indigo); border-color: var(--indigo); 
 .cycle-bar.open { display: flex; }
 .cycle-bar.c-6m { background: var(--emerald-soft); border-bottom-color: var(--emerald-border); }
 .cycle-bar.c-1y { background: var(--violet-soft); border-bottom-color: var(--violet-border); }
-.cycle-bar-title { font-size: 13px; font-weight: 700; }
+.cycle-bar.c-year { background: var(--indigo-soft); border-bottom-color: var(--indigo-border); }
+.cycle-bar.c-auto { background: var(--emerald-soft); border-bottom-color: var(--emerald-border); }
+.cycle-bar.c-other { background: var(--amber-soft); border-bottom-color: var(--amber-border); }
+.cycle-bar.c-cat { background: var(--surface-2); border-bottom-color: var(--border); }
+.cycle-bar-title { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cycle-bar.c-6m .cycle-bar-title { color: var(--emerald-text); }
 .cycle-bar.c-1y .cycle-bar-title { color: var(--violet-text); }
+.cycle-bar.c-year .cycle-bar-title { color: var(--indigo-text); }
+.cycle-bar.c-auto .cycle-bar-title { color: var(--emerald-text); }
+.cycle-bar.c-other .cycle-bar-title { color: var(--amber-text); }
+.cycle-bar.c-cat .cycle-bar-title { color: var(--text); }
 .cycle-bar-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.cycle-cert-link { font-size: 11.5px; font-weight: 600; margin-top: 3px; color: var(--text-2); }
+.cycle-cert-link.st-ok { color: var(--emerald-text); }
+.cycle-cert-link.st-warn { color: var(--amber-text); }
+.cycle-cert-link.st-bad { color: var(--rose-text); }
 
 /* Toolbar */
 .toolbar {
@@ -466,6 +481,9 @@ tbody tr.data-row:hover { background: var(--surface-2); }
 .course-meta-sub { font-size: 11px; color: var(--muted); }
 .course-meta-sub .tag-6m { color: var(--emerald-text); font-weight: 700; }
 .course-meta-sub .tag-1y { color: var(--violet-text); font-weight: 700; }
+.course-meta-sub .tag-year { color: var(--indigo-text); font-weight: 700; }
+.course-meta-sub .tag-auto { color: var(--emerald-text); font-weight: 700; }
+.course-meta-sub .tag-other { color: var(--amber-text); font-weight: 700; }
 .cat-btn {
   padding: 4px 9px; border-radius: 7px; font-family: inherit;
   font-size: 11px; font-weight: 600; cursor: pointer;
@@ -573,6 +591,9 @@ tbody tr.data-row:hover { background: var(--surface-2); }
 .round-cycle-txt { font-size: 11.5px; font-weight: 700; }
 .round-cycle-txt.t-6m { color: var(--emerald-text); }
 .round-cycle-txt.t-1y { color: var(--violet-text); }
+.round-cycle-txt.t-year { color: var(--indigo-text); }
+.round-cycle-txt.t-auto { color: var(--emerald-text); }
+.round-cycle-txt.t-other { color: var(--amber-text); }
 .round-meta { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
 .round-note { font-size: 11.5px; color: var(--text-2); margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); }
 .round-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -581,6 +602,25 @@ tbody tr.data-row:hover { background: var(--surface-2); }
 .round-mini-table th { position: static; background: var(--surface-2); padding: 6px 8px; font-size: 11px; }
 .round-mini-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); }
 .round-mini-table tr:last-child td { border-bottom: none; }
+
+/* Block Manager Modal */
+.bm-section { margin-bottom: 14px; }
+.bm-section-title { font-size: 11.5px; font-weight: 700; color: var(--muted); margin-bottom: 7px; }
+.bm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bm-add-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.bm-add-row .form-input { flex: 1; min-width: 200px; }
+.bm-list { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-2); }
+.bm-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--surface);
+}
+.bm-row:last-child { border-bottom: none; }
+.bm-row.is-hidden { background: var(--surface-2); opacity: 0.78; }
+.bm-row-main { min-width: 0; flex: 1; }
+.bm-row-title { font-size: 13px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.bm-row-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.bm-row-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.bm-empty { padding: 14px; font-size: 12px; color: var(--muted); }
 
 /* Toast */
 .toast {
@@ -707,13 +747,13 @@ tbody tr.data-row:hover { background: var(--surface-2); }
           <div class="kpi-num mono" id="kpiWait">0</div>
           <div class="kpi-lbl">ยังไม่สอบ</div>
         </button>
-        <button class="kpi-tile k-6m" data-kpi="cycle_6m" type="button" title="เปิดรายการสอบรอบ 6 เดือน">
-          <div class="kpi-num mono" id="kpi6m">0</div>
-          <div class="kpi-lbl">รอบ 6 เดือน</div>
+        <button class="kpi-tile k-6m" id="kpiTile4" data-kpi="block_0" type="button" title="เปิดรายการ Certify หลัก">
+          <div class="kpi-num mono" id="kpiNum4">0</div>
+          <div class="kpi-lbl" id="kpiLbl4">YEAR</div>
         </button>
-        <button class="kpi-tile k-1y" data-kpi="cycle_1y" type="button" title="เปิดรายการสอบครบปี">
-          <div class="kpi-num mono" id="kpi1y">0</div>
-          <div class="kpi-lbl">สอบครบปี</div>
+        <button class="kpi-tile k-1y" id="kpiTile5" data-kpi="block_1" type="button" title="เปิดรายการ Certify หลัก">
+          <div class="kpi-num mono" id="kpiNum5">0</div>
+          <div class="kpi-lbl" id="kpiLbl5">AUTO</div>
         </button>
       </div>
     </section>
@@ -721,17 +761,13 @@ tbody tr.data-row:hover { background: var(--surface-2); }
 
   <section class="workspace">
     <div class="tabs-row">
-      <div class="tabs">
+      <div class="tabs" id="tabsList">
         <button class="tab active" data-cat="all" type="button">ทั้งหมด <span class="tab-cnt mono" id="tabAll">0</span></button>
-        <button class="tab" data-cat="required" type="button">วิชาสอบประจำรอบ <span class="tab-cnt mono" id="tabReq">0</span></button>
-        <button class="tab" data-cat="general" type="button">วิชาทั่วไป <span class="tab-cnt mono" id="tabGen">0</span></button>
-        <span class="tab-sep" aria-hidden="true"></span>
-        <button class="tab cycle-6m" data-cat="cycle_6m" type="button">สอบรอบ 6 เดือน <span class="tab-cnt mono" id="tab6m">0</span></button>
-        <button class="tab cycle-1y" data-cat="cycle_1y" type="button">สอบครบปี <span class="tab-cnt mono" id="tab1y">0</span></button>
       </div>
       <div class="right-controls">
         <span id="roleChip" class="role-label">ดูอย่างเดียว</span>
-        <button id="openPickerBtn" class="btn btn-primary" type="button" style="display:none;">+ จัดรายวิชา 6 ด./ครบปี</button>
+        <button id="manageBlocksBtn" class="btn" type="button" style="display:none;">จัดการบล็อค</button>
+        <button id="openPickerBtn" class="btn btn-primary" type="button" style="display:none;">+ จัดรายวิชา Certify</button>
         <button id="openHistoryBtn" class="btn" type="button">ประวัติรอบสอบ <span class="mono" id="histCount">0</span></button>
         <button id="resetCatBtn" class="btn" type="button" style="display:none;">รีเซ็ตหมวดหมู่</button>
       </div>
@@ -741,6 +777,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       <div>
         <div class="cycle-bar-title" id="cycleBarTitle"></div>
         <div class="cycle-bar-meta" id="cycleBarMeta"></div>
+        <div class="cycle-cert-link" id="cycleCertLink" style="display:none;"></div>
       </div>
       <div class="toolbar-group" id="cycleBarActions"></div>
     </div>
@@ -805,10 +842,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       </div>
       <button id="pickerClose" class="btn" type="button">ปิด</button>
     </div>
-    <div class="picker-switch">
-      <button id="pickTab6m" class="btn btn-teal" type="button">สอบรอบ 6 เดือน (0)</button>
-      <button id="pickTab1y" class="btn" type="button">สอบครบปี (0)</button>
-    </div>
+    <div class="picker-switch" id="pickerSwitch"></div>
     <div class="picker-tools">
       <input id="pickerSearch" class="search" type="search" placeholder="ค้นหารหัสวิชา หรือชื่อวิชาที่มีอยู่...">
       <button id="pickerSelectAll" class="btn" type="button">เลือกทั้งหมดที่แสดง</button>
@@ -857,17 +891,44 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   <div class="modal modal-lg">
     <div class="modal-head">
       <div>
-        <div class="modal-title">ประวัติรอบการสอบ (6 เดือน / ครบปี)</div>
+        <div class="modal-title">ประวัติรอบการสอบ (Certify / รอบสอบ)</div>
         <div class="c-muted" id="roundHistSub">ดูผลสอบย้อนหลังและดึงชุดรายวิชากลับมาใช้สอบรอบถัดไป</div>
       </div>
       <button id="roundHistClose" class="btn" type="button">ปิด</button>
     </div>
-    <div class="picker-switch">
-      <button class="btn active" data-hfilter="all" type="button">ทั้งหมด</button>
-      <button class="btn" data-hfilter="6m" type="button">รอบ 6 เดือน</button>
-      <button class="btn" data-hfilter="1y" type="button">สอบครบปี</button>
-    </div>
+    <div class="picker-switch" id="roundHistFilters"></div>
     <div id="roundHistList"></div>
+  </div>
+</div>
+
+<div id="blocksBg" class="modal-bg" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title">จัดการบล็อค / รอบ Certify</div>
+        <div class="c-muted">เชื่อมโยงกับ Certify ในระบบ Certification System 2.0 · เพิ่ม ซ่อน หรือลบบล็อคที่ไม่ได้ใช้งาน</div>
+      </div>
+      <button id="blocksClose" class="btn" type="button">ปิด</button>
+    </div>
+    <div class="bm-section">
+      <div class="bm-section-title">เพิ่ม Certify จากระบบ Certification System 2.0</div>
+      <div id="bmCertChips" class="bm-chips"></div>
+    </div>
+    <div class="bm-section">
+      <div class="bm-section-title">เพิ่มบล็อคกำหนดเอง</div>
+      <div class="bm-add-row">
+        <input id="bmCustomInput" class="form-input" type="text" maxlength="40" placeholder="เช่น SECURE, ESD, สอบรอบ 3 เดือน...">
+        <button id="bmCustomAddBtn" class="btn btn-primary" type="button">+ เพิ่มบล็อค</button>
+      </div>
+    </div>
+    <div class="bm-section" style="margin-bottom:0;">
+      <div class="bm-section-title">บล็อคทั้งหมด (ซ่อน / แสดง / ลบ)</div>
+      <div id="bmList" class="bm-list"></div>
+    </div>
+    <div class="modal-foot">
+      <button id="bmRestoreBtn" class="btn" type="button">กู้คืนบล็อคเริ่มต้น</button>
+      <span class="c-muted">ข้อมูลรายวิชาและประวัติเก่าจะไม่ถูกลบเมื่อซ่อนหรือลบบล็อค</span>
+    </div>
   </div>
 </div>
 
@@ -889,6 +950,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   const K_EXAMS = 'utl_cached_exams_v1';
   const K_PROFILES = 'utl_cached_profiles_v1';
   const K_CE_CACHE = 'utl_company_emp_cache_v1';
+  const K_BLOCKS_CACHE = 'utl_exam_blocks_cache_v1';
   const K_AUTH = 'cs2_auth_token';
 
   const CATALOG = {
@@ -1137,8 +1199,24 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     return { ...incoming, user, en, codes: mergedCodes, exams: mergedExams, titles, urls };
   }
 
-  const emptyPlan = () => ({ en: '', uid: '', user: '', active: { '6m': [], '1y': [] }, history: [], updatedBy: '', updatedAt: 0 });
+  const DEFAULT_BLOCKS = [
+    { id: 'cert_YEAR', label: 'YEAR', kind: 'certify', certifyCode: 'YEAR', hidden: false },
+    { id: 'cert_AUTO', label: 'AUTO', kind: 'certify', certifyCode: 'AUTO', hidden: false },
+    { id: 'required', label: 'วิชาสอบประจำรอบ', kind: 'builtin_cat', certifyCode: '', hidden: true },
+    { id: 'general', label: 'วิชาทั่วไป', kind: 'builtin_cat', certifyCode: '', hidden: true },
+    { id: '6m', label: 'สอบรอบ 6 เดือน', kind: 'cycle', certifyCode: '', hidden: true },
+    { id: '1y', label: 'สอบครบปี', kind: 'cycle', certifyCode: '', hidden: true }
+  ];
+  const emptyPlan = () => ({ en: '', uid: '', user: '', active: { 'cert_YEAR': [], 'cert_AUTO': [], '6m': [], '1y': [] }, history: [], updatedBy: '', updatedAt: 0 });
   let apiMode = location.port === '3000' ? 'node' : 'php';
+
+  function loadCachedBlocks() {
+    const raw = loadJson(K_BLOCKS_CACHE, null);
+    if (Array.isArray(raw) && raw.length >= 0 && raw !== null) {
+      return raw.filter((b) => b && typeof b.id === 'string' && /^[a-zA-Z0-9_-]{1,48}$/.test(b.id));
+    }
+    return DEFAULT_BLOCKS.map((b) => Object.assign({}, b));
+  }
 
   function getAuthToken() {
     try { return localStorage.getItem(K_AUTH) || sessionStorage.getItem(K_AUTH) || ''; } catch { return ''; }
@@ -1148,6 +1226,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       const map = {
         me: '/api/auth/me',
         exam_plans_get: '/api/exam-plans' + (query ? '?' + query : ''),
+        exam_blocks_save: '/api/exam-plans/blocks/save',
         exam_plan_save: '/api/exam-plans/save',
         exam_plan_archive_round: '/api/exam-plans/archive',
         exam_plan_history_delete: '/api/exam-plans/history/delete',
@@ -1202,15 +1281,117 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     companyEmpEnLoaded: '',
     plan: emptyPlan(),
     planKeyLoaded: '',
-    pickerCycle: '6m',
+    blocks: loadCachedBlocks(),
+    recertifyTypes: ['YEAR', 'AUTO', 'SECURE'],
+    pickerCycle: 'cert_YEAR',
     pickerSelected: new Set(),
     pickerSearch: '',
-    archiveCycle: '6m',
+    archiveCycle: 'cert_YEAR',
     histFilter: 'all',
     expandedHist: new Set(),
     confirmDeleteId: '',
+    confirmBlockDeleteId: '',
+    confirmBarDelete: false,
     lastRingPct: null
   };
+
+  function blockById(id) {
+    return (state.blocks || []).find((b) => b.id === id) || null;
+  }
+  function visibleBlocks() {
+    return (state.blocks || []).filter((b) => !b.hidden);
+  }
+  function assignableBlocks() {
+    return (state.blocks || []).filter((b) => b.kind !== 'builtin_cat');
+  }
+  function visibleAssignableBlocks() {
+    return (state.blocks || []).filter((b) => !b.hidden && b.kind !== 'builtin_cat');
+  }
+  function blockCourseList(blockId) {
+    return (state.plan && state.plan.active && Array.isArray(state.plan.active[blockId])) ? state.plan.active[blockId] : [];
+  }
+  function blockCourseSet(blockId) {
+    return new Set(blockCourseList(blockId).map((x) => normCode(x && x.code)).filter(Boolean));
+  }
+  function blockLabel(blockId, fallback) {
+    const b = blockById(blockId);
+    if (b && b.label) return b.label;
+    if (fallback) return fallback;
+    if (blockId === '6m') return 'สอบรอบ 6 เดือน';
+    if (blockId === '1y') return 'สอบครบปี';
+    if (String(blockId || '').indexOf('cert_') === 0) return String(blockId).slice(5);
+    return String(blockId || '');
+  }
+  function blockTone(block) {
+    if (!block) return 'other';
+    if (typeof block === 'string') {
+      const found = blockById(block);
+      if (found) block = found;
+      else {
+        const up = block.toUpperCase();
+        if (up === 'CERT_YEAR' || up === 'YEAR') return 'year';
+        if (up === 'CERT_AUTO' || up === 'AUTO') return 'auto';
+        if (up === '6M') return '6m';
+        if (up === '1Y') return '1y';
+        return 'other';
+      }
+    }
+    if (block.kind === 'builtin_cat') return 'cat';
+    const cc = String(block.certifyCode || '').toUpperCase();
+    if (cc === 'YEAR' || block.id === 'cert_YEAR') return 'year';
+    if (cc === 'AUTO' || block.id === 'cert_AUTO') return 'auto';
+    if (block.id === '6m') return '6m';
+    if (block.id === '1y') return '1y';
+    return 'other';
+  }
+  function makeCertBlockId(code) {
+    const clean = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+    return 'cert_' + (clean ? clean.slice(0, 40) : 'CUSTOM');
+  }
+  function makeCustomBlockId(label) {
+    const clean = String(label || '').trim().toUpperCase().replace(/[^A-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+    const base = clean ? ('custom_' + clean.slice(0, 28)) : ('custom_' + Date.now().toString(36));
+    let id = base;
+    let i = 2;
+    while (blockById(id)) {
+      id = base.slice(0, 38) + '_' + i;
+      i++;
+    }
+    return id;
+  }
+  function allSystemCertifyTypes() {
+    const seen = {};
+    const out = [];
+    const push = (raw) => {
+      const v = String(raw || '').trim();
+      if (!v) return;
+      const k = v.toUpperCase();
+      if (seen[k]) return;
+      seen[k] = true;
+      out.push(v);
+    };
+    (state.recertifyTypes || []).forEach(push);
+    const ce = state.companyEmp;
+    if (ce && Array.isArray(ce.certRecords)) {
+      ce.certRecords.forEach((rec) => push(rec && rec.certify));
+    } else if (ce && ce.certify) {
+      push(ce.certify);
+    }
+    return out;
+  }
+  function employeeCertRecordFor(certCode) {
+    const ce = state.companyEmp;
+    const target = String(certCode || '').trim().toUpperCase();
+    if (!ce || !target) return null;
+    if (Array.isArray(ce.certRecords) && ce.certRecords.length) {
+      const hit = ce.certRecords.find((rec) => String((rec && rec.certify) || '').trim().toUpperCase() === target);
+      if (hit) return hit;
+    }
+    if (ce.certify && String(ce.certify).trim().toUpperCase() === target) {
+      return { certify: ce.certify, expireDate: ce.expireDate || '', daysLeft: ce.daysLeft, status: ce.certStatus || 'Active', site: '', line: '' };
+    }
+    return null;
+  }
 
   function defaultCat(code) {
     if (CATALOG[code]) return CATALOG[code].c;
@@ -1227,12 +1408,15 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       byCode[c].push({ ...ex, idx, percent: parseGrade(ex.grade), ts: parseDateTs(ex.date), isLatest: false });
     });
 
-    const plan6 = (state.plan && state.plan.active && Array.isArray(state.plan.active['6m'])) ? state.plan.active['6m'] : [];
-    const plan1 = (state.plan && state.plan.active && Array.isArray(state.plan.active['1y'])) ? state.plan.active['1y'] : [];
+    const activeObj = (state.plan && state.plan.active && typeof state.plan.active === 'object') ? state.plan.active : {};
     const planMetaByCode = {};
-    plan6.concat(plan1).forEach((it) => {
-      const c = normCode(it && it.code);
-      if (c && !planMetaByCode[c]) planMetaByCode[c] = it;
+    Object.keys(activeObj).forEach((blkId) => {
+      const list = activeObj[blkId];
+      if (!Array.isArray(list)) return;
+      list.forEach((it) => {
+        const c = normCode(it && it.code);
+        if (c && !planMetaByCode[c]) planMetaByCode[c] = it;
+      });
     });
 
     const codes = Array.from(new Set([...payload.codes, ...Object.keys(byCode), ...Object.keys(planMetaByCode)]));
@@ -1307,17 +1491,23 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     document.getElementById('avatar').textContent = initials;
 
     const imgEl = document.getElementById('empPhotoImg');
+    const avatarEl = document.getElementById('avatar');
     const picUrl = ce ? safeImgUrl(ce.picture) : (displayEn && displayEn !== 'ไม่ระบุ' && displayEn !== '-' ? 'https://th1srhrweb01.th.utacgroup.com/hrci/personpicture/' + encodeURIComponent(displayEn) + '.jpg' : '');
     if (picUrl) {
       if (imgEl.dataset.src !== picUrl) {
         imgEl.dataset.src = picUrl;
         imgEl.style.display = 'none';
-        imgEl.onload = () => { imgEl.style.display = 'block'; };
-        imgEl.onerror = () => { imgEl.style.display = 'none'; };
+        avatarEl.style.display = '';
+        imgEl.onload = () => { imgEl.style.display = 'block'; avatarEl.style.display = 'none'; };
+        imgEl.onerror = () => { imgEl.style.display = 'none'; avatarEl.style.display = ''; };
         imgEl.src = picUrl;
+      } else if (imgEl.complete && imgEl.naturalWidth > 0) {
+        imgEl.style.display = 'block';
+        avatarEl.style.display = 'none';
       }
     } else {
       imgEl.style.display = 'none';
+      avatarEl.style.display = '';
       imgEl.dataset.src = '';
     }
 
@@ -1448,10 +1638,22 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       banner.style.display = 'none';
     }
 
-    const plan6 = (state.plan && state.plan.active && Array.isArray(state.plan.active['6m'])) ? state.plan.active['6m'] : [];
-    const plan1 = (state.plan && state.plan.active && Array.isArray(state.plan.active['1y'])) ? state.plan.active['1y'] : [];
-    const set6 = new Set(plan6.map((x) => normCode(x && x.code)).filter(Boolean));
-    const set1 = new Set(plan1.map((x) => normCode(x && x.code)).filter(Boolean));
+    const visBlocks = visibleBlocks();
+    const hiddenCount = (state.blocks || []).filter((b) => b.hidden).length;
+    const assignVis = visibleAssignableBlocks();
+    const assignAll = assignableBlocks();
+
+    // Ensure active filter still refers to a visible block
+    if (state.catFilter !== 'all') {
+      const activeBlk = visBlocks.find((b) => b.id === state.catFilter);
+      if (!activeBlk) {
+        state.catFilter = 'all';
+        state.confirmBarDelete = false;
+      }
+    }
+    const activeBlock = state.catFilter === 'all' ? null : blockById(state.catFilter);
+    const setsByBlockId = {};
+    assignAll.forEach((b) => { setsByBlockId[b.id] = blockCourseSet(b.id); });
     const histList = (state.plan && Array.isArray(state.plan.history)) ? state.plan.history : [];
 
     const circ = 2 * Math.PI * 33;
@@ -1469,16 +1671,50 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     document.getElementById('kpiPass').textContent = passCnt;
     document.getElementById('kpiFail').textContent = failCnt;
     document.getElementById('kpiWait').textContent = waitCnt;
-    document.getElementById('kpi6m').textContent = set6.size;
-    document.getElementById('kpi1y').textContent = set1.size;
 
-    document.getElementById('tabAll').textContent = total;
-    document.getElementById('tabReq').textContent = reqRows.length;
-    document.getElementById('tabGen').textContent = genRows.length;
-    document.getElementById('tab6m').textContent = set6.size;
-    document.getElementById('tab1y').textContent = set1.size;
+    // Update KPI tiles #4 and #5 to focus on top 2 visible Certify/Cycle blocks (YEAR & AUTO by default)
+    const kpiSlotBlocks = [assignVis[0] || assignAll[0] || null, assignVis[1] || assignAll[1] || null];
+    const kt4 = document.getElementById('kpiTile4');
+    const kt5 = document.getElementById('kpiTile5');
+    if (kpiSlotBlocks[0]) {
+      kt4.style.display = '';
+      kt4.dataset.kpi = 'blk:' + kpiSlotBlocks[0].id;
+      kt4.title = 'เปิดบล็อค ' + kpiSlotBlocks[0].label;
+      document.getElementById('kpiNum4').textContent = (setsByBlockId[kpiSlotBlocks[0].id] || new Set()).size;
+      document.getElementById('kpiLbl4').textContent = kpiSlotBlocks[0].label;
+    } else {
+      kt4.style.display = 'none';
+    }
+    if (kpiSlotBlocks[1]) {
+      kt5.style.display = '';
+      kt5.dataset.kpi = 'blk:' + kpiSlotBlocks[1].id;
+      kt5.title = 'เปิดบล็อค ' + kpiSlotBlocks[1].label;
+      document.getElementById('kpiNum5').textContent = (setsByBlockId[kpiSlotBlocks[1].id] || new Set()).size;
+      document.getElementById('kpiLbl5').textContent = kpiSlotBlocks[1].label;
+    } else {
+      kt5.style.display = 'none';
+    }
+
+    // Render dynamic tabs
+    const tabsEl = document.getElementById('tabsList');
+    let tabsHtml = '<button class="tab' + (state.catFilter === 'all' ? ' active' : '') + '" data-cat="all" type="button">ทั้งหมด <span class="tab-cnt mono">' + total + '</span></button>';
+    let addedSep = false;
+    visBlocks.forEach((b) => {
+      if (b.kind !== 'builtin_cat' && !addedSep) {
+        tabsHtml += '<span class="tab-sep" aria-hidden="true"></span>';
+        addedSep = true;
+      }
+      const cnt = b.kind === 'builtin_cat'
+        ? (b.id === 'required' ? reqRows.length : genRows.length)
+        : (setsByBlockId[b.id] ? setsByBlockId[b.id].size : 0);
+      const tone = blockTone(b);
+      const cls = b.kind === 'builtin_cat' ? '' : (tone === '6m' ? ' cycle-6m' : (tone === '1y' ? ' cycle-1y' : (' cert-' + tone)));
+      tabsHtml += '<button class="tab' + cls + (state.catFilter === b.id ? ' active' : '') + '" data-cat="' + esc(b.id) + '" type="button">' +
+        esc(b.label) + ' <span class="tab-cnt mono">' + cnt + '</span></button>';
+    });
+    tabsEl.innerHTML = tabsHtml;
+
     document.getElementById('histCount').textContent = histList.length;
-    document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.cat === state.catFilter));
     document.getElementById('resetCatBtn').style.display = Object.keys(state.cats).length ? '' : 'none';
 
     const roleChip = document.getElementById('roleChip');
@@ -1493,40 +1729,88 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       roleChip.className = 'role-label';
       roleChip.textContent = 'ดูอย่างเดียว (เฉพาะ Admin/Editor)';
     }
-    document.getElementById('openPickerBtn').style.display = state.canEdit ? '' : 'none';
+    const manageBtn = document.getElementById('manageBlocksBtn');
+    manageBtn.style.display = state.canEdit ? '' : 'none';
+    manageBtn.textContent = hiddenCount > 0 ? ('จัดการบล็อค (ซ่อน ' + hiddenCount + ')') : 'จัดการบล็อค';
+    document.getElementById('openPickerBtn').style.display = (state.canEdit && assignAll.length > 0) ? '' : 'none';
 
-    const isCycleTab = state.catFilter === 'cycle_6m' || state.catFilter === 'cycle_1y';
-    const activeCycle = state.catFilter === 'cycle_1y' ? '1y' : '6m';
-    const byCat = state.catFilter === 'all'
+    const isCycleTab = !!(activeBlock && activeBlock.kind !== 'builtin_cat');
+    const isCatTab = !!(activeBlock && activeBlock.kind === 'builtin_cat');
+    const byCat = !activeBlock
       ? rows
-      : (state.catFilter === 'cycle_6m'
-        ? rows.filter((r) => set6.has(r.code))
-        : (state.catFilter === 'cycle_1y'
-          ? rows.filter((r) => set1.has(r.code))
-          : rows.filter((r) => r.category === state.catFilter)));
+      : (isCatTab
+        ? rows.filter((r) => r.category === activeBlock.id)
+        : rows.filter((r) => setsByBlockId[activeBlock.id] && setsByBlockId[activeBlock.id].has(r.code)));
 
     const cycleBar = document.getElementById('cycleBar');
-    if (isCycleTab) {
-      const cLabel = activeCycle === '6m' ? 'สอบรอบ 6 เดือน' : 'สอบครบปี (1 ปี)';
+    const certLinkEl = document.getElementById('cycleCertLink');
+    if (activeBlock) {
+      const tone = blockTone(activeBlock);
       const cPass = byCat.filter((r) => r.status === 'passed').length;
       const cFail = byCat.filter((r) => r.status === 'failed').length;
       const cWait = byCat.filter((r) => r.status === 'not_taken').length;
-      const upd = (state.plan && state.plan.updatedAt) ? (' · อัปเดตล่าสุด ' + fmtTime(state.plan.updatedAt) + (state.plan.updatedBy ? ' โดย ' + state.plan.updatedBy : '')) : '';
-      cycleBar.className = 'cycle-bar open ' + (activeCycle === '6m' ? 'c-6m' : 'c-1y');
-      document.getElementById('cycleBarTitle').textContent = cLabel + ' · ' + byCat.length + ' วิชา';
+      const upd = (isCycleTab && state.plan && state.plan.updatedAt) ? (' · อัปเดตล่าสุด ' + fmtTime(state.plan.updatedAt) + (state.plan.updatedBy ? ' โดย ' + state.plan.updatedBy : '')) : '';
+      const barCls = isCatTab ? 'c-cat' : ('c-' + tone);
+      cycleBar.className = 'cycle-bar open ' + barCls;
+      const kindSub = activeBlock.kind === 'certify' ? 'Certify' : (activeBlock.kind === 'cycle' ? 'รอบสอบ' : 'หมวดหมู่');
+      document.getElementById('cycleBarTitle').innerHTML = '<span>' + esc(activeBlock.label) + '</span><span style="font-weight:500;font-size:11.5px;color:var(--muted);">· ' + kindSub + ' · ' + byCat.length + ' วิชา</span>';
       document.getElementById('cycleBarMeta').textContent = 'ผ่าน ' + cPass + ' · ไม่ผ่าน ' + cFail + ' · ยังไม่สอบ ' + cWait + upd;
+
+      if (activeBlock.kind === 'certify' && activeBlock.certifyCode) {
+        const rec = employeeCertRecordFor(activeBlock.certifyCode);
+        certLinkEl.style.display = '';
+        if (rec) {
+          const stCls = rec.status === 'Expired' ? 'st-bad' : (rec.status === 'Expiring Soon' ? 'st-warn' : 'st-ok');
+          const parts = ['Certification System 2.0: ' + (rec.status || 'Active')];
+          if (rec.expireDate) parts.push('หมดอายุ ' + rec.expireDate);
+          if (rec.daysLeft != null) parts.push(rec.daysLeft < 0 ? ('เกินกำหนด ' + Math.abs(rec.daysLeft) + ' วัน') : ('เหลือ ' + rec.daysLeft + ' วัน'));
+          if (rec.site || rec.line) parts.push([rec.site, rec.line].filter(Boolean).join(' / '));
+          certLinkEl.className = 'cycle-cert-link ' + stCls;
+          certLinkEl.textContent = parts.join(' · ');
+        } else if (state.companyEmp) {
+          certLinkEl.className = 'cycle-cert-link';
+          certLinkEl.textContent = 'Certification System 2.0: พนักงานคนนี้ยังไม่มีรายการ Certify ' + activeBlock.certifyCode;
+        } else {
+          certLinkEl.className = 'cycle-cert-link';
+          certLinkEl.textContent = 'เชื่อมโยงกับ Certify "' + activeBlock.certifyCode + '" ในระบบ Certification System 2.0';
+        }
+      } else {
+        certLinkEl.style.display = 'none';
+      }
+
       const actEl = document.getElementById('cycleBarActions');
       if (state.canEdit) {
-        actEl.innerHTML =
-          '<button id="cycleAddBtn" class="btn ' + (activeCycle === '6m' ? 'btn-teal' : 'btn-violet') + '" type="button">+ เพิ่ม / จัดรายวิชา</button>' +
-          '<button id="cycleArchiveBtn" class="btn btn-primary" type="button"' + (byCat.length === 0 ? ' disabled' : '') + '>บันทึกเป็นประวัติรอบนี้</button>';
-        document.getElementById('cycleAddBtn').onclick = () => openPicker(activeCycle);
-        document.getElementById('cycleArchiveBtn').onclick = () => openArchive(activeCycle);
+        let btns = '';
+        if (isCycleTab) {
+          const addCls = tone === '6m' || tone === 'auto' ? 'btn-teal' : (tone === '1y' ? 'btn-violet' : 'btn-primary');
+          btns += '<button id="cycleAddBtn" class="btn ' + addCls + '" type="button">+ เพิ่ม / จัดรายวิชา</button>';
+          btns += '<button id="cycleArchiveBtn" class="btn btn-primary" type="button"' + (byCat.length === 0 ? ' disabled' : '') + '>บันทึกเป็นประวัติรอบนี้</button>';
+        }
+        btns += '<button id="cycleHideBtn" class="btn" type="button">ซ่อนบล็อค</button>';
+        if (state.confirmBarDelete) {
+          btns += '<button id="cycleDelOkBtn" class="btn btn-danger" type="button">ยืนยันลบบล็อค</button>';
+          btns += '<button id="cycleDelCancelBtn" class="btn" type="button">ยกเลิก</button>';
+        } else {
+          btns += '<button id="cycleDelBtn" class="btn btn-ghost-danger" type="button">ลบบล็อค</button>';
+        }
+        actEl.innerHTML = btns;
+        if (isCycleTab) {
+          document.getElementById('cycleAddBtn').onclick = () => openPicker(activeBlock.id);
+          document.getElementById('cycleArchiveBtn').onclick = () => openArchive(activeBlock.id);
+        }
+        document.getElementById('cycleHideBtn').onclick = () => toggleBlockHidden(activeBlock.id, true);
+        if (state.confirmBarDelete) {
+          document.getElementById('cycleDelOkBtn').onclick = () => deleteBlock(activeBlock.id);
+          document.getElementById('cycleDelCancelBtn').onclick = () => { state.confirmBarDelete = false; render(); };
+        } else {
+          document.getElementById('cycleDelBtn').onclick = () => { state.confirmBarDelete = true; render(); };
+        }
       } else {
-        actEl.innerHTML = '<span class="c-muted">เพิ่ม/แก้ไขและบันทึกประวัติได้เฉพาะผู้ใช้ระดับ Admin หรือ Editor</span>';
+        actEl.innerHTML = '<span class="c-muted">จัดการบล็อคและรายวิชาได้เฉพาะผู้ใช้ระดับ Admin หรือ Editor</span>';
       }
     } else {
       cycleBar.className = 'cycle-bar';
+      certLinkEl.style.display = 'none';
     }
 
     document.getElementById('stAll').textContent = 'ทั้งหมด (' + byCat.length + ')';
@@ -1548,8 +1832,8 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       let msg = 'ไม่พบข้อมูลรายวิชา (เปิดผ่าน Tampermonkey จากหน้า Moodle เพื่อโหลดข้อมูลพนักงาน)';
       if (isCycleTab && byCat.length === 0) {
         msg = state.canEdit
-          ? 'ยังไม่มีรายวิชาใน' + (activeCycle === '6m' ? 'รอบ 6 เดือน' : 'รอบครบปี') + ' — กดปุ่ม "+ เพิ่ม / จัดรายวิชา" ด้านบนเพื่อเลือกวิชาที่มีอยู่ของพนักงาน'
-          : 'ยังไม่มีรายวิชาใน' + (activeCycle === '6m' ? 'รอบ 6 เดือน' : 'รอบครบปี') + ' (เฉพาะระดับ Admin หรือ Editor ที่เพิ่มรายวิชาได้)';
+          ? 'ยังไม่มีรายวิชาในบล็อค "' + activeBlock.label + '" — กดปุ่ม "+ เพิ่ม / จัดรายวิชา" ด้านบนเพื่อเลือกวิชาที่มีอยู่ของพนักงาน'
+          : 'ยังไม่มีรายวิชาในบล็อค "' + activeBlock.label + '" (เฉพาะระดับ Admin หรือ Editor ที่เพิ่มรายวิชาได้)';
       } else if (byCat.length > 0) {
         msg = 'ไม่พบรายวิชาที่ตรงกับเงื่อนไขการค้นหา';
       }
@@ -1564,8 +1848,11 @@ tbody tr.data-row:hover { background: var(--surface-2); }
         ? '<span class="c-muted">-</span>'
         : '<b class="mono" style="color:' + (r.status === 'passed' ? 'var(--emerald-text)' : 'var(--rose-text)') + '">' + fmtPct(r.scorePercent) + '</b> <span class="c-muted mono">(' + esc(r.scoreRaw) + ')</span>';
       const metaTags = [];
-      if (set6.has(r.code)) metaTags.push('<span class="tag-6m">สอบรอบ 6 เดือน</span>');
-      if (set1.has(r.code)) metaTags.push('<span class="tag-1y">สอบครบปี</span>');
+      assignVis.forEach((b) => {
+        if (setsByBlockId[b.id] && setsByBlockId[b.id].has(r.code)) {
+          metaTags.push('<span class="tag-' + blockTone(b) + '">' + esc(b.label) + '</span>');
+        }
+      });
       const metaLine = metaTags.length ? '<div class="course-meta-sub">' + metaTags.join(' · ') + '</div>' : '';
 
       let act = '';
@@ -1578,8 +1865,8 @@ tbody tr.data-row:hover { background: var(--surface-2); }
         act = '<button class="btn btn-sm" data-hist="' + esc(r.code) + '" type="button">ดูผลสอบ (' + r.attempts.length + ')</button>' +
               '<a class="btn btn-sm" href="' + esc(r.courseUrl) + '" title="เปิดวิชาใน Moodle">↗</a>';
       }
-      if (isCycleTab && state.canEdit) {
-        act += '<button class="btn btn-ghost-danger btn-sm" data-cycle-rm="' + esc(r.code) + '" data-cycle="' + activeCycle + '" type="button" title="เอาออกจากรอบนี้">✕</button>';
+      if (isCycleTab && state.canEdit && activeBlock) {
+        act += '<button class="btn btn-ghost-danger btn-sm" data-cycle-rm="' + esc(r.code) + '" data-cycle="' + esc(activeBlock.id) + '" type="button" title="เอาออกจากบล็อคนี้">✕</button>';
       }
       return '<tr class="data-row">' +
         '<td class="mono" style="font-weight:700;font-size:12px;">' + esc(r.code) + '</td>' +
@@ -1599,9 +1886,9 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       if (req.length) html += '<tr class="group-row"><td colspan="7">วิชาสอบประจำรอบ (Required Cycle Exams) — ' + req.length + ' วิชา</td></tr>' + req.map(rowHtml).join('');
       if (gen.length) html += '<tr class="group-row"><td colspan="7">วิชาทั่วไป / เสริมความรู้ (General / Elective) — ' + gen.length + ' วิชา</td></tr>' + gen.map(rowHtml).join('');
       tbody.innerHTML = html;
-    } else if (isCycleTab) {
-      const title = activeCycle === '6m' ? 'สอบรอบ 6 เดือน (6-Month Cycle)' : 'สอบครบปี (Annual Cycle)';
-      tbody.innerHTML = '<tr class="group-row"><td colspan="7">' + esc(title) + ' — ' + filtered.length + ' วิชา</td></tr>' + filtered.map(rowHtml).join('');
+    } else if (isCycleTab && activeBlock) {
+      const subTitle = activeBlock.kind === 'certify' ? ('Certify ' + activeBlock.label) : activeBlock.label;
+      tbody.innerHTML = '<tr class="group-row"><td colspan="7">' + esc(subTitle) + ' — ' + filtered.length + ' วิชา</td></tr>' + filtered.map(rowHtml).join('');
     } else {
       tbody.innerHTML = filtered.map(rowHtml).join('');
     }
@@ -1695,8 +1982,123 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       if (id.uid) qs.set('uid', id.uid);
       const data = await apiCall('exam_plans_get', { query: qs.toString() });
       if (data && data.plan) state.plan = data.plan;
+      if (data && Array.isArray(data.blocks)) {
+        state.blocks = data.blocks;
+        saveJson(K_BLOCKS_CACHE, data.blocks);
+      }
+      if (data && Array.isArray(data.recertifyTypes) && data.recertifyTypes.length) {
+        state.recertifyTypes = data.recertifyTypes;
+      }
     } catch {}
     render();
+  }
+
+  async function saveBlocksConfig(nextBlocks, successMsg) {
+    if (!state.canEdit) { showToast('เฉพาะผู้ใช้ระดับ Admin หรือ Editor เท่านั้น'); return; }
+    const data = await apiCall('exam_blocks_save', {
+      method: 'POST',
+      body: { blocks: nextBlocks }
+    });
+    if (data && Array.isArray(data.blocks)) {
+      state.blocks = data.blocks;
+      saveJson(K_BLOCKS_CACHE, data.blocks);
+    } else {
+      state.blocks = nextBlocks;
+      saveJson(K_BLOCKS_CACHE, nextBlocks);
+    }
+    if (data && Array.isArray(data.recertifyTypes) && data.recertifyTypes.length) {
+      state.recertifyTypes = data.recertifyTypes;
+    }
+    if (state.catFilter !== 'all') {
+      const active = blockById(state.catFilter);
+      if (!active || active.hidden) {
+        state.catFilter = 'all';
+        state.confirmBarDelete = false;
+      }
+    }
+    render();
+    if (document.getElementById('blocksBg').classList.contains('open')) renderBlocksManager();
+    if (successMsg) showToast(successMsg);
+  }
+
+  async function toggleBlockHidden(blockId, hideFlag) {
+    const b = blockById(blockId);
+    if (!b) return;
+    const next = state.blocks.map((item) => item.id === blockId ? Object.assign({}, item, { hidden: !!hideFlag }) : item);
+    try {
+      await saveBlocksConfig(next, hideFlag ? ('ซ่อนบล็อค "' + b.label + '" แล้ว') : ('แสดงบล็อค "' + b.label + '" แล้ว'));
+    } catch (err) {
+      showToast('บันทึกไม่สำเร็จ: ' + (err && err.message ? err.message : 'Error'));
+    }
+  }
+
+  async function deleteBlock(blockId) {
+    const b = blockById(blockId);
+    if (!b) return;
+    const next = state.blocks.filter((item) => item.id !== blockId);
+    state.confirmBlockDeleteId = '';
+    state.confirmBarDelete = false;
+    try {
+      await saveBlocksConfig(next, 'ลบบล็อค "' + b.label + '" ออกจากแถบแท็บแล้ว');
+    } catch (err) {
+      showToast('ลบไม่สำเร็จ: ' + (err && err.message ? err.message : 'Error'));
+    }
+  }
+
+  function renderBlocksManager() {
+    const chipEl = document.getElementById('bmCertChips');
+    const existingCertCodes = new Set(
+      (state.blocks || [])
+        .filter((b) => b.kind === 'certify' && b.certifyCode)
+        .map((b) => String(b.certifyCode).toUpperCase())
+    );
+    const availableCerts = allSystemCertifyTypes().filter((t) => !existingCertCodes.has(String(t).toUpperCase()));
+    if (availableCerts.length === 0) {
+      chipEl.innerHTML = '<span class="c-muted">เพิ่ม Certify จากระบบ Certification System 2.0 ครบทั้งหมดแล้ว</span>';
+    } else {
+      chipEl.innerHTML = availableCerts.map((t) =>
+        '<button class="btn btn-sm" data-bm-add-cert="' + esc(t) + '" type="button">+ ' + esc(t) + '</button>'
+      ).join('');
+    }
+
+    const listEl = document.getElementById('bmList');
+    if (!state.blocks || state.blocks.length === 0) {
+      listEl.innerHTML = '<div class="bm-empty">ยังไม่มีบล็อคในแถบแท็บ — เพิ่ม Certify ด้านบน หรือกด "กู้คืนบล็อคเริ่มต้น"</div>';
+      return;
+    }
+    listEl.innerHTML = state.blocks.map((b) => {
+      const kindTxt = b.kind === 'certify' ? 'Certify จากระบบ 2.0' : (b.kind === 'cycle' ? 'รอบสอบ' : 'หมวดหมู่');
+      const cntTxt = b.kind === 'builtin_cat'
+        ? (state.rows.filter((r) => r.category === b.id).length + ' วิชา')
+        : (blockCourseSet(b.id).size + ' วิชาที่ผูกไว้');
+      const hideBtn = b.hidden
+        ? '<button class="btn btn-teal btn-sm" data-bm-show="' + esc(b.id) + '" type="button">แสดง</button>'
+        : '<button class="btn btn-sm" data-bm-hide="' + esc(b.id) + '" type="button">ซ่อน</button>';
+      let delBtns = '';
+      if (state.confirmBlockDeleteId === b.id) {
+        delBtns =
+          '<button class="btn btn-danger btn-sm" data-bm-del-ok="' + esc(b.id) + '" type="button">ยืนยันลบ</button>' +
+          '<button class="btn btn-sm" data-bm-del-cancel="1" type="button">ยกเลิก</button>';
+      } else {
+        delBtns = '<button class="btn btn-ghost-danger btn-sm" data-bm-del="' + esc(b.id) + '" type="button">ลบ</button>';
+      }
+      const statusTxt = b.hidden ? '<span style="font-size:11px;color:var(--muted);font-weight:600;">(ซ่อนอยู่)</span>' : '';
+      return '<div class="bm-row' + (b.hidden ? ' is-hidden' : '') + '">' +
+        '<div class="bm-row-main">' +
+          '<div class="bm-row-title"><span>' + esc(b.label) + '</span>' + statusTxt + '</div>' +
+          '<div class="bm-row-meta">' + esc(kindTxt) + ' · ' + esc(cntTxt) + '</div>' +
+        '</div>' +
+        '<div class="bm-row-actions">' + hideBtn + delBtns + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function openBlocksManager() {
+    if (!state.canEdit) { showToast('เฉพาะผู้ใช้ระดับ Admin หรือ Editor เท่านั้น'); return; }
+    state.confirmBlockDeleteId = '';
+    document.getElementById('bmCustomInput').value = '';
+    renderBlocksManager();
+    document.getElementById('blocksBg').classList.add('open');
   }
 
   function defaultRoundLabel(cycle) {
@@ -1706,24 +2108,27 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       const half = d.getMonth() < 6 ? 'ครึ่งปีแรก' : 'ครึ่งปีหลัง';
       return 'สอบรอบ 6 เดือน (' + half + ' ' + yThai + ')';
     }
-    return 'สอบครบปี ' + yThai;
+    if (cycle === '1y') return 'สอบครบปี ' + yThai;
+    return blockLabel(cycle) + ' (' + yThai + ')';
   }
 
   function syncPickerSelectionFromPlan(cycle) {
-    const list = (state.plan && state.plan.active && Array.isArray(state.plan.active[cycle])) ? state.plan.active[cycle] : [];
+    const list = blockCourseList(cycle);
     state.pickerCycle = cycle;
     state.pickerSelected = new Set(list.map((x) => normCode(x && x.code)).filter(Boolean));
   }
 
   function renderPicker() {
-    const list6 = (state.plan && state.plan.active && Array.isArray(state.plan.active['6m'])) ? state.plan.active['6m'] : [];
-    const list1 = (state.plan && state.plan.active && Array.isArray(state.plan.active['1y'])) ? state.plan.active['1y'] : [];
-    const b6 = document.getElementById('pickTab6m');
-    const b1 = document.getElementById('pickTab1y');
-    b6.className = 'btn ' + (state.pickerCycle === '6m' ? 'btn-teal' : '');
-    b1.className = 'btn ' + (state.pickerCycle === '1y' ? 'btn-violet' : '');
-    b6.textContent = 'สอบรอบ 6 เดือน (' + (state.pickerCycle === '6m' ? state.pickerSelected.size : list6.length) + ')';
-    b1.textContent = 'สอบครบปี (' + (state.pickerCycle === '1y' ? state.pickerSelected.size : list1.length) + ')';
+    const blocks = assignableBlocks();
+    const switchEl = document.getElementById('pickerSwitch');
+    switchEl.innerHTML = blocks.map((b) => {
+      const active = b.id === state.pickerCycle;
+      const tone = blockTone(b);
+      const actCls = active ? (tone === '6m' || tone === 'auto' ? 'btn-teal' : (tone === '1y' ? 'btn-violet' : 'btn-primary')) : '';
+      const cnt = active ? state.pickerSelected.size : blockCourseSet(b.id).size;
+      const hid = b.hidden ? ' · ซ่อน' : '';
+      return '<button class="btn ' + actCls + '" data-pick-block="' + esc(b.id) + '" type="button">' + esc(b.label) + ' (' + cnt + ')' + hid + '</button>';
+    }).join('');
 
     const q = state.pickerSearch.trim().toLowerCase();
     const items = state.rows.filter((r) => !q || (r.code + ' ' + r.title).toLowerCase().includes(q));
@@ -1750,18 +2155,23 @@ tbody tr.data-row:hover { background: var(--surface-2); }
         '</label>';
       }).join('');
     }
-    const label = state.pickerCycle === '6m' ? 'สอบรอบ 6 เดือน' : 'สอบครบปี';
-    document.getElementById('pickerCount').textContent = label + ' · เลือกแล้ว ' + state.pickerSelected.size + ' วิชา';
+    document.getElementById('pickerCount').textContent = blockLabel(state.pickerCycle) + ' · เลือกแล้ว ' + state.pickerSelected.size + ' วิชา';
   }
 
   function openPicker(cycle) {
     if (!state.canEdit) { showToast('เฉพาะผู้ใช้ระดับ Admin หรือ Editor ที่เพิ่มรายวิชาได้'); return; }
     const id = empIdentity();
     if (!id.en && !id.uid) { showToast('กรุณาเปิดข้อมูลพนักงานจาก Moodle ก่อน'); return; }
+    const all = assignableBlocks();
+    const vis = visibleAssignableBlocks();
+    const chosen = (cycle && all.some((b) => b.id === cycle))
+      ? cycle
+      : ((vis[0] && vis[0].id) || (all[0] && all[0].id) || '');
+    if (!chosen) { showToast('กรุณาเพิ่มบล็อคในหน้า "จัดการบล็อค" ก่อน'); return; }
     state.pickerSearch = '';
     document.getElementById('pickerSearch').value = '';
     document.getElementById('pickerSub').textContent = 'พนักงาน: ' + ((state.companyEmp && state.companyEmp.name) || id.user || '-') + ' · EN ' + (id.en || '-') + ' · UID ' + (id.uid || '-');
-    syncPickerSelectionFromPlan(cycle || '6m');
+    syncPickerSelectionFromPlan(chosen);
     renderPicker();
     document.getElementById('pickerBg').classList.add('open');
   }
@@ -1771,7 +2181,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     if (!id.en && !id.uid) { showToast('ไม่พบรหัสพนักงาน (EN/UID)'); return; }
     const byCode = {};
     state.rows.forEach((r) => { byCode[r.code] = r; });
-    const saved = ((state.plan && state.plan.active && state.plan.active[cycle]) || []).reduce((acc, it) => {
+    const saved = blockCourseList(cycle).reduce((acc, it) => {
       if (it && it.code) acc[normCode(it.code)] = it;
       return acc;
     }, {});
@@ -1784,23 +2194,23 @@ tbody tr.data-row:hover { background: var(--surface-2); }
         url: (r && r.courseUrl) || (prev && prev.url) || ''
       };
     });
+    const lbl = blockLabel(cycle);
     const data = await apiCall('exam_plan_save', {
       method: 'POST',
-      body: { en: id.en, uid: id.uid, user: (state.companyEmp && state.companyEmp.name) || id.user, cycle, courses }
+      body: { en: id.en, uid: id.uid, user: (state.companyEmp && state.companyEmp.name) || id.user, cycle, cycleLabel: lbl, courses }
     });
     if (data && data.plan) state.plan = data.plan;
     render();
-    showToast(successMsg || ('บันทึก' + (cycle === '6m' ? 'สอบรอบ 6 เดือน' : 'สอบครบปี') + 'แล้ว (' + courses.length + ' วิชา)'));
+    showToast(successMsg || ('บันทึก "' + lbl + '" แล้ว (' + courses.length + ' วิชา)'));
   }
 
   function openArchive(cycle) {
     if (!state.canEdit) { showToast('เฉพาะผู้ใช้ระดับ Admin หรือ Editor ที่บันทึกประวัติได้'); return; }
-    const list = (state.plan && state.plan.active && Array.isArray(state.plan.active[cycle])) ? state.plan.active[cycle] : [];
-    const set = new Set(list.map((x) => normCode(x && x.code)).filter(Boolean));
+    const set = blockCourseSet(cycle);
     const snapRows = state.rows.filter((r) => set.has(r.code));
-    if (!snapRows.length) { showToast('ยังไม่มีรายวิชาในรอบนี้'); return; }
+    if (!snapRows.length) { showToast('ยังไม่มีรายวิชาในบล็อคนี้'); return; }
     state.archiveCycle = cycle;
-    document.getElementById('archiveSub').textContent = (cycle === '6m' ? 'สอบรอบ 6 เดือน' : 'สอบครบปี (1 ปี)') + ' · ' + ((state.companyEmp && state.companyEmp.name) || state.payload.user || '-') + ' (EN ' + (state.payload.en || '-') + ')';
+    document.getElementById('archiveSub').textContent = blockLabel(cycle) + ' · ' + ((state.companyEmp && state.companyEmp.name) || state.payload.user || '-') + ' (EN ' + (state.payload.en || '-') + ')';
     document.getElementById('archiveLabel').value = defaultRoundLabel(cycle);
     document.getElementById('archiveNote').value = '';
     const pCnt = snapRows.filter((r) => r.status === 'passed').length;
@@ -1817,8 +2227,25 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   function renderRoundHistory() {
     const id = empIdentity();
     document.getElementById('roundHistSub').textContent = 'พนักงาน: ' + ((state.companyEmp && state.companyEmp.name) || id.user || '-') + ' · EN ' + (id.en || '-') + ' · UID ' + (id.uid || '-');
-    document.querySelectorAll('[data-hfilter]').forEach((b) => b.classList.toggle('active', b.dataset.hfilter === state.histFilter));
     const all = (state.plan && Array.isArray(state.plan.history)) ? state.plan.history : [];
+
+    // Dynamic filter buttons covering existing blocks and history entries
+    const fSeen = {};
+    const fList = [];
+    const addFilter = (fid, label) => {
+      if (!fid || fSeen[fid]) return;
+      fSeen[fid] = true;
+      fList.push({ id: fid, label });
+    };
+    assignableBlocks().forEach((b) => addFilter(b.id, b.label));
+    all.forEach((h) => addFilter(h.cycle, h.cycleLabel || blockLabel(h.cycle)));
+    if (state.histFilter !== 'all' && !fSeen[state.histFilter]) state.histFilter = 'all';
+    document.getElementById('roundHistFilters').innerHTML =
+      '<button class="btn' + (state.histFilter === 'all' ? ' active' : '') + '" data-hfilter="all" type="button">ทั้งหมด (' + all.length + ')</button>' +
+      fList.map((f) =>
+        '<button class="btn' + (state.histFilter === f.id ? ' active' : '') + '" data-hfilter="' + esc(f.id) + '" type="button">' + esc(f.label) + '</button>'
+      ).join('');
+
     const items = all.filter((h) => state.histFilter === 'all' || h.cycle === state.histFilter);
     const el = document.getElementById('roundHistList');
     if (items.length === 0) {
@@ -1826,9 +2253,9 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       return;
     }
     el.innerHTML = items.map((h) => {
-      const cLabel = h.cycle === '6m'
-        ? '<span class="round-cycle-txt t-6m">รอบ 6 เดือน</span>'
-        : '<span class="round-cycle-txt t-1y">สอบครบปี</span>';
+      const tone = blockTone(h.cycle);
+      const cLabelText = h.cycleLabel || blockLabel(h.cycle);
+      const cLabel = '<span class="round-cycle-txt t-' + tone + '">' + esc(cLabelText) + '</span>';
       const sum = h.summary || { total: (h.courses || []).length, passed: 0, failed: 0, notTaken: 0 };
       const expanded = state.expandedHist.has(h.id);
       let editBtns = '';
@@ -1912,14 +2339,27 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   };
   document.getElementById('printBtn').onclick = () => window.print();
   document.getElementById('bannerClose').onclick = () => { state.bannerOpen = false; render(); };
-  document.querySelectorAll('.tab').forEach((b) => b.onclick = () => { state.catFilter = b.dataset.cat; render(); });
+  document.getElementById('tabsList').onclick = (e) => {
+    const b = e.target.closest('[data-cat]');
+    if (!b) return;
+    state.catFilter = b.dataset.cat;
+    state.confirmBarDelete = false;
+    render();
+  };
   document.querySelectorAll('[data-status]').forEach((b) => b.onclick = () => { state.statusFilter = b.dataset.status; render(); });
   document.querySelectorAll('[data-kpi]').forEach((b) => {
     b.onclick = () => {
-      const k = b.dataset.kpi;
-      if (k === 'cycle_6m' || k === 'cycle_1y') {
-        state.catFilter = k;
+      const k = b.dataset.kpi || '';
+      if (k.indexOf('blk:') === 0) {
+        const blkId = k.slice(4);
+        const blk = blockById(blkId);
+        if (blk && blk.hidden) {
+          showToast('บล็อค "' + blk.label + '" ถูกซ่อนอยู่ กด "จัดการบล็อค" เพื่อแสดง');
+          return;
+        }
+        state.catFilter = blkId;
         state.statusFilter = 'all';
+        state.confirmBarDelete = false;
       } else {
         state.statusFilter = (state.statusFilter === k ? 'all' : k);
       }
@@ -1986,14 +2426,85 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   document.getElementById('modalClose').onclick = () => document.getElementById('modalBg').classList.remove('open');
   document.getElementById('modalBg').onclick = (e) => { if (e.target.id === 'modalBg') e.target.classList.remove('open'); };
 
-  document.getElementById('openPickerBtn').onclick = () => openPicker(state.catFilter === 'cycle_1y' ? '1y' : '6m');
+  document.getElementById('manageBlocksBtn').onclick = () => openBlocksManager();
+  document.getElementById('openPickerBtn').onclick = () => {
+    const active = blockById(state.catFilter);
+    openPicker(active && active.kind !== 'builtin_cat' ? active.id : '');
+  };
   document.getElementById('openHistoryBtn').onclick = () => openRoundHistory();
+
+  document.getElementById('blocksClose').onclick = () => document.getElementById('blocksBg').classList.remove('open');
+  document.getElementById('blocksBg').onclick = (e) => { if (e.target.id === 'blocksBg') e.target.classList.remove('open'); };
+  document.getElementById('bmCertChips').onclick = async (e) => {
+    const btn = e.target.closest('[data-bm-add-cert]');
+    if (!btn) return;
+    const code = btn.dataset.bmAddCert;
+    const id = makeCertBlockId(code);
+    const existing = blockById(id);
+    const next = existing
+      ? state.blocks.map((b) => b.id === id ? Object.assign({}, b, { hidden: false }) : b)
+      : state.blocks.concat([{ id, label: code, kind: 'certify', certifyCode: code, hidden: false }]);
+    try {
+      await saveBlocksConfig(next, 'เพิ่มบล็อค Certify "' + code + '" แล้ว');
+    } catch (err) {
+      showToast('เพิ่มบล็อคไม่สำเร็จ: ' + (err && err.message ? err.message : 'Error'));
+    }
+  };
+  async function addCustomBlockFromInput() {
+    const inp = document.getElementById('bmCustomInput');
+    const label = inp.value.trim();
+    if (!label) { showToast('กรุณากรอกชื่อ Certify หรือชื่อบล็อค'); inp.focus(); return; }
+    const sysMatch = allSystemCertifyTypes().find((t) => String(t).toUpperCase() === label.toUpperCase());
+    const id = sysMatch ? makeCertBlockId(sysMatch) : makeCustomBlockId(label);
+    const existing = blockById(id);
+    const next = existing
+      ? state.blocks.map((b) => b.id === id ? Object.assign({}, b, { hidden: false }) : b)
+      : state.blocks.concat([{
+          id,
+          label: sysMatch || label,
+          kind: sysMatch ? 'certify' : 'cycle',
+          certifyCode: sysMatch || '',
+          hidden: false
+        }]);
+    try {
+      await saveBlocksConfig(next, 'เพิ่มบล็อค "' + (sysMatch || label) + '" แล้ว');
+      inp.value = '';
+    } catch (err) {
+      showToast('เพิ่มบล็อคไม่สำเร็จ: ' + (err && err.message ? err.message : 'Error'));
+    }
+  }
+  document.getElementById('bmCustomAddBtn').onclick = () => addCustomBlockFromInput();
+  document.getElementById('bmCustomInput').onkeydown = (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); addCustomBlockFromInput(); }
+  };
+  document.getElementById('bmRestoreBtn').onclick = async () => {
+    try {
+      await saveBlocksConfig(DEFAULT_BLOCKS.map((b) => Object.assign({}, b)), 'กู้คืนบล็อคเริ่มต้น (YEAR, AUTO) แล้ว');
+    } catch (err) {
+      showToast('กู้คืนไม่สำเร็จ: ' + (err && err.message ? err.message : 'Error'));
+    }
+  };
+  document.getElementById('bmList').onclick = (e) => {
+    const hideBtn = e.target.closest('[data-bm-hide]');
+    if (hideBtn) { toggleBlockHidden(hideBtn.dataset.bmHide, true); return; }
+    const showBtn = e.target.closest('[data-bm-show]');
+    if (showBtn) { toggleBlockHidden(showBtn.dataset.bmShow, false); return; }
+    const delBtn = e.target.closest('[data-bm-del]');
+    if (delBtn) { state.confirmBlockDeleteId = delBtn.dataset.bmDel; renderBlocksManager(); return; }
+    if (e.target.closest('[data-bm-del-cancel]')) { state.confirmBlockDeleteId = ''; renderBlocksManager(); return; }
+    const delOk = e.target.closest('[data-bm-del-ok]');
+    if (delOk) { deleteBlock(delOk.dataset.bmDelOk); return; }
+  };
 
   document.getElementById('pickerClose').onclick = () => document.getElementById('pickerBg').classList.remove('open');
   document.getElementById('pickerCancel').onclick = () => document.getElementById('pickerBg').classList.remove('open');
   document.getElementById('pickerBg').onclick = (e) => { if (e.target.id === 'pickerBg') e.target.classList.remove('open'); };
-  document.getElementById('pickTab6m').onclick = () => { syncPickerSelectionFromPlan('6m'); renderPicker(); };
-  document.getElementById('pickTab1y').onclick = () => { syncPickerSelectionFromPlan('1y'); renderPicker(); };
+  document.getElementById('pickerSwitch').onclick = (e) => {
+    const btn = e.target.closest('[data-pick-block]');
+    if (!btn) return;
+    syncPickerSelectionFromPlan(btn.dataset.pickBlock);
+    renderPicker();
+  };
   document.getElementById('pickerSearch').oninput = (e) => { state.pickerSearch = e.target.value; renderPicker(); };
   document.getElementById('pickerSelectAll').onclick = () => {
     const q = state.pickerSearch.trim().toLowerCase();
@@ -2015,7 +2526,8 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       const targetCycle = state.pickerCycle;
       await saveCycleCourses(targetCycle, Array.from(state.pickerSelected));
       document.getElementById('pickerBg').classList.remove('open');
-      state.catFilter = targetCycle === '1y' ? 'cycle_1y' : 'cycle_6m';
+      const targetBlk = blockById(targetCycle);
+      if (targetBlk && !targetBlk.hidden) state.catFilter = targetCycle;
       render();
     } catch (err) {
       showToast('บันทึกไม่สำเร็จ: ' + (err && err.message ? err.message : 'Error'));
@@ -2033,8 +2545,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     if (!label) { showToast('กรุณาระบุชื่อรอบการสอบ'); return; }
     const id = empIdentity();
     const cycle = state.archiveCycle;
-    const list = (state.plan && state.plan.active && Array.isArray(state.plan.active[cycle])) ? state.plan.active[cycle] : [];
-    const set = new Set(list.map((x) => normCode(x && x.code)).filter(Boolean));
+    const set = blockCourseSet(cycle);
     const courses = state.rows.filter((r) => set.has(r.code)).map((r) => ({
       code: r.code, title: r.title, url: r.courseUrl,
       status: r.status, scorePercent: r.scorePercent, scoreRaw: r.scoreRaw, displayDate: r.displayDate
@@ -2044,7 +2555,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     try {
       const data = await apiCall('exam_plan_archive_round', {
         method: 'POST',
-        body: { en: id.en, uid: id.uid, user: (state.companyEmp && state.companyEmp.name) || id.user, cycle, roundLabel: label, note, courses }
+        body: { en: id.en, uid: id.uid, user: (state.companyEmp && state.companyEmp.name) || id.user, cycle, cycleLabel: blockLabel(cycle), roundLabel: label, note, courses }
       });
       if (data && data.plan) state.plan = data.plan;
       document.getElementById('archiveBg').classList.remove('open');
@@ -2059,9 +2570,12 @@ tbody tr.data-row:hover { background: var(--surface-2); }
 
   document.getElementById('roundHistClose').onclick = () => document.getElementById('roundHistBg').classList.remove('open');
   document.getElementById('roundHistBg').onclick = (e) => { if (e.target.id === 'roundHistBg') e.target.classList.remove('open'); };
-  document.querySelectorAll('[data-hfilter]').forEach((b) => {
-    b.onclick = () => { state.histFilter = b.dataset.hfilter; renderRoundHistory(); };
-  });
+  document.getElementById('roundHistFilters').onclick = (e) => {
+    const btn = e.target.closest('[data-hfilter]');
+    if (!btn) return;
+    state.histFilter = btn.dataset.hfilter;
+    renderRoundHistory();
+  };
   document.getElementById('roundHistList').onclick = async (e) => {
     const tgl = e.target.closest('[data-htoggle]');
     if (tgl) {
@@ -2079,7 +2593,8 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       try {
         await saveCycleCourses(entry.cycle, (entry.courses || []).map((c) => c.code), 'นำรายวิชาจาก "' + entry.roundLabel + '" มาใช้เรียบร้อยแล้ว');
         document.getElementById('roundHistBg').classList.remove('open');
-        state.catFilter = entry.cycle === '1y' ? 'cycle_1y' : 'cycle_6m';
+        const targetBlk = blockById(entry.cycle);
+        if (targetBlk && !targetBlk.hidden) state.catFilter = entry.cycle;
         render();
       } catch (err) {
         showToast('ไม่สามารถนำรายวิชามาใช้ได้: ' + (err && err.message ? err.message : 'Error'));
@@ -2110,12 +2625,9 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   };
 
   document.getElementById('csvBtn').onclick = () => {
-    const plan6 = (state.plan && state.plan.active && Array.isArray(state.plan.active['6m'])) ? state.plan.active['6m'] : [];
-    const plan1 = (state.plan && state.plan.active && Array.isArray(state.plan.active['1y'])) ? state.plan.active['1y'] : [];
-    const set6 = new Set(plan6.map((x) => normCode(x && x.code)).filter(Boolean));
-    const set1 = new Set(plan1.map((x) => normCode(x && x.code)).filter(Boolean));
+    const blks = assignableBlocks().map((b) => ({ label: b.label, set: blockCourseSet(b.id) }));
     const ce = state.companyEmp;
-    const head = ['EN','ชื่อพนักงาน','Dept','Group','Position','Supervisor','รหัสวิชา','ชื่อวิชา','หมวดหมู่','รอบสอบที่กำหนด','วันที่สอบล่าสุด','คะแนนล่าสุด (%)','คะแนนดิบ','จำนวนครั้ง','สถานะ (เกณฑ์ 100%)'];
+    const head = ['EN','ชื่อพนักงาน','Dept','Group','Position','Supervisor','รหัสวิชา','ชื่อวิชา','หมวดหมู่','Certify / รอบสอบ','วันที่สอบล่าสุด','คะแนนล่าสุด (%)','คะแนนดิบ','จำนวนครั้ง','สถานะ (เกณฑ์ 100%)'];
     const lines = [head, ...state.rows.map((r) => [
       (ce && ce.en) || state.payload.en,
       (ce && ce.name) || state.payload.user,
@@ -2124,7 +2636,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       (ce && ce.position) || '-',
       (ce && ce.supervisor) || '-',
       r.code, r.title, r.category === 'required' ? 'วิชาสอบประจำรอบ' : 'วิชาทั่วไป',
-      [set6.has(r.code) ? '6 เดือน' : '', set1.has(r.code) ? 'ครบปี' : ''].filter(Boolean).join(' / ') || '-',
+      blks.filter((b) => b.set.has(r.code)).map((b) => b.label).join(' / ') || '-',
       r.displayDate, r.scorePercent == null ? '-' : r.scorePercent, r.scoreRaw,
       r.attempts.length, r.status === 'passed' ? 'สอบผ่านแล้ว' : (r.status === 'failed' ? 'ไม่ผ่าน' : 'ยังไม่สอบ')
     ])].map((row) => row.map((v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(','));

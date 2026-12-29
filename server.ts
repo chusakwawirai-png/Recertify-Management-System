@@ -932,9 +932,17 @@ interface ExamSnapshotCourse {
   scoreRaw: string;
   displayDate: string;
 }
+interface ExamBlockConfig {
+  id: string;
+  label: string;
+  kind: 'certify' | 'cycle' | 'builtin_cat';
+  certifyCode: string;
+  hidden: boolean;
+}
 interface ExamRoundHistory {
   id: string;
-  cycle: '6m' | '1y';
+  cycle: string;
+  cycleLabel?: string;
   roundLabel: string;
   note: string;
   savedBy: string;
@@ -946,13 +954,74 @@ interface ExamEmployeePlan {
   en: string;
   uid: string;
   user: string;
-  active: { '6m': ExamCycleCourse[]; '1y': ExamCycleCourse[] };
+  active: Record<string, ExamCycleCourse[]>;
   history: ExamRoundHistory[];
   updatedBy: string;
   updatedAt: number;
 }
 interface ExamPlansStore {
   byEmployee: Record<string, ExamEmployeePlan>;
+  blocks?: ExamBlockConfig[];
+}
+
+const DEFAULT_EXAM_BLOCKS: ExamBlockConfig[] = [
+  { id: 'cert_YEAR', label: 'YEAR', kind: 'certify', certifyCode: 'YEAR', hidden: false },
+  { id: 'cert_AUTO', label: 'AUTO', kind: 'certify', certifyCode: 'AUTO', hidden: false },
+  { id: 'required', label: 'วิชาสอบประจำรอบ', kind: 'builtin_cat', certifyCode: '', hidden: true },
+  { id: 'general', label: 'วิชาทั่วไป', kind: 'builtin_cat', certifyCode: '', hidden: true },
+  { id: '6m', label: 'สอบรอบ 6 เดือน', kind: 'cycle', certifyCode: '', hidden: true },
+  { id: '1y', label: 'สอบครบปี', kind: 'cycle', certifyCode: '', hidden: true },
+];
+const isValidExamBlockId = (id: unknown): id is string => {
+  if (typeof id !== 'string') return false;
+  if (id === '__proto__' || id === 'constructor' || id === 'prototype' || id === 'all') return false;
+  return /^[a-zA-Z0-9_-]{1,48}$/.test(id);
+};
+function sanitizeExamBlocks(raw: unknown): ExamBlockConfig[] {
+  if (!Array.isArray(raw)) return DEFAULT_EXAM_BLOCKS.map((b) => ({ ...b }));
+  const out: ExamBlockConfig[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const it = item as Record<string, unknown>;
+    const id = String(it.id ?? '').trim();
+    if (!isValidExamBlockId(id) || seen.has(id)) continue;
+    const label = cleanExamStr(it.label, 60);
+    if (!label) continue;
+    const kind: ExamBlockConfig['kind'] =
+      it.kind === 'certify' || it.kind === 'cycle' || it.kind === 'builtin_cat' ? it.kind : 'certify';
+    let certifyCode = cleanExamCode(it.certifyCode);
+    if (kind === 'certify' && !certifyCode) certifyCode = cleanExamCode(id.replace(/^cert_/, ''));
+    seen.add(id);
+    out.push({ id, label, kind, certifyCode, hidden: Boolean(it.hidden) });
+    if (out.length >= 30) break;
+  }
+  return out;
+}
+function getExamRecertifyTypes(): string[] {
+  const list = Array.isArray(db.lists?.recertifyTypes) ? db.lists.recertifyTypes : DEFAULT_LISTS.recertifyTypes;
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of list) {
+    const s = cleanExamStr(item, 40);
+    if (s && !seen.has(s.toUpperCase())) {
+      seen.add(s.toUpperCase());
+      out.push(s);
+    }
+  }
+  return out.length ? out : ['YEAR', 'AUTO', 'SECURE'];
+}
+function getExamBlocksFromStore(store: ExamPlansStore): ExamBlockConfig[] {
+  return Array.isArray(store.blocks) ? sanitizeExamBlocks(store.blocks) : DEFAULT_EXAM_BLOCKS.map((b) => ({ ...b }));
+}
+function examCycleLabel(cycle: string, fallback: unknown, blocks: ExamBlockConfig[]): string {
+  const fb = cleanExamStr(fallback, 80);
+  if (fb) return fb;
+  const found = blocks.find((b) => b.id === cycle);
+  if (found) return found.label;
+  if (cycle === '6m') return 'สอบรอบ 6 เดือน';
+  if (cycle === '1y') return 'สอบครบปี';
+  return cycle;
 }
 
 const cleanExamStr = (v: unknown, maxLen: number): string => {
@@ -996,6 +1065,7 @@ function loadExamPlans(): ExamPlansStore {
     const parsed = JSON.parse(fs.readFileSync(EXAM_PLANS_FILE, 'utf8')) as Partial<ExamPlansStore>;
     return {
       byEmployee: parsed && parsed.byEmployee && typeof parsed.byEmployee === 'object' ? parsed.byEmployee : {},
+      blocks: Array.isArray(parsed?.blocks) ? sanitizeExamBlocks(parsed.blocks) : undefined,
     };
   } catch {
     return { byEmployee: {} };
@@ -1072,14 +1142,20 @@ function sanitizeExamSnapshotCourses(raw: unknown): ExamSnapshotCourse[] {
 }
 function normalizeExamPlanOut(rec: ExamEmployeePlan | undefined): ExamEmployeePlan {
   if (!rec) return emptyExamPlan('', '', '');
+  const active: Record<string, ExamCycleCourse[]> = {};
+  if (rec.active && typeof rec.active === 'object') {
+    for (const [k, v] of Object.entries(rec.active)) {
+      if (!isValidExamBlockId(k)) continue;
+      active[k] = Array.isArray(v) ? v : [];
+    }
+  }
+  if (!Array.isArray(active['6m'])) active['6m'] = [];
+  if (!Array.isArray(active['1y'])) active['1y'] = [];
   return {
     en: rec.en || '',
     uid: rec.uid || '',
     user: rec.user || '',
-    active: {
-      '6m': Array.isArray(rec.active?.['6m']) ? rec.active['6m'] : [],
-      '1y': Array.isArray(rec.active?.['1y']) ? rec.active['1y'] : [],
-    },
+    active,
     history: Array.isArray(rec.history) ? rec.history : [],
     updatedBy: rec.updatedBy || '',
     updatedAt: rec.updatedAt || 0,
@@ -1090,16 +1166,33 @@ app.get('/api/exam-plans', (req, res) => {
   const en = req.query.en;
   const uid = req.query.uid;
   const store = loadExamPlans();
+  const blocks = getExamBlocksFromStore(store);
+  const recertifyTypes = getExamRecertifyTypes();
   const key = findExamPlanKey(store, en, uid);
   const plan = key ? normalizeExamPlanOut(store.byEmployee[key]) : emptyExamPlan(en, uid, '');
-  res.json({ ok: true, plan });
+  res.json({ ok: true, plan, blocks, recertifyTypes });
+});
+
+app.post('/api/exam-plans/blocks/save', requireAuth, requireRole('admin', 'editor'), async (req: AuthenticatedRequest, res) => {
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  if (!Array.isArray(body.blocks)) {
+    res.status(400).json({ error: 'ข้อมูลรายการบล็อคไม่ถูกต้อง' });
+    return;
+  }
+  const cleanBlocks = sanitizeExamBlocks(body.blocks);
+  const store = loadExamPlans();
+  store.blocks = cleanBlocks;
+  saveExamPlans(store);
+  addLog('EXAM_BLOCKS_SAVE', req.session!.username, { blockCount: cleanBlocks.length });
+  await persistDatabase();
+  res.json({ ok: true, blocks: cleanBlocks, recertifyTypes: getExamRecertifyTypes() });
 });
 
 app.post('/api/exam-plans/save', requireAuth, requireRole('admin', 'editor'), async (req: AuthenticatedRequest, res) => {
   const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
-  const cycle = body.cycle === '6m' || body.cycle === '1y' ? body.cycle : null;
-  if (!cycle) {
-    res.status(400).json({ error: 'ประเภทรอบการสอบไม่ถูกต้อง (ต้องเป็น 6m หรือ 1y)' });
+  const cycle = typeof body.cycle === 'string' ? body.cycle.trim() : '';
+  if (!isValidExamBlockId(cycle)) {
+    res.status(400).json({ error: 'รหัสบล็อค/รอบการสอบไม่ถูกต้อง' });
     return;
   }
   const empKey = normExamEmpKey(body.en, body.uid);
@@ -1108,6 +1201,7 @@ app.post('/api/exam-plans/save', requireAuth, requireRole('admin', 'editor'), as
     return;
   }
   const store = loadExamPlans();
+  const blocks = getExamBlocksFromStore(store);
   const existingKey = findExamPlanKey(store, body.en, body.uid);
   const rec = existingKey ? normalizeExamPlanOut(store.byEmployee[existingKey]) : emptyExamPlan(body.en, body.uid, body.user);
   if (existingKey && existingKey !== empKey) delete store.byEmployee[existingKey];
@@ -1123,7 +1217,7 @@ app.post('/api/exam-plans/save', requireAuth, requireRole('admin', 'editor'), as
   addLog('EXAM_PLAN_SAVE', req.session!.username, {
     employee: rec.en || rec.uid,
     name: rec.user,
-    cycle: cycle === '6m' ? 'สอบรอบ 6 เดือน' : 'สอบครบปี',
+    cycle: examCycleLabel(cycle, body.cycleLabel, blocks),
     courseCount: cleanCourses.length,
   });
   await persistDatabase();
@@ -1132,9 +1226,9 @@ app.post('/api/exam-plans/save', requireAuth, requireRole('admin', 'editor'), as
 
 app.post('/api/exam-plans/archive', requireAuth, requireRole('admin', 'editor'), async (req: AuthenticatedRequest, res) => {
   const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
-  const cycle = body.cycle === '6m' || body.cycle === '1y' ? body.cycle : null;
-  if (!cycle) {
-    res.status(400).json({ error: 'ประเภทรอบการสอบไม่ถูกต้อง' });
+  const cycle = typeof body.cycle === 'string' ? body.cycle.trim() : '';
+  if (!isValidExamBlockId(cycle)) {
+    res.status(400).json({ error: 'รหัสบล็อค/รอบการสอบไม่ถูกต้อง' });
     return;
   }
   const empKey = normExamEmpKey(body.en, body.uid);
@@ -1159,6 +1253,8 @@ app.post('/api/exam-plans/archive', requireAuth, requireRole('admin', 'editor'),
     notTaken: snapCourses.filter((c) => c.status === 'not_taken').length,
   };
   const store = loadExamPlans();
+  const blocks = getExamBlocksFromStore(store);
+  const label = examCycleLabel(cycle, body.cycleLabel, blocks);
   const existingKey = findExamPlanKey(store, body.en, body.uid);
   const rec = existingKey ? normalizeExamPlanOut(store.byEmployee[existingKey]) : emptyExamPlan(body.en, body.uid, body.user);
   if (existingKey && existingKey !== empKey) delete store.byEmployee[existingKey];
@@ -1168,6 +1264,7 @@ app.post('/api/exam-plans/archive', requireAuth, requireRole('admin', 'editor'),
   const entry: ExamRoundHistory = {
     id: generateId('rnd'),
     cycle,
+    cycleLabel: label,
     roundLabel,
     note: cleanExamStr(body.note, 500),
     savedBy: req.session!.username,
@@ -1184,7 +1281,7 @@ app.post('/api/exam-plans/archive', requireAuth, requireRole('admin', 'editor'),
   addLog('EXAM_PLAN_ROUND_SAVE', req.session!.username, {
     employee: rec.en || rec.uid,
     name: rec.user,
-    cycle: cycle === '6m' ? 'สอบรอบ 6 เดือน' : 'สอบครบปี',
+    cycle: label,
     roundLabel,
     courseCount: snapCourses.length,
   });

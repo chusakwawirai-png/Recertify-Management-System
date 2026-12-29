@@ -1319,37 +1319,186 @@ function api_sanitize_exam_snapshot_courses($raw) {
     return $out;
 }
 
+function api_default_exam_blocks() {
+    return array(
+        array('id' => 'cert_YEAR', 'label' => 'YEAR', 'kind' => 'certify', 'certifyCode' => 'YEAR', 'hidden' => false),
+        array('id' => 'cert_AUTO', 'label' => 'AUTO', 'kind' => 'certify', 'certifyCode' => 'AUTO', 'hidden' => false),
+        array('id' => 'required', 'label' => 'วิชาสอบประจำรอบ', 'kind' => 'builtin_cat', 'certifyCode' => '', 'hidden' => true),
+        array('id' => 'general', 'label' => 'วิชาทั่วไป', 'kind' => 'builtin_cat', 'certifyCode' => '', 'hidden' => true),
+        array('id' => '6m', 'label' => 'สอบรอบ 6 เดือน', 'kind' => 'cycle', 'certifyCode' => '', 'hidden' => true),
+        array('id' => '1y', 'label' => 'สอบครบปี', 'kind' => 'cycle', 'certifyCode' => '', 'hidden' => true)
+    );
+}
+
+function api_is_valid_exam_block_id($id) {
+    if (!is_string($id) || strlen($id) < 1 || strlen($id) > 48) {
+        return false;
+    }
+    if ($id === '__proto__' || $id === 'constructor' || $id === 'prototype' || $id === 'all') {
+        return false;
+    }
+    return (preg_match('/^[a-zA-Z0-9_-]{1,48}$/', $id) ? true : false);
+}
+
+function api_sanitize_exam_blocks($raw) {
+    $out = array();
+    $seen = array();
+    if (!is_array($raw)) {
+        return api_default_exam_blocks();
+    }
+    foreach ($raw as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+        $id = isset($item['id']) ? trim((string)$item['id']) : '';
+        if (!api_is_valid_exam_block_id($id) || isset($seen[$id])) {
+            continue;
+        }
+        $label = api_clean_exam_str(isset($item['label']) ? $item['label'] : '', 60);
+        if ($label === '') {
+            continue;
+        }
+        $kind = isset($item['kind']) ? (string)$item['kind'] : 'certify';
+        if ($kind !== 'certify' && $kind !== 'cycle' && $kind !== 'builtin_cat') {
+            $kind = 'certify';
+        }
+        $cert_code = api_clean_exam_code(isset($item['certifyCode']) ? $item['certifyCode'] : '');
+        if ($kind === 'certify' && $cert_code === '') {
+            $cert_code = api_clean_exam_code(preg_replace('/^cert_/', '', $id));
+        }
+        $hidden = (isset($item['hidden']) && $item['hidden']) ? true : false;
+        $seen[$id] = true;
+        $out[] = array(
+            'id' => $id,
+            'label' => $label,
+            'kind' => $kind,
+            'certifyCode' => $cert_code,
+            'hidden' => $hidden
+        );
+        if (count($out) >= 30) {
+            break;
+        }
+    }
+    return $out;
+}
+
+function api_get_exam_recertify_types(&$db) {
+    $defaults = array('YEAR', 'AUTO', 'SECURE');
+    if (!isset($db['lists']) || !is_array($db['lists']) || !isset($db['lists']['recertifyTypes']) || !is_array($db['lists']['recertifyTypes'])) {
+        return $defaults;
+    }
+    $out = array();
+    $seen = array();
+    foreach ($db['lists']['recertifyTypes'] as $t) {
+        $ct = api_clean_exam_str($t, 40);
+        $uk = strtoupper($ct);
+        if ($ct !== '' && !isset($seen[$uk])) {
+            $seen[$uk] = true;
+            $out[] = $ct;
+        }
+    }
+    return count($out) > 0 ? $out : $defaults;
+}
+
+function api_get_exam_blocks_from_store(&$plans) {
+    if (isset($plans['blocks']) && is_array($plans['blocks'])) {
+        return api_sanitize_exam_blocks($plans['blocks']);
+    }
+    return api_default_exam_blocks();
+}
+
 function api_normalize_exam_plan_out($plan) {
     if (!is_array($plan)) {
         return api_empty_exam_plan('', '', '');
     }
-    $active = isset($plan['active']) && is_array($plan['active']) ? $plan['active'] : array();
-    $list6 = isset($active['6m']) && is_array($active['6m']) ? array_values($active['6m']) : array();
-    $list1 = isset($active['1y']) && is_array($active['1y']) ? array_values($active['1y']) : array();
+    $active_raw = isset($plan['active']) && is_array($plan['active']) ? $plan['active'] : array();
+    $active = array();
+    foreach ($active_raw as $bk => $blist) {
+        $sk = (string)$bk;
+        if (!api_is_valid_exam_block_id($sk)) {
+            continue;
+        }
+        $active[$sk] = is_array($blist) ? array_values($blist) : array();
+    }
+    if (!isset($active['6m'])) {
+        $active['6m'] = array();
+    }
+    if (!isset($active['1y'])) {
+        $active['1y'] = array();
+    }
     $hist = isset($plan['history']) && is_array($plan['history']) ? array_values($plan['history']) : array();
     return array(
         'en' => isset($plan['en']) ? (string)$plan['en'] : '',
         'uid' => isset($plan['uid']) ? (string)$plan['uid'] : '',
         'user' => isset($plan['user']) ? (string)$plan['user'] : '',
-        'active' => array(
-            '6m' => $list6,
-            '1y' => $list1
-        ),
+        'active' => $active,
         'history' => $hist,
         'updatedBy' => isset($plan['updatedBy']) ? (string)$plan['updatedBy'] : '',
         'updatedAt' => isset($plan['updatedAt']) ? $plan['updatedAt'] : 0
     );
 }
 
+function api_exam_cycle_label($cycle, $fallback_label, &$blocks) {
+    $clean_fb = api_clean_exam_str($fallback_label, 80);
+    if ($clean_fb !== '') {
+        return $clean_fb;
+    }
+    foreach ($blocks as $b) {
+        if (isset($b['id']) && (string)$b['id'] === (string)$cycle) {
+            return (string)$b['label'];
+        }
+    }
+    if ($cycle === '6m') return 'สอบรอบ 6 เดือน';
+    if ($cycle === '1y') return 'สอบครบปี';
+    return (string)$cycle;
+}
+
 if ($action === 'exam_plans_get') {
     $en = isset($_GET['en']) ? $_GET['en'] : '';
     $uid = isset($_GET['uid']) ? $_GET['uid'] : '';
     $plans = api_load_exam_plans();
+    $blocks = api_get_exam_blocks_from_store($plans);
+    $recert_types = api_get_exam_recertify_types($db);
     $found_key = api_find_exam_plan_key($plans, $en, $uid);
     if ($found_key !== '' && isset($plans['byEmployee'][$found_key])) {
-        api_send_json(array('ok' => true, 'plan' => api_normalize_exam_plan_out($plans['byEmployee'][$found_key])), 200, 'OK');
+        api_send_json(array(
+            'ok' => true,
+            'plan' => api_normalize_exam_plan_out($plans['byEmployee'][$found_key]),
+            'blocks' => $blocks,
+            'recertifyTypes' => $recert_types
+        ), 200, 'OK');
     }
-    api_send_json(array('ok' => true, 'plan' => api_empty_exam_plan($en, $uid, '')), 200, 'OK');
+    api_send_json(array(
+        'ok' => true,
+        'plan' => api_empty_exam_plan($en, $uid, ''),
+        'blocks' => $blocks,
+        'recertifyTypes' => $recert_types
+    ), 200, 'OK');
+}
+
+if ($action === 'exam_blocks_save' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin', 'editor'));
+    $body = api_read_json_body();
+    if (!isset($body['blocks']) || !is_array($body['blocks'])) {
+        api_send_error(400, 'Bad Request', 'ข้อมูลรายการบล็อคไม่ถูกต้อง');
+    }
+    $clean_blocks = api_sanitize_exam_blocks($body['blocks']);
+    $plans = api_load_exam_plans();
+    $plans['blocks'] = $clean_blocks;
+    if (!api_save_exam_plans($plans)) {
+        api_send_error(500, 'Internal Server Error', 'ไม่สามารถบันทึกไฟล์ data/exam_plans.php ได้ กรุณาตรวจสอบสิทธิ์เขียนโฟลเดอร์ data/');
+    }
+    $log = api_add_log($db, 'EXAM_BLOCKS_SAVE', $session['username'], array(
+        'blockCount' => count($clean_blocks)
+    ), null);
+    api_save_db($db);
+    api_send_json(array(
+        'ok' => true,
+        'blocks' => $clean_blocks,
+        'recertifyTypes' => api_get_exam_recertify_types($db),
+        'log' => $log
+    ), 200, 'OK');
 }
 
 if ($action === 'exam_plan_save' && $method === 'POST') {
@@ -1359,9 +1508,9 @@ if ($action === 'exam_plan_save' && $method === 'POST') {
     $en = isset($body['en']) ? $body['en'] : '';
     $uid = isset($body['uid']) ? $body['uid'] : '';
     $user = isset($body['user']) ? $body['user'] : '';
-    $cycle = isset($body['cycle']) ? (string)$body['cycle'] : '';
-    if ($cycle !== '6m' && $cycle !== '1y') {
-        api_send_error(400, 'Bad Request', 'ประเภทรอบการสอบไม่ถูกต้อง (ต้องเป็น 6m หรือ 1y)');
+    $cycle = isset($body['cycle']) ? trim((string)$body['cycle']) : '';
+    if (!api_is_valid_exam_block_id($cycle)) {
+        api_send_error(400, 'Bad Request', 'รหัสบล็อค/รอบการสอบไม่ถูกต้อง');
     }
     $emp_key = api_norm_exam_emp_key($en, $uid);
     if ($emp_key === '') {
@@ -1371,6 +1520,7 @@ if ($action === 'exam_plan_save' && $method === 'POST') {
     $clean_courses = api_sanitize_exam_course_list($raw_courses, $session['username']);
 
     $plans = api_load_exam_plans();
+    $blocks = api_get_exam_blocks_from_store($plans);
     $existing_key = api_find_exam_plan_key($plans, $en, $uid);
     if ($existing_key !== '' && isset($plans['byEmployee'][$existing_key])) {
         $rec = api_normalize_exam_plan_out($plans['byEmployee'][$existing_key]);
@@ -1399,10 +1549,11 @@ if ($action === 'exam_plan_save' && $method === 'POST') {
         api_send_error(500, 'Internal Server Error', 'ไม่สามารถบันทึกไฟล์ data/exam_plans.php ได้ กรุณาตรวจสอบสิทธิ์เขียนโฟลเดอร์ data/');
     }
 
+    $cycle_label = api_exam_cycle_label($cycle, isset($body['cycleLabel']) ? $body['cycleLabel'] : '', $blocks);
     $log = api_add_log($db, 'EXAM_PLAN_SAVE', $session['username'], array(
         'employee' => $rec['en'] !== '' ? $rec['en'] : $rec['uid'],
         'name' => $rec['user'],
-        'cycle' => $cycle === '6m' ? 'สอบรอบ 6 เดือน' : 'สอบครบปี',
+        'cycle' => $cycle_label,
         'courseCount' => count($clean_courses)
     ), null);
     api_save_db($db);
@@ -1417,9 +1568,9 @@ if ($action === 'exam_plan_archive_round' && $method === 'POST') {
     $en = isset($body['en']) ? $body['en'] : '';
     $uid = isset($body['uid']) ? $body['uid'] : '';
     $user = isset($body['user']) ? $body['user'] : '';
-    $cycle = isset($body['cycle']) ? (string)$body['cycle'] : '';
-    if ($cycle !== '6m' && $cycle !== '1y') {
-        api_send_error(400, 'Bad Request', 'ประเภทรอบการสอบไม่ถูกต้อง');
+    $cycle = isset($body['cycle']) ? trim((string)$body['cycle']) : '';
+    if (!api_is_valid_exam_block_id($cycle)) {
+        api_send_error(400, 'Bad Request', 'รหัสบล็อค/รอบการสอบไม่ถูกต้อง');
     }
     $emp_key = api_norm_exam_emp_key($en, $uid);
     if ($emp_key === '') {
@@ -1450,6 +1601,8 @@ if ($action === 'exam_plan_archive_round' && $method === 'POST') {
     }
 
     $plans = api_load_exam_plans();
+    $blocks = api_get_exam_blocks_from_store($plans);
+    $cycle_label = api_exam_cycle_label($cycle, isset($body['cycleLabel']) ? $body['cycleLabel'] : '', $blocks);
     $existing_key = api_find_exam_plan_key($plans, $en, $uid);
     if ($existing_key !== '' && isset($plans['byEmployee'][$existing_key])) {
         $rec = api_normalize_exam_plan_out($plans['byEmployee'][$existing_key]);
@@ -1473,6 +1626,7 @@ if ($action === 'exam_plan_archive_round' && $method === 'POST') {
     $entry = array(
         'id' => api_generate_id('rnd'),
         'cycle' => $cycle,
+        'cycleLabel' => $cycle_label,
         'roundLabel' => $round_label,
         'note' => $note,
         'savedBy' => $session['username'],
@@ -1501,7 +1655,7 @@ if ($action === 'exam_plan_archive_round' && $method === 'POST') {
     $log = api_add_log($db, 'EXAM_PLAN_ROUND_SAVE', $session['username'], array(
         'employee' => $rec['en'] !== '' ? $rec['en'] : $rec['uid'],
         'name' => $rec['user'],
-        'cycle' => $cycle === '6m' ? 'สอบรอบ 6 เดือน' : 'สอบครบปี',
+        'cycle' => $cycle_label,
         'roundLabel' => $round_label,
         'courseCount' => count($snap_courses)
     ), null);
