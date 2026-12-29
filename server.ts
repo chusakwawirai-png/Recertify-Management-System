@@ -1095,7 +1095,7 @@ app.get('/api/exam-plans', (req, res) => {
   res.json({ ok: true, plan });
 });
 
-app.post('/api/exam-plans/save', requireAuth, requireRole('editor'), async (req: AuthenticatedRequest, res) => {
+app.post('/api/exam-plans/save', requireAuth, requireRole('admin', 'editor'), async (req: AuthenticatedRequest, res) => {
   const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
   const cycle = body.cycle === '6m' || body.cycle === '1y' ? body.cycle : null;
   if (!cycle) {
@@ -1130,7 +1130,7 @@ app.post('/api/exam-plans/save', requireAuth, requireRole('editor'), async (req:
   res.json({ ok: true, plan: rec });
 });
 
-app.post('/api/exam-plans/archive', requireAuth, requireRole('editor'), async (req: AuthenticatedRequest, res) => {
+app.post('/api/exam-plans/archive', requireAuth, requireRole('admin', 'editor'), async (req: AuthenticatedRequest, res) => {
   const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
   const cycle = body.cycle === '6m' || body.cycle === '1y' ? body.cycle : null;
   if (!cycle) {
@@ -1192,7 +1192,7 @@ app.post('/api/exam-plans/archive', requireAuth, requireRole('editor'), async (r
   res.json({ ok: true, entry, plan: rec });
 });
 
-app.post('/api/exam-plans/history/delete', requireAuth, requireRole('editor'), async (req: AuthenticatedRequest, res) => {
+app.post('/api/exam-plans/history/delete', requireAuth, requireRole('admin', 'editor'), async (req: AuthenticatedRequest, res) => {
   const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
   const historyId = cleanExamStr(body.historyId, 80);
   if (!historyId) {

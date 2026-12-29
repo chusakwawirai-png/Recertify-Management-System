@@ -1354,7 +1354,7 @@ if ($action === 'exam_plans_get') {
 
 if ($action === 'exam_plan_save' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('editor'));
+    api_require_role($session, array('admin', 'editor'));
     $body = api_read_json_body();
     $en = isset($body['en']) ? $body['en'] : '';
     $uid = isset($body['uid']) ? $body['uid'] : '';
@@ -1412,7 +1412,7 @@ if ($action === 'exam_plan_save' && $method === 'POST') {
 
 if ($action === 'exam_plan_archive_round' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('editor'));
+    api_require_role($session, array('admin', 'editor'));
     $body = api_read_json_body();
     $en = isset($body['en']) ? $body['en'] : '';
     $uid = isset($body['uid']) ? $body['uid'] : '';
@@ -1512,7 +1512,7 @@ if ($action === 'exam_plan_archive_round' && $method === 'POST') {
 
 if ($action === 'exam_plan_history_delete' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('editor'));
+    api_require_role($session, array('admin', 'editor'));
     $body = api_read_json_body();
     $en = isset($body['en']) ? $body['en'] : '';
     $uid = isset($body['uid']) ? $body['uid'] : '';
