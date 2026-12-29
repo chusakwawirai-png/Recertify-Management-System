@@ -311,30 +311,57 @@ main {
 .ring-arc { transition: stroke-dashoffset 0.7s var(--ease); }
 
 .bars-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+#sumBarsList { display: flex; flex-direction: column; gap: 10px; }
 .bar-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 11.5px; font-weight: 600; margin-bottom: 5px; gap: 8px; }
 .bar-head span:first-child { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar-track { height: 7px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
 .bar-fill { height: 100%; border-radius: 999px; transition: width 0.55s var(--ease); }
 .bar-fill.req { background: linear-gradient(90deg, #4f46e5, #6366f1); }
 .bar-fill.gen { background: linear-gradient(90deg, #0284c7, #0ea5e9); }
+.bar-fill.b-year { background: linear-gradient(90deg, #2563eb, #3b82f6); }
+.bar-fill.b-auto { background: linear-gradient(90deg, #b91c1c, #dc2626); }
+.bar-fill.b-secure { background: linear-gradient(90deg, #d97706, #fbbf24); }
+.bar-fill.b-ojt { background: linear-gradient(90deg, #6d28d9, #8b5cf6); }
+.bar-fill.b-6m { background: linear-gradient(90deg, #047857, #10b981); }
+.bar-fill.b-1y { background: linear-gradient(90deg, #6d28d9, #8b5cf6); }
+.bar-fill.b-other { background: linear-gradient(90deg, #4b5563, #6b7280); }
+.bar-head .bar-lbl-dot { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.bar-head .bar-lbl-dot::before { content: ""; width: 7px; height: 7px; border-radius: 999px; flex: 0 0 7px; background: currentColor; }
+.bar-head .bar-lbl-dot.d-year { color: #2563eb; }
+html.dark .bar-head .bar-lbl-dot.d-year { color: #60a5fa; }
+.bar-head .bar-lbl-dot.d-auto { color: #dc2626; }
+html.dark .bar-head .bar-lbl-dot.d-auto { color: #f87171; }
+.bar-head .bar-lbl-dot.d-secure { color: #b45309; }
+html.dark .bar-head .bar-lbl-dot.d-secure { color: #fbbf24; }
+.bar-head .bar-lbl-dot.d-ojt { color: #7c3aed; }
+html.dark .bar-head .bar-lbl-dot.d-ojt { color: #a78bfa; }
+.bar-head .bar-lbl-dot.d-6m { color: #059669; }
+html.dark .bar-head .bar-lbl-dot.d-6m { color: #34d399; }
+.bar-head .bar-lbl-dot.d-1y { color: #7c3aed; }
+html.dark .bar-head .bar-lbl-dot.d-1y { color: #a78bfa; }
+.bar-head .bar-lbl-dot.d-other { color: var(--text-2); }
 .sum-rule { font-size: 11px; color: var(--muted); text-align: right; margin-top: 1px; }
 
 /* Clickable KPI Quick-Filter Strip */
 .kpi-strip {
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px;
   padding-top: 10px; border-top: 1px solid var(--border);
 }
 @media (max-width: 640px) {
-  .kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kpi-strip { grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
 }
 .kpi-tile {
   appearance: none; background: var(--surface-2); border: 1px solid var(--border);
   border-radius: var(--radius-sm); padding: 7px 8px; text-align: left;
   cursor: pointer; font-family: inherit;
-  transition: transform 0.15s var(--ease), border-color 0.15s var(--ease), background 0.15s var(--ease);
+  transition: transform 0.15s var(--ease), border-color 0.15s var(--ease), background 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
 .kpi-tile:hover { transform: translateY(-1px); border-color: var(--border-strong); background: var(--surface-3); }
 .kpi-tile:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
+.kpi-tile.is-active { box-shadow: 0 0 0 2px currentColor; border-color: transparent; }
+.kpi-tile.k-pass.is-active { color: var(--emerald-text); background: rgba(16, 185, 129, 0.1); }
+.kpi-tile.k-fail.is-active { color: var(--rose-text); background: rgba(244, 63, 94, 0.1); }
+.kpi-tile.k-wait.is-active { color: var(--amber-text); background: rgba(245, 158, 11, 0.12); }
 .kpi-num { font-size: 16px; font-weight: 800; line-height: 1.15; }
 .kpi-lbl { font-size: 10.5px; font-weight: 600; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpi-tile.k-pass .kpi-num { color: var(--emerald-text); }
@@ -342,19 +369,31 @@ main {
 .kpi-tile.k-wait .kpi-num { color: var(--amber-text); }
 .kpi-tile.k-6m .kpi-num { color: var(--emerald-text); }
 .kpi-tile.k-1y .kpi-num { color: var(--violet-text); }
-.kpi-tile.k-cert-year { border-color: rgba(59, 130, 246, 0.35); background: rgba(59, 130, 246, 0.08); }
+.kpi-tile.k-cert-year { border-color: rgba(59, 130, 246, 0.35); background: rgba(59, 130, 246, 0.08); color: #2563eb; }
 .kpi-tile.k-cert-year .kpi-num { color: #2563eb; }
+html.dark .kpi-tile.k-cert-year { color: #60a5fa; }
 html.dark .kpi-tile.k-cert-year .kpi-num { color: #60a5fa; }
-.kpi-tile.k-cert-auto { border-color: rgba(220, 38, 38, 0.32); background: rgba(220, 38, 38, 0.08); }
+.kpi-tile.k-cert-auto { border-color: rgba(220, 38, 38, 0.32); background: rgba(220, 38, 38, 0.08); color: #dc2626; }
 .kpi-tile.k-cert-auto .kpi-num { color: #dc2626; }
+html.dark .kpi-tile.k-cert-auto { color: #f87171; }
 html.dark .kpi-tile.k-cert-auto .kpi-num { color: #f87171; }
-.kpi-tile.k-cert-secure { border-color: rgba(245, 158, 11, 0.42); background: rgba(251, 191, 36, 0.14); }
+.kpi-tile.k-cert-secure { border-color: rgba(245, 158, 11, 0.42); background: rgba(251, 191, 36, 0.14); color: #b45309; }
 .kpi-tile.k-cert-secure .kpi-num { color: #b45309; }
+html.dark .kpi-tile.k-cert-secure { color: #fbbf24; }
 html.dark .kpi-tile.k-cert-secure .kpi-num { color: #fbbf24; }
-.kpi-tile.k-cert-ojt { border-color: rgba(139, 92, 246, 0.36); background: rgba(139, 92, 246, 0.1); }
+.kpi-tile.k-cert-ojt { border-color: rgba(139, 92, 246, 0.36); background: rgba(139, 92, 246, 0.1); color: #7c3aed; }
 .kpi-tile.k-cert-ojt .kpi-num { color: #7c3aed; }
+html.dark .kpi-tile.k-cert-ojt { color: #a78bfa; }
 html.dark .kpi-tile.k-cert-ojt .kpi-num { color: #a78bfa; }
-.kpi-tile.k-cert-other { border-color: rgba(107, 114, 128, 0.36); background: rgba(107, 114, 128, 0.1); }
+.kpi-tile.k-cert-6m { border-color: rgba(16, 185, 129, 0.36); background: rgba(16, 185, 129, 0.09); color: #059669; }
+.kpi-tile.k-cert-6m .kpi-num { color: #059669; }
+html.dark .kpi-tile.k-cert-6m { color: #34d399; }
+html.dark .kpi-tile.k-cert-6m .kpi-num { color: #34d399; }
+.kpi-tile.k-cert-1y { border-color: rgba(124, 58, 237, 0.36); background: rgba(124, 58, 237, 0.09); color: #7c3aed; }
+.kpi-tile.k-cert-1y .kpi-num { color: #7c3aed; }
+html.dark .kpi-tile.k-cert-1y { color: #a78bfa; }
+html.dark .kpi-tile.k-cert-1y .kpi-num { color: #a78bfa; }
+.kpi-tile.k-cert-other { border-color: rgba(107, 114, 128, 0.36); background: rgba(107, 114, 128, 0.1); color: var(--text-2); }
 .kpi-tile.k-cert-other .kpi-num { color: var(--text-2); }
 
 /* Workspace Table Card */
@@ -876,41 +915,13 @@ tbody tr.data-row:hover { background: var(--surface-2); }
             <div class="ring-sub mono" id="donutSub">0/0</div>
           </div>
         </div>
-        <div class="bars-col">
-          <div>
-            <div class="bar-head"><span>วิชาสอบประจำรอบ</span><span class="mono" id="reqText">0/0 (0%)</span></div>
-            <div class="bar-track"><div class="bar-fill req" id="reqBar" style="width:0%;"></div></div>
-          </div>
-          <div>
-            <div class="bar-head"><span>วิชาทั่วไป / เสริมความรู้</span><span class="mono" id="genText">0/0 (0%)</span></div>
-            <div class="bar-track"><div class="bar-fill gen" id="genBar" style="width:0%;"></div></div>
-          </div>
-          <div class="sum-rule">ตัดสินจากผลสอบครั้งล่าสุด · เกณฑ์ผ่าน 100%</div>
+        <div class="bars-col" id="barsCol">
+          <div id="sumBarsList"></div>
+          <div class="sum-rule" id="sumRule">ตัดสินจากผลสอบครั้งล่าสุด · เกณฑ์ผ่าน 100%</div>
         </div>
       </div>
 
-      <div class="kpi-strip">
-        <button class="kpi-tile k-pass" data-kpi="passed" type="button" title="กรองเฉพาะวิชาที่สอบผ่านแล้ว">
-          <div class="kpi-num mono" id="kpiPass">0</div>
-          <div class="kpi-lbl">สอบผ่านแล้ว</div>
-        </button>
-        <button class="kpi-tile k-fail" data-kpi="failed" type="button" title="กรองเฉพาะวิชาที่ไม่ผ่าน">
-          <div class="kpi-num mono" id="kpiFail">0</div>
-          <div class="kpi-lbl">ไม่ผ่าน</div>
-        </button>
-        <button class="kpi-tile k-wait" data-kpi="not_taken" type="button" title="กรองเฉพาะวิชาที่ยังไม่สอบ">
-          <div class="kpi-num mono" id="kpiWait">0</div>
-          <div class="kpi-lbl">ยังไม่สอบ</div>
-        </button>
-        <button class="kpi-tile k-6m" id="kpiTile4" data-kpi="block_0" type="button" title="เปิดรายการ Certify หลัก">
-          <div class="kpi-num mono" id="kpiNum4">0</div>
-          <div class="kpi-lbl" id="kpiLbl4">YEAR</div>
-        </button>
-        <button class="kpi-tile k-1y" id="kpiTile5" data-kpi="block_1" type="button" title="เปิดรายการ Certify หลัก">
-          <div class="kpi-num mono" id="kpiNum5">0</div>
-          <div class="kpi-lbl" id="kpiLbl5">AUTO</div>
-        </button>
-      </div>
+      <div class="kpi-strip" id="kpiStrip"></div>
     </section>
   </div>
 
@@ -1862,48 +1873,88 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     assignAll.forEach((b) => { setsByBlockId[b.id] = blockCourseSet(b.id); });
     const histList = (state.plan && Array.isArray(state.plan.history)) ? state.plan.history : [];
 
+    const isCycleTab = !!(activeBlock && activeBlock.kind !== 'builtin_cat');
+    const isCatTab = !!(activeBlock && activeBlock.kind === 'builtin_cat');
+    const byCat = !activeBlock
+      ? rows
+      : (isCatTab
+        ? rows.filter((r) => r.category === activeBlock.id)
+        : rows.filter((r) => setsByBlockId[activeBlock.id] && setsByBlockId[activeBlock.id].has(r.code)));
+
+    // Summary ring, progress bars, and KPI counts follow the active Certify/filter tab
+    const sTotal = byCat.length;
+    const sPass = byCat.filter((r) => r.status === 'passed').length;
+    const sFail = byCat.filter((r) => r.status === 'failed').length;
+    const sWait = byCat.filter((r) => r.status === 'not_taken').length;
+    const sPct = sTotal ? Math.round((sPass / sTotal) * 100) : 0;
+
     const circ = 2 * Math.PI * 33;
     const arc = document.getElementById('donutArc');
     arc.style.strokeDasharray = String(circ);
-    arc.style.strokeDashoffset = String(circ - (pct / 100) * circ);
-    arc.setAttribute('stroke', failCnt > 0 && passCnt === 0 ? 'url(#ringGradFail)' : 'url(#ringGradOk)');
-    animateRingPct(pct);
-    document.getElementById('donutSub').textContent = passCnt + '/' + total;
-    document.getElementById('reqText').textContent = reqPass + '/' + reqRows.length + ' (' + reqPct + '%)';
-    document.getElementById('genText').textContent = genPass + '/' + genRows.length + ' (' + genPct + '%)';
-    document.getElementById('reqBar').style.width = reqPct + '%';
-    document.getElementById('genBar').style.width = genPct + '%';
+    arc.style.strokeDashoffset = String(circ - (sPct / 100) * circ);
+    arc.setAttribute('stroke', sFail > 0 && sPass === 0 ? 'url(#ringGradFail)' : 'url(#ringGradOk)');
+    animateRingPct(sPct);
+    document.getElementById('donutSub').textContent = sPass + '/' + sTotal;
+    document.getElementById('sumRule').textContent = activeBlock
+      ? ('สรุปผลเฉพาะ ' + activeBlock.label + ' · ตัดสินจากผลสอบครั้งล่าสุด · เกณฑ์ผ่าน 100%')
+      : 'ตัดสินจากผลสอบครั้งล่าสุด · เกณฑ์ผ่าน 100%';
 
-    document.getElementById('kpiPass').textContent = passCnt;
-    document.getElementById('kpiFail').textContent = failCnt;
-    document.getElementById('kpiWait').textContent = waitCnt;
+    // Progress bars strictly follow visible Certify/Cycle blocks (fallback to built-in categories if all hidden)
+    const barsListEl = document.getElementById('sumBarsList');
+    let barsHtml = '';
+    if (assignVis.length > 0) {
+      let barBlocks = assignVis.slice(0, 3);
+      if (isCycleTab && activeBlock && !barBlocks.some((b) => b.id === activeBlock.id)) {
+        barBlocks = assignVis.slice(0, 2).concat([activeBlock]);
+      }
+      barBlocks.forEach((b) => {
+        const bSet = setsByBlockId[b.id] || new Set();
+        const bRows = rows.filter((r) => bSet.has(r.code));
+        const bPass = bRows.filter((r) => r.status === 'passed').length;
+        const bPct = bRows.length ? Math.round((bPass / bRows.length) * 100) : 0;
+        const tone = blockTone(b);
+        barsHtml += '<div>' +
+          '<div class="bar-head"><span class="bar-lbl-dot d-' + tone + '">' + esc(b.label) + '</span>' +
+          '<span class="mono">' + bPass + '/' + bRows.length + ' (' + bPct + '%)</span></div>' +
+          '<div class="bar-track"><div class="bar-fill b-' + tone + '" style="width:' + bPct + '%;"></div></div>' +
+          '</div>';
+      });
+    } else {
+      barsHtml = '<div>' +
+        '<div class="bar-head"><span>วิชาสอบประจำรอบ</span><span class="mono">' + reqPass + '/' + reqRows.length + ' (' + reqPct + '%)</span></div>' +
+        '<div class="bar-track"><div class="bar-fill req" style="width:' + reqPct + '%;"></div></div>' +
+        '</div><div>' +
+        '<div class="bar-head"><span>วิชาทั่วไป / เสริมความรู้</span><span class="mono">' + genPass + '/' + genRows.length + ' (' + genPct + '%)</span></div>' +
+        '<div class="bar-track"><div class="bar-fill gen" style="width:' + genPct + '%;"></div></div>' +
+        '</div>';
+    }
+    barsListEl.innerHTML = barsHtml;
 
-    // Update KPI tiles #4 and #5 to focus on top 2 visible Certify/Cycle blocks (YEAR & AUTO by default)
-    const kpiSlotBlocks = [assignVis[0] || assignAll[0] || null, assignVis[1] || assignAll[1] || null];
-    const kt4 = document.getElementById('kpiTile4');
-    const kt5 = document.getElementById('kpiTile5');
-    if (kpiSlotBlocks[0]) {
-      const t4 = blockTone(kpiSlotBlocks[0]);
-      kt4.className = 'kpi-tile k-cert-' + t4;
-      kt4.style.display = '';
-      kt4.dataset.kpi = 'blk:' + kpiSlotBlocks[0].id;
-      kt4.title = 'เปิดบล็อค ' + kpiSlotBlocks[0].label;
-      document.getElementById('kpiNum4').textContent = (setsByBlockId[kpiSlotBlocks[0].id] || new Set()).size;
-      document.getElementById('kpiLbl4').textContent = kpiSlotBlocks[0].label;
-    } else {
-      kt4.style.display = 'none';
-    }
-    if (kpiSlotBlocks[1]) {
-      const t5 = blockTone(kpiSlotBlocks[1]);
-      kt5.className = 'kpi-tile k-cert-' + t5;
-      kt5.style.display = '';
-      kt5.dataset.kpi = 'blk:' + kpiSlotBlocks[1].id;
-      kt5.title = 'เปิดบล็อค ' + kpiSlotBlocks[1].label;
-      document.getElementById('kpiNum5').textContent = (setsByBlockId[kpiSlotBlocks[1].id] || new Set()).size;
-      document.getElementById('kpiLbl5').textContent = kpiSlotBlocks[1].label;
-    } else {
-      kt5.style.display = 'none';
-    }
+    // Dynamic KPI strip: 3 scoped status tiles + visible Certify/Cycle blocks only (no hidden fallbacks)
+    const scopeHint = activeBlock ? (' ใน ' + activeBlock.label) : '';
+    let kpiHtml =
+      '<button class="kpi-tile k-pass' + (state.statusFilter === 'passed' ? ' is-active' : '') + '" data-kpi="passed" type="button" title="กรองเฉพาะวิชาที่สอบผ่านแล้ว' + esc(scopeHint) + '">' +
+        '<div class="kpi-num mono">' + sPass + '</div>' +
+        '<div class="kpi-lbl">สอบผ่านแล้ว</div>' +
+      '</button>' +
+      '<button class="kpi-tile k-fail' + (state.statusFilter === 'failed' ? ' is-active' : '') + '" data-kpi="failed" type="button" title="กรองเฉพาะวิชาที่ไม่ผ่าน' + esc(scopeHint) + '">' +
+        '<div class="kpi-num mono">' + sFail + '</div>' +
+        '<div class="kpi-lbl">ไม่ผ่าน</div>' +
+      '</button>' +
+      '<button class="kpi-tile k-wait' + (state.statusFilter === 'not_taken' ? ' is-active' : '') + '" data-kpi="not_taken" type="button" title="กรองเฉพาะวิชาที่ยังไม่สอบ' + esc(scopeHint) + '">' +
+        '<div class="kpi-num mono">' + sWait + '</div>' +
+        '<div class="kpi-lbl">ยังไม่สอบ</div>' +
+      '</button>';
+    assignVis.forEach((b) => {
+      const tone = blockTone(b);
+      const cnt = (setsByBlockId[b.id] || new Set()).size;
+      const actCls = state.catFilter === b.id ? ' is-active' : '';
+      kpiHtml += '<button class="kpi-tile k-cert-' + tone + actCls + '" data-kpi="blk:' + esc(b.id) + '" type="button" title="เปิดบล็อค ' + esc(b.label) + '">' +
+        '<div class="kpi-num mono">' + cnt + '</div>' +
+        '<div class="kpi-lbl">' + esc(b.label) + '</div>' +
+      '</button>';
+    });
+    document.getElementById('kpiStrip').innerHTML = kpiHtml;
 
     // Render dynamic tabs
     const tabsEl = document.getElementById('tabsList');
@@ -1943,14 +1994,6 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     manageBtn.style.display = state.canEdit ? '' : 'none';
     manageBtn.textContent = hiddenCount > 0 ? ('จัดการบล็อค (ซ่อน ' + hiddenCount + ')') : 'จัดการบล็อค';
     document.getElementById('openPickerBtn').style.display = (state.canEdit && assignAll.length > 0) ? '' : 'none';
-
-    const isCycleTab = !!(activeBlock && activeBlock.kind !== 'builtin_cat');
-    const isCatTab = !!(activeBlock && activeBlock.kind === 'builtin_cat');
-    const byCat = !activeBlock
-      ? rows
-      : (isCatTab
-        ? rows.filter((r) => r.category === activeBlock.id)
-        : rows.filter((r) => setsByBlockId[activeBlock.id] && setsByBlockId[activeBlock.id].has(r.code)));
 
     const cycleBar = document.getElementById('cycleBar');
     const certLinkEl = document.getElementById('cycleCertLink');
@@ -2726,25 +2769,25 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     render();
   };
   document.querySelectorAll('[data-status]').forEach((b) => b.onclick = () => { state.statusFilter = b.dataset.status; render(); });
-  document.querySelectorAll('[data-kpi]').forEach((b) => {
-    b.onclick = () => {
-      const k = b.dataset.kpi || '';
-      if (k.indexOf('blk:') === 0) {
-        const blkId = k.slice(4);
-        const blk = blockById(blkId);
-        if (blk && blk.hidden) {
-          showToast('บล็อค "' + blk.label + '" ถูกซ่อนอยู่ กด "จัดการบล็อค" เพื่อแสดง');
-          return;
-        }
-        state.catFilter = blkId;
-        state.statusFilter = 'all';
-        state.confirmBarDelete = false;
-      } else {
-        state.statusFilter = (state.statusFilter === k ? 'all' : k);
+  document.getElementById('kpiStrip').onclick = (e) => {
+    const b = e.target.closest('[data-kpi]');
+    if (!b) return;
+    const k = b.dataset.kpi || '';
+    if (k.indexOf('blk:') === 0) {
+      const blkId = k.slice(4);
+      const blk = blockById(blkId);
+      if (blk && blk.hidden) {
+        showToast('บล็อค "' + blk.label + '" ถูกซ่อนอยู่ กด "จัดการบล็อค" เพื่อแสดง');
+        return;
       }
-      render();
-    };
-  });
+      state.catFilter = (state.catFilter === blkId ? 'all' : blkId);
+      state.statusFilter = 'all';
+      state.confirmBarDelete = false;
+    } else {
+      state.statusFilter = (state.statusFilter === k ? 'all' : k);
+    }
+    render();
+  };
   document.getElementById('searchInput').oninput = (e) => { state.search = e.target.value; render(); };
   document.getElementById('resetCatBtn').onclick = () => {
     state.cats = {}; saveJson(K_CAT, {}); render(); showToast('รีเซ็ตหมวดหมู่เรียบร้อยแล้ว');
