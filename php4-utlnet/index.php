@@ -8037,6 +8037,241 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             height: 17px;
             display: block;
         }
+
+        /* Exam & Moodle in-page popup modal */
+        #examPortalModal {
+            padding: 16px;
+        }
+        #examPortalModal .exam-portal-content {
+            width: min(1280px, 96vw);
+            max-width: min(1280px, 96vw);
+            height: min(860px, 92vh);
+            max-height: 92vh;
+            padding: 0;
+            margin: 0;
+            border-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            background: #ffffff;
+            border: 1px solid rgba(15, 23, 42, 0.16);
+            box-shadow: 0 28px 70px rgba(15, 23, 42, 0.42);
+        }
+        .exam-portal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 14px;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #ffffff;
+            flex-shrink: 0;
+            flex-wrap: wrap;
+        }
+        .exam-portal-emp {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+        .exam-portal-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.4);
+        }
+        .exam-portal-icon svg {
+            width: 18px;
+            height: 18px;
+        }
+        .exam-portal-meta {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .exam-portal-name {
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: #ffffff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 260px;
+        }
+        .exam-portal-en-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.74rem;
+            color: #cbd5e1;
+        }
+        .exam-portal-en-pill {
+            padding: 1px 7px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #f8fafc;
+            font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+            font-weight: 700;
+        }
+        .exam-portal-copy-btn {
+            padding: 2px 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(129, 140, 248, 0.45);
+            background: rgba(99, 102, 241, 0.22);
+            color: #e0e7ff;
+            font-size: 0.7rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+        .exam-portal-copy-btn:hover {
+            background: rgba(99, 102, 241, 0.42);
+            color: #ffffff;
+        }
+        .exam-portal-tabs {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .exam-portal-tab {
+            padding: 6px 12px;
+            border-radius: 7px;
+            border: none;
+            background: transparent;
+            color: #cbd5e1;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .exam-portal-tab:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.1);
+        }
+        .exam-portal-tab.active {
+            background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(79, 70, 229, 0.45);
+        }
+        .exam-portal-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .exam-portal-action-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 6px 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: rgba(255, 255, 255, 0.09);
+            color: #f8fafc;
+            font-size: 0.78rem;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+        .exam-portal-action-btn:hover {
+            background: rgba(255, 255, 255, 0.18);
+            border-color: rgba(255, 255, 255, 0.32);
+            color: #ffffff;
+        }
+        .exam-portal-close {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            border: 1px solid rgba(248, 113, 113, 0.35);
+            background: rgba(239, 68, 68, 0.18);
+            color: #fecaca;
+            font-size: 1.25rem;
+            line-height: 1;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+        .exam-portal-close:hover {
+            background: #ef4444;
+            color: #ffffff;
+        }
+        .exam-portal-hint {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 7px 14px;
+            background: #fffbeb;
+            border-bottom: 1px solid #fde68a;
+            color: #92400e;
+            font-size: 0.78rem;
+            flex-shrink: 0;
+            flex-wrap: wrap;
+        }
+        .exam-portal-hint.hidden {
+            display: none;
+        }
+        .exam-portal-hint-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 10px;
+            border-radius: 6px;
+            background: #d97706;
+            color: #ffffff;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .exam-portal-hint-link:hover {
+            background: #b45309;
+            color: #ffffff;
+        }
+        .exam-portal-frame-wrap {
+            flex: 1;
+            min-height: 0;
+            position: relative;
+            background: #f1f5f9;
+        }
+        #examPortalIframe {
+            width: 100%;
+            height: 100%;
+            border: 0;
+            display: block;
+            background: #ffffff;
+        }
+        @media (max-width: 720px) {
+            #examPortalModal {
+                padding: 6px;
+            }
+            #examPortalModal .exam-portal-content {
+                width: 100%;
+                max-width: 100%;
+                height: 96vh;
+                max-height: 96vh;
+                border-radius: 12px;
+            }
+            .exam-portal-name {
+                max-width: 180px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -9920,6 +10155,47 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                     <button type="button" id="menuPermCancelBtn" class="btn btn-secondary">ยกเลิก</button>
                     <button type="button" id="menuPermSaveBtn" class="btn" style="background: #be185d;">💾 บันทึกสิทธิ์</button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Exam & Moodle Popup Modal -->
+    <div id="examPortalModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="examPortalEmpName">
+        <div class="modal-content exam-portal-content">
+            <div class="exam-portal-header">
+                <div class="exam-portal-emp">
+                    <div class="exam-portal-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
+                            <rect x="9" y="3" width="6" height="4" rx="1"></rect>
+                            <path d="m9 14 2 2 4-4"></path>
+                        </svg>
+                    </div>
+                    <div class="exam-portal-meta">
+                        <div id="examPortalEmpName" class="exam-portal-name">เข้าสู่ระบบทำข้อสอบ</div>
+                        <div class="exam-portal-en-row">
+                            <span>EN:</span>
+                            <span id="examPortalEmpEn" class="exam-portal-en-pill">-</span>
+                            <button type="button" id="examPortalCopyEnBtn" class="exam-portal-copy-btn">คัดลอก EN</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="exam-portal-tabs" role="tablist">
+                    <button type="button" id="examPortalTabMoodle" class="exam-portal-tab active" data-exam-tab="moodle">🔐 Moodle Login</button>
+                    <button type="button" id="examPortalTabStatus" class="exam-portal-tab" data-exam-tab="status">📊 สถานะการสอบ</button>
+                </div>
+                <div class="exam-portal-actions">
+                    <button type="button" id="examPortalReloadBtn" class="exam-portal-action-btn" title="รีโหลดหน้าในป๊อปอัป">↻ รีโหลด</button>
+                    <a id="examPortalOpenSameTab" class="exam-portal-action-btn" href="http://th1srelearning/moodle/login/index.php" target="utl_moodle_window" title="เปิดหรือสลับไปยังแท็บเดิม (ไม่สร้างแท็บใหม่ซ้ำ)">↗ เปิดแท็บเดิม</a>
+                    <button type="button" id="examPortalCloseBtn" class="exam-portal-close" aria-label="ปิดหน้าต่าง">&times;</button>
+                </div>
+            </div>
+            <div id="examPortalHintBar" class="exam-portal-hint">
+                <span>💡 หากหน้าเว็บ Moodle ว่างหรือขึ้นปฏิเสธการเชื่อมต่อ (เนื่องจาก Moodle บล็อกการฝังในป๊อปอัป) ให้กด <b>"เปิดแท็บเดิม"</b> เพื่อใช้แท็บเดิมซ้ำโดยไม่เปิดแท็บใหม่เพิ่ม</span>
+                <a class="exam-portal-hint-link" href="http://th1srelearning/moodle/login/index.php" target="utl_moodle_window">เปิด Moodle แท็บเดิม ↗</a>
+            </div>
+            <div class="exam-portal-frame-wrap">
+                <iframe id="examPortalIframe" title="Moodle Exam Portal" src="about:blank"></iframe>
             </div>
         </div>
     </div>

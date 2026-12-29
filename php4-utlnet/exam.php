@@ -288,6 +288,20 @@ tbody tr:hover { background: var(--surface-2); }
   display: none; z-index: 60;
 }
 .toast.show { display: block; }
+.moodle-modal {
+  width: min(1180px, 96vw); max-width: min(1180px, 96vw); height: min(820px, 90vh);
+  padding: 0; overflow: hidden; display: flex; flex-direction: column;
+}
+.moodle-modal-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 14px; background: var(--header-bg); color: #fff; flex-wrap: wrap;
+}
+.moodle-modal-hint {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 14px; background: var(--amber-soft); border-bottom: 1px solid var(--amber-border);
+  color: var(--amber-text); font-size: 12px; flex-wrap: wrap;
+}
+.moodle-frame { flex: 1; width: 100%; border: 0; background: #fff; }
 </style>
 </head>
 <body>
@@ -303,7 +317,7 @@ tbody tr:hover { background: var(--surface-2); }
     <div class="header-actions">
       <span class="live-pill"><span class="dot"></span><span id="connLabel">พร้อมรับข้อมูล Moodle</span></span>
       <span class="pass-box" title="ล็อกเกณฑ์ผ่าน 100% เท่านั้น">เกณฑ์ผ่าน <span class="pass-val mono">100%</span></span>
-      <a class="icon-btn" href="http://th1srelearning/moodle" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">ไปที่ Moodle ↗</a>
+      <button id="openMoodleBtn" class="icon-btn" type="button" title="เปิดหน้าเข้าสู่ระบบ Moodle ในป๊อปอัป">🔐 เข้าสู่ระบบ Moodle</button>
       <button id="themeBtn" class="icon-btn" type="button" title="สลับโหมดสี">โหมดมืด</button>
     </div>
   </div>
@@ -424,6 +438,26 @@ tbody tr:hover { background: var(--surface-2); }
       <button id="modalClose" class="btn" type="button">ปิด</button>
     </div>
     <div id="modalBody"></div>
+  </div>
+</div>
+<div id="moodleBg" class="modal-bg" role="dialog" aria-modal="true">
+  <div class="modal moodle-modal">
+    <div class="moodle-modal-head">
+      <div>
+        <div class="modal-title">Moodle Login · UTL e-Learning</div>
+        <div style="font-size:11px;color:#94a3b8;">เข้าสู่ระบบและทำข้อสอบในหน้านี้ได้เลย (ไม่เปิดแท็บใหม่เพิ่ม)</div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button id="moodleReloadBtn" class="icon-btn" type="button">↻ รีโหลด</button>
+        <a class="icon-btn" href="http://th1srelearning/moodle/login/index.php" target="utl_moodle_window" style="text-decoration:none;">↗ เปิดแท็บเดิม</a>
+        <button id="moodleCloseBtn" class="icon-btn" type="button" style="background:rgba(239,68,68,0.22);border-color:rgba(248,113,113,0.4);">✕ ปิด</button>
+      </div>
+    </div>
+    <div class="moodle-modal-hint">
+      <span>หากหน้าจอว่างหรือขึ้นปฏิเสธการเชื่อมต่อ (Moodle บล็อกการฝังหน้า) ให้กด <b>"เปิดแท็บเดิม"</b> ด้านบนเพื่อใช้แท็บเดิมซ้ำ</span>
+      <a class="btn btn-primary" href="http://th1srelearning/moodle/login/index.php" target="utl_moodle_window" style="padding:3px 10px;font-size:11px;">เปิด Moodle แท็บเดิม ↗</a>
+    </div>
+    <iframe id="moodleFrame" class="moodle-frame" title="Moodle Login" src="about:blank"></iframe>
   </div>
 </div>
 <div id="toast" class="toast"></div>
@@ -944,6 +978,25 @@ tbody tr:hover { background: var(--surface-2); }
       render();
       showToast('อัปเดตข้อมูลจาก Moodle แล้ว (' + next.exams.length + ' รายการผลสอบ)');
     }
+  });
+
+  const MOODLE_LOGIN_URL = MOODLE_BASE + '/login/index.php';
+  const moodleBg = document.getElementById('moodleBg');
+  const moodleFrame = document.getElementById('moodleFrame');
+  const openMoodleModal = () => {
+    moodleFrame.src = MOODLE_LOGIN_URL;
+    moodleBg.classList.add('open');
+  };
+  const closeMoodleModal = () => {
+    moodleBg.classList.remove('open');
+    moodleFrame.src = 'about:blank';
+  };
+  document.getElementById('openMoodleBtn').onclick = openMoodleModal;
+  document.getElementById('moodleCloseBtn').onclick = closeMoodleModal;
+  document.getElementById('moodleReloadBtn').onclick = () => { moodleFrame.src = MOODLE_LOGIN_URL; };
+  moodleBg.onclick = (e) => { if (e.target.id === 'moodleBg') closeMoodleModal(); };
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && moodleBg.classList.contains('open')) closeMoodleModal();
   });
 
   render();
