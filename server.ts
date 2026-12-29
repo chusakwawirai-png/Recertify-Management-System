@@ -90,6 +90,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_FILE = path.resolve(DATA_DIR, 'db.json');
 const LOGO_FILE = path.resolve(DATA_DIR, 'logo.json');
+const EXAM_PLANS_FILE = path.resolve(DATA_DIR, 'exam_plans.json');
 const DEFAULT_LOGO_URL = 'https://i.pinimg.com/1200x/aa/0f/2b/aa0f2bd873a441d87e92e4c408031307.jpg';
 const DIST_DIR = path.resolve(process.cwd(), 'dist');
 const IS_PROD = process.env.NODE_ENV === 'production' || process.argv.includes('--prod');
@@ -912,6 +913,315 @@ app.post('/api/settings/menu-permissions', requireAuth, requireRole('admin'), as
     console.error('Menu permissions save error:', err);
     res.status(500).json({ error: 'ไม่สามารถบันทึกสิทธิ์เมนูได้' });
   }
+});
+
+// Exam cycle plans (6-month & yearly) with saved round history (Editor-only writes)
+interface ExamCycleCourse {
+  code: string;
+  title: string;
+  url: string;
+  addedBy: string;
+  addedAt: number;
+}
+interface ExamSnapshotCourse {
+  code: string;
+  title: string;
+  url: string;
+  status: 'passed' | 'failed' | 'not_taken';
+  scorePercent: number | null;
+  scoreRaw: string;
+  displayDate: string;
+}
+interface ExamRoundHistory {
+  id: string;
+  cycle: '6m' | '1y';
+  roundLabel: string;
+  note: string;
+  savedBy: string;
+  savedAt: number;
+  summary: { total: number; passed: number; failed: number; notTaken: number };
+  courses: ExamSnapshotCourse[];
+}
+interface ExamEmployeePlan {
+  en: string;
+  uid: string;
+  user: string;
+  active: { '6m': ExamCycleCourse[]; '1y': ExamCycleCourse[] };
+  history: ExamRoundHistory[];
+  updatedBy: string;
+  updatedAt: number;
+}
+interface ExamPlansStore {
+  byEmployee: Record<string, ExamEmployeePlan>;
+}
+
+const cleanExamStr = (v: unknown, maxLen: number): string => {
+  if (typeof v !== 'string' && typeof v !== 'number') return '';
+  return String(v).trim().slice(0, maxLen);
+};
+const cleanExamCode = (v: unknown): string =>
+  String(v ?? '').trim().toUpperCase().replace(/[^A-Z0-9._-]/g, '').slice(0, 64);
+const cleanExamUrl = (v: unknown): string => {
+  const s = String(v ?? '').trim();
+  return /^https?:\/\/[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=%-]+$/.test(s) ? s.slice(0, 500) : '';
+};
+const normExamEn = (v: unknown): string => {
+  const s = String(v ?? '').trim().toUpperCase();
+  if (!s || s === '-' || s === 'ไม่ระบุ' || s === 'N/A') return '';
+  return s.replace(/[^A-Z0-9._-]/g, '').slice(0, 40);
+};
+const normExamUid = (v: unknown): string => {
+  const s = String(v ?? '').trim();
+  if (!s || s === '-' || s === 'N/A') return '';
+  return s.replace(/[^A-Za-z0-9._-]/g, '').slice(0, 40);
+};
+const normExamEmpKey = (en: unknown, uid: unknown): string => {
+  const cen = normExamEn(en);
+  if (cen) return `EN:${cen}`;
+  const cuid = normExamUid(uid);
+  return cuid ? `UID:${cuid}` : '';
+};
+const emptyExamPlan = (en: unknown, uid: unknown, user: unknown): ExamEmployeePlan => ({
+  en: normExamEn(en),
+  uid: normExamUid(uid),
+  user: cleanExamStr(user, 160),
+  active: { '6m': [], '1y': [] },
+  history: [],
+  updatedBy: '',
+  updatedAt: 0,
+});
+function loadExamPlans(): ExamPlansStore {
+  try {
+    if (!fs.existsSync(EXAM_PLANS_FILE)) return { byEmployee: {} };
+    const parsed = JSON.parse(fs.readFileSync(EXAM_PLANS_FILE, 'utf8')) as Partial<ExamPlansStore>;
+    return {
+      byEmployee: parsed && parsed.byEmployee && typeof parsed.byEmployee === 'object' ? parsed.byEmployee : {},
+    };
+  } catch {
+    return { byEmployee: {} };
+  }
+}
+function saveExamPlans(store: ExamPlansStore): void {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+  const tmpFile = path.resolve(DATA_DIR, `exam_plans.tmp.${process.pid}.${Date.now()}.json`);
+  if (!tmpFile.startsWith(DATA_DIR + path.sep)) throw new Error('Invalid exam plans path.');
+  fs.writeFileSync(tmpFile, JSON.stringify(store, null, 2), 'utf8');
+  fs.renameSync(tmpFile, EXAM_PLANS_FILE);
+}
+function findExamPlanKey(store: ExamPlansStore, en: unknown, uid: unknown): string {
+  const cen = normExamEn(en);
+  const cuid = normExamUid(uid);
+  if (cen && store.byEmployee[`EN:${cen}`]) return `EN:${cen}`;
+  if (cuid && store.byEmployee[`UID:${cuid}`]) return `UID:${cuid}`;
+  for (const [k, rec] of Object.entries(store.byEmployee)) {
+    if (!rec || typeof rec !== 'object') continue;
+    if (cen && normExamEn(rec.en) === cen) return k;
+    if (cuid && normExamUid(rec.uid) === cuid) return k;
+  }
+  return '';
+}
+function sanitizeExamCourses(raw: unknown, username: string): ExamCycleCourse[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ExamCycleCourse[] = [];
+  const seen = new Set<string>();
+  const now = Date.now();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const it = item as Record<string, unknown>;
+    const code = cleanExamCode(it.code);
+    if (!code || seen.has(code)) continue;
+    seen.add(code);
+    out.push({
+      code,
+      title: cleanExamStr(it.title, 280),
+      url: cleanExamUrl(it.url),
+      addedBy: cleanExamStr(it.addedBy, 60) || username,
+      addedAt: typeof it.addedAt === 'number' && Number.isFinite(it.addedAt) ? it.addedAt : now,
+    });
+    if (out.length >= 200) break;
+  }
+  return out;
+}
+function sanitizeExamSnapshotCourses(raw: unknown): ExamSnapshotCourse[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ExamSnapshotCourse[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const it = item as Record<string, unknown>;
+    const code = cleanExamCode(it.code);
+    if (!code || seen.has(code)) continue;
+    seen.add(code);
+    const st = it.status === 'passed' || it.status === 'failed' || it.status === 'not_taken' ? it.status : 'not_taken';
+    const pct =
+      typeof it.scorePercent === 'number' && Number.isFinite(it.scorePercent) && it.scorePercent >= 0 && it.scorePercent <= 100
+        ? Math.round(it.scorePercent * 100) / 100
+        : null;
+    out.push({
+      code,
+      title: cleanExamStr(it.title, 280),
+      url: cleanExamUrl(it.url),
+      status: st,
+      scorePercent: pct,
+      scoreRaw: cleanExamStr(it.scoreRaw, 60) || '-',
+      displayDate: cleanExamStr(it.displayDate, 120) || '-',
+    });
+    if (out.length >= 200) break;
+  }
+  return out;
+}
+function normalizeExamPlanOut(rec: ExamEmployeePlan | undefined): ExamEmployeePlan {
+  if (!rec) return emptyExamPlan('', '', '');
+  return {
+    en: rec.en || '',
+    uid: rec.uid || '',
+    user: rec.user || '',
+    active: {
+      '6m': Array.isArray(rec.active?.['6m']) ? rec.active['6m'] : [],
+      '1y': Array.isArray(rec.active?.['1y']) ? rec.active['1y'] : [],
+    },
+    history: Array.isArray(rec.history) ? rec.history : [],
+    updatedBy: rec.updatedBy || '',
+    updatedAt: rec.updatedAt || 0,
+  };
+}
+
+app.get('/api/exam-plans', (req, res) => {
+  const en = req.query.en;
+  const uid = req.query.uid;
+  const store = loadExamPlans();
+  const key = findExamPlanKey(store, en, uid);
+  const plan = key ? normalizeExamPlanOut(store.byEmployee[key]) : emptyExamPlan(en, uid, '');
+  res.json({ ok: true, plan });
+});
+
+app.post('/api/exam-plans/save', requireAuth, requireRole('editor'), async (req: AuthenticatedRequest, res) => {
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  const cycle = body.cycle === '6m' || body.cycle === '1y' ? body.cycle : null;
+  if (!cycle) {
+    res.status(400).json({ error: 'ประเภทรอบการสอบไม่ถูกต้อง (ต้องเป็น 6m หรือ 1y)' });
+    return;
+  }
+  const empKey = normExamEmpKey(body.en, body.uid);
+  if (!empKey) {
+    res.status(400).json({ error: 'ไม่พบรหัสพนักงาน (EN/UID) สำหรับบันทึกรายวิชา' });
+    return;
+  }
+  const store = loadExamPlans();
+  const existingKey = findExamPlanKey(store, body.en, body.uid);
+  const rec = existingKey ? normalizeExamPlanOut(store.byEmployee[existingKey]) : emptyExamPlan(body.en, body.uid, body.user);
+  if (existingKey && existingKey !== empKey) delete store.byEmployee[existingKey];
+  if (normExamEn(body.en)) rec.en = normExamEn(body.en);
+  if (normExamUid(body.uid)) rec.uid = normExamUid(body.uid);
+  if (cleanExamStr(body.user, 160)) rec.user = cleanExamStr(body.user, 160);
+  const cleanCourses = sanitizeExamCourses(body.courses, req.session!.username);
+  rec.active[cycle] = cleanCourses;
+  rec.updatedBy = req.session!.username;
+  rec.updatedAt = Date.now();
+  store.byEmployee[empKey] = rec;
+  saveExamPlans(store);
+  addLog('EXAM_PLAN_SAVE', req.session!.username, {
+    employee: rec.en || rec.uid,
+    name: rec.user,
+    cycle: cycle === '6m' ? 'สอบรอบ 6 เดือน' : 'สอบครบปี',
+    courseCount: cleanCourses.length,
+  });
+  await persistDatabase();
+  res.json({ ok: true, plan: rec });
+});
+
+app.post('/api/exam-plans/archive', requireAuth, requireRole('editor'), async (req: AuthenticatedRequest, res) => {
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  const cycle = body.cycle === '6m' || body.cycle === '1y' ? body.cycle : null;
+  if (!cycle) {
+    res.status(400).json({ error: 'ประเภทรอบการสอบไม่ถูกต้อง' });
+    return;
+  }
+  const empKey = normExamEmpKey(body.en, body.uid);
+  if (!empKey) {
+    res.status(400).json({ error: 'ไม่พบรหัสพนักงาน (EN/UID) สำหรับบันทึกประวัติ' });
+    return;
+  }
+  const roundLabel = cleanExamStr(body.roundLabel, 160);
+  if (!roundLabel) {
+    res.status(400).json({ error: 'กรุณาระบุชื่อรอบการสอบ' });
+    return;
+  }
+  const snapCourses = sanitizeExamSnapshotCourses(body.courses);
+  if (snapCourses.length === 0) {
+    res.status(400).json({ error: 'ยังไม่มีรายวิชาในรอบนี้สำหรับบันทึกเป็นประวัติ' });
+    return;
+  }
+  const summary = {
+    total: snapCourses.length,
+    passed: snapCourses.filter((c) => c.status === 'passed').length,
+    failed: snapCourses.filter((c) => c.status === 'failed').length,
+    notTaken: snapCourses.filter((c) => c.status === 'not_taken').length,
+  };
+  const store = loadExamPlans();
+  const existingKey = findExamPlanKey(store, body.en, body.uid);
+  const rec = existingKey ? normalizeExamPlanOut(store.byEmployee[existingKey]) : emptyExamPlan(body.en, body.uid, body.user);
+  if (existingKey && existingKey !== empKey) delete store.byEmployee[existingKey];
+  if (normExamEn(body.en)) rec.en = normExamEn(body.en);
+  if (normExamUid(body.uid)) rec.uid = normExamUid(body.uid);
+  if (cleanExamStr(body.user, 160)) rec.user = cleanExamStr(body.user, 160);
+  const entry: ExamRoundHistory = {
+    id: generateId('rnd'),
+    cycle,
+    roundLabel,
+    note: cleanExamStr(body.note, 500),
+    savedBy: req.session!.username,
+    savedAt: Date.now(),
+    summary,
+    courses: snapCourses,
+  };
+  rec.history.unshift(entry);
+  if (rec.history.length > 50) rec.history = rec.history.slice(0, 50);
+  rec.updatedBy = req.session!.username;
+  rec.updatedAt = Date.now();
+  store.byEmployee[empKey] = rec;
+  saveExamPlans(store);
+  addLog('EXAM_PLAN_ROUND_SAVE', req.session!.username, {
+    employee: rec.en || rec.uid,
+    name: rec.user,
+    cycle: cycle === '6m' ? 'สอบรอบ 6 เดือน' : 'สอบครบปี',
+    roundLabel,
+    courseCount: snapCourses.length,
+  });
+  await persistDatabase();
+  res.json({ ok: true, entry, plan: rec });
+});
+
+app.post('/api/exam-plans/history/delete', requireAuth, requireRole('editor'), async (req: AuthenticatedRequest, res) => {
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  const historyId = cleanExamStr(body.historyId, 80);
+  if (!historyId) {
+    res.status(400).json({ error: 'ไม่พบรหัสประวัติรอบการสอบที่ต้องการลบ' });
+    return;
+  }
+  const store = loadExamPlans();
+  const key = findExamPlanKey(store, body.en, body.uid);
+  if (!key || !store.byEmployee[key]) {
+    res.status(404).json({ error: 'ไม่พบข้อมูลแผนการสอบของพนักงานนี้' });
+    return;
+  }
+  const rec = normalizeExamPlanOut(store.byEmployee[key]);
+  const removed = rec.history.find((h) => h.id === historyId);
+  if (!removed) {
+    res.status(404).json({ error: 'ไม่พบประวัติรอบการสอบที่ต้องการลบ' });
+    return;
+  }
+  rec.history = rec.history.filter((h) => h.id !== historyId);
+  rec.updatedBy = req.session!.username;
+  rec.updatedAt = Date.now();
+  store.byEmployee[key] = rec;
+  saveExamPlans(store);
+  addLog('EXAM_PLAN_ROUND_DELETE', req.session!.username, {
+    employee: rec.en || rec.uid,
+    roundLabel: removed.roundLabel || historyId,
+  });
+  await persistDatabase();
+  res.json({ ok: true, plan: rec });
 });
 
 // Company employee directory (live MySQL lookup runs on utlnet PHP 4 server)

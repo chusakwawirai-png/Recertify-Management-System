@@ -17,6 +17,7 @@ define('DB_FILE', DATA_DIR . '/db.php');
 define('SESSIONS_FILE', DATA_DIR . '/sessions.php');
 define('VERSION_FILE', DATA_DIR . '/version.php');
 define('LOGO_FILE', DATA_DIR . '/logo.php');
+define('EXAM_PLANS_FILE', DATA_DIR . '/exam_plans.php');
 define('PHP_DATA_GUARD', "<?php header('HTTP/1.0 403 Forbidden'); exit; ?>\n");
 define('SESSION_TTL', 86400);
 define('SALTED_ROUNDS', 5);
@@ -1125,6 +1126,437 @@ if ($action === 'menu_permissions_save' && $method === 'POST') {
     $log = api_add_log($db, 'MENU_PERMISSIONS', $session['username'], array('action' => 'Updated menu visibility by level'), null);
     api_save_db($db);
     api_send_json(array('ok' => true, 'menuPermissions' => $clean, 'version' => $db['version'], 'log' => $log), 200, 'OK');
+}
+
+function api_clean_exam_str($val, $max_len) {
+    if (!is_string($val) && !is_int($val) && !is_float($val)) {
+        return '';
+    }
+    $s = trim((string)$val);
+    if ($s === '') {
+        return '';
+    }
+    if (strlen($s) > $max_len) {
+        $s = substr($s, 0, $max_len);
+    }
+    return $s;
+}
+
+function api_clean_exam_code($raw) {
+    $s = strtoupper(trim((string)$raw));
+    $s = preg_replace('/[^A-Z0-9._-]/', '', $s);
+    if (strlen($s) > 64) {
+        $s = substr($s, 0, 64);
+    }
+    return $s;
+}
+
+function api_clean_exam_url($url) {
+    $s = trim((string)$url);
+    if ($s === '') {
+        return '';
+    }
+    if (preg_match('/^https?:\/\/[A-Za-z0-9._~:\-\/\?#\[\]@!\$&\'\(\)\*\+,;=%]+$/', $s)) {
+        return substr($s, 0, 500);
+    }
+    return '';
+}
+
+function api_norm_exam_en($en) {
+    $s = strtoupper(trim((string)$en));
+    if ($s === '' || $s === '-' || $s === 'ไม่ระบุ' || $s === 'N/A') {
+        return '';
+    }
+    $s = preg_replace('/[^A-Z0-9._-]/', '', $s);
+    return strlen($s) > 40 ? substr($s, 0, 40) : $s;
+}
+
+function api_norm_exam_uid($uid) {
+    $s = trim((string)$uid);
+    if ($s === '' || $s === '-' || $s === 'N/A') {
+        return '';
+    }
+    $s = preg_replace('/[^A-Za-z0-9._-]/', '', $s);
+    return strlen($s) > 40 ? substr($s, 0, 40) : $s;
+}
+
+function api_norm_exam_emp_key($en, $uid) {
+    $cen = api_norm_exam_en($en);
+    if ($cen !== '') {
+        return 'EN:' . $cen;
+    }
+    $cuid = api_norm_exam_uid($uid);
+    if ($cuid !== '') {
+        return 'UID:' . $cuid;
+    }
+    return '';
+}
+
+function api_empty_exam_plan($en, $uid, $user) {
+    return array(
+        'en' => api_norm_exam_en($en),
+        'uid' => api_norm_exam_uid($uid),
+        'user' => api_clean_exam_str($user, 160),
+        'active' => array(
+            '6m' => array(),
+            '1y' => array()
+        ),
+        'history' => array(),
+        'updatedBy' => '',
+        'updatedAt' => 0
+    );
+}
+
+function api_load_exam_plans() {
+    $plans = api_read_guarded_data(EXAM_PLANS_FILE, array('byEmployee' => array()));
+    if (!is_array($plans) || !isset($plans['byEmployee']) || !is_array($plans['byEmployee'])) {
+        return array('byEmployee' => array());
+    }
+    return $plans;
+}
+
+function api_save_exam_plans(&$plans) {
+    return api_write_guarded_data(EXAM_PLANS_FILE, $plans);
+}
+
+function api_find_exam_plan_key(&$plans, $en, $uid) {
+    $cen = api_norm_exam_en($en);
+    $cuid = api_norm_exam_uid($uid);
+    if ($cen !== '' && isset($plans['byEmployee']['EN:' . $cen])) {
+        return 'EN:' . $cen;
+    }
+    if ($cuid !== '' && isset($plans['byEmployee']['UID:' . $cuid])) {
+        return 'UID:' . $cuid;
+    }
+    foreach ($plans['byEmployee'] as $k => $rec) {
+        if (!is_array($rec)) {
+            continue;
+        }
+        if ($cen !== '' && isset($rec['en']) && api_norm_exam_en($rec['en']) === $cen) {
+            return $k;
+        }
+        if ($cuid !== '' && isset($rec['uid']) && api_norm_exam_uid($rec['uid']) === $cuid) {
+            return $k;
+        }
+    }
+    return '';
+}
+
+function api_sanitize_exam_course_list($raw, $username) {
+    $out = array();
+    $seen = array();
+    if (!is_array($raw)) {
+        return $out;
+    }
+    $now = api_get_now_ms();
+    foreach ($raw as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+        $code = api_clean_exam_code(isset($item['code']) ? $item['code'] : '');
+        if ($code === '' || isset($seen[$code])) {
+            continue;
+        }
+        $seen[$code] = true;
+        $added_at = isset($item['addedAt']) && is_numeric($item['addedAt']) ? (float)$item['addedAt'] : $now;
+        $added_by = api_clean_exam_str(isset($item['addedBy']) ? $item['addedBy'] : '', 60);
+        if ($added_by === '') {
+            $added_by = (string)$username;
+        }
+        $out[] = array(
+            'code' => $code,
+            'title' => api_clean_exam_str(isset($item['title']) ? $item['title'] : '', 280),
+            'url' => api_clean_exam_url(isset($item['url']) ? $item['url'] : ''),
+            'addedBy' => $added_by,
+            'addedAt' => $added_at
+        );
+        if (count($out) >= 200) {
+            break;
+        }
+    }
+    return $out;
+}
+
+function api_sanitize_exam_snapshot_courses($raw) {
+    $out = array();
+    $seen = array();
+    if (!is_array($raw)) {
+        return $out;
+    }
+    foreach ($raw as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+        $code = api_clean_exam_code(isset($item['code']) ? $item['code'] : '');
+        if ($code === '' || isset($seen[$code])) {
+            continue;
+        }
+        $seen[$code] = true;
+        $st = isset($item['status']) ? (string)$item['status'] : 'not_taken';
+        if ($st !== 'passed' && $st !== 'failed' && $st !== 'not_taken') {
+            $st = 'not_taken';
+        }
+        $pct = null;
+        if (isset($item['scorePercent']) && is_numeric($item['scorePercent'])) {
+            $p = (float)$item['scorePercent'];
+            if ($p >= 0 && $p <= 100) {
+                $pct = round($p, 2);
+            }
+        }
+        $out[] = array(
+            'code' => $code,
+            'title' => api_clean_exam_str(isset($item['title']) ? $item['title'] : '', 280),
+            'url' => api_clean_exam_url(isset($item['url']) ? $item['url'] : ''),
+            'status' => $st,
+            'scorePercent' => $pct,
+            'scoreRaw' => api_clean_exam_str(isset($item['scoreRaw']) ? $item['scoreRaw'] : '-', 60),
+            'displayDate' => api_clean_exam_str(isset($item['displayDate']) ? $item['displayDate'] : '-', 120)
+        );
+        if (count($out) >= 200) {
+            break;
+        }
+    }
+    return $out;
+}
+
+function api_normalize_exam_plan_out($plan) {
+    if (!is_array($plan)) {
+        return api_empty_exam_plan('', '', '');
+    }
+    $active = isset($plan['active']) && is_array($plan['active']) ? $plan['active'] : array();
+    $list6 = isset($active['6m']) && is_array($active['6m']) ? array_values($active['6m']) : array();
+    $list1 = isset($active['1y']) && is_array($active['1y']) ? array_values($active['1y']) : array();
+    $hist = isset($plan['history']) && is_array($plan['history']) ? array_values($plan['history']) : array();
+    return array(
+        'en' => isset($plan['en']) ? (string)$plan['en'] : '',
+        'uid' => isset($plan['uid']) ? (string)$plan['uid'] : '',
+        'user' => isset($plan['user']) ? (string)$plan['user'] : '',
+        'active' => array(
+            '6m' => $list6,
+            '1y' => $list1
+        ),
+        'history' => $hist,
+        'updatedBy' => isset($plan['updatedBy']) ? (string)$plan['updatedBy'] : '',
+        'updatedAt' => isset($plan['updatedAt']) ? $plan['updatedAt'] : 0
+    );
+}
+
+if ($action === 'exam_plans_get') {
+    $en = isset($_GET['en']) ? $_GET['en'] : '';
+    $uid = isset($_GET['uid']) ? $_GET['uid'] : '';
+    $plans = api_load_exam_plans();
+    $found_key = api_find_exam_plan_key($plans, $en, $uid);
+    if ($found_key !== '' && isset($plans['byEmployee'][$found_key])) {
+        api_send_json(array('ok' => true, 'plan' => api_normalize_exam_plan_out($plans['byEmployee'][$found_key])), 200, 'OK');
+    }
+    api_send_json(array('ok' => true, 'plan' => api_empty_exam_plan($en, $uid, '')), 200, 'OK');
+}
+
+if ($action === 'exam_plan_save' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('editor'));
+    $body = api_read_json_body();
+    $en = isset($body['en']) ? $body['en'] : '';
+    $uid = isset($body['uid']) ? $body['uid'] : '';
+    $user = isset($body['user']) ? $body['user'] : '';
+    $cycle = isset($body['cycle']) ? (string)$body['cycle'] : '';
+    if ($cycle !== '6m' && $cycle !== '1y') {
+        api_send_error(400, 'Bad Request', 'ประเภทรอบการสอบไม่ถูกต้อง (ต้องเป็น 6m หรือ 1y)');
+    }
+    $emp_key = api_norm_exam_emp_key($en, $uid);
+    if ($emp_key === '') {
+        api_send_error(400, 'Bad Request', 'ไม่พบรหัสพนักงาน (EN/UID) สำหรับบันทึกรายวิชา');
+    }
+    $raw_courses = isset($body['courses']) && is_array($body['courses']) ? $body['courses'] : array();
+    $clean_courses = api_sanitize_exam_course_list($raw_courses, $session['username']);
+
+    $plans = api_load_exam_plans();
+    $existing_key = api_find_exam_plan_key($plans, $en, $uid);
+    if ($existing_key !== '' && isset($plans['byEmployee'][$existing_key])) {
+        $rec = api_normalize_exam_plan_out($plans['byEmployee'][$existing_key]);
+        if ($existing_key !== $emp_key) {
+            unset($plans['byEmployee'][$existing_key]);
+        }
+    } else {
+        $rec = api_empty_exam_plan($en, $uid, $user);
+    }
+
+    if (api_norm_exam_en($en) !== '') {
+        $rec['en'] = api_norm_exam_en($en);
+    }
+    if (api_norm_exam_uid($uid) !== '') {
+        $rec['uid'] = api_norm_exam_uid($uid);
+    }
+    if (api_clean_exam_str($user, 160) !== '') {
+        $rec['user'] = api_clean_exam_str($user, 160);
+    }
+    $rec['active'][$cycle] = $clean_courses;
+    $rec['updatedBy'] = $session['username'];
+    $rec['updatedAt'] = api_get_now_ms();
+    $plans['byEmployee'][$emp_key] = $rec;
+
+    if (!api_save_exam_plans($plans)) {
+        api_send_error(500, 'Internal Server Error', 'ไม่สามารถบันทึกไฟล์ data/exam_plans.php ได้ กรุณาตรวจสอบสิทธิ์เขียนโฟลเดอร์ data/');
+    }
+
+    $log = api_add_log($db, 'EXAM_PLAN_SAVE', $session['username'], array(
+        'employee' => $rec['en'] !== '' ? $rec['en'] : $rec['uid'],
+        'name' => $rec['user'],
+        'cycle' => $cycle === '6m' ? 'สอบรอบ 6 เดือน' : 'สอบครบปี',
+        'courseCount' => count($clean_courses)
+    ), null);
+    api_save_db($db);
+
+    api_send_json(array('ok' => true, 'plan' => api_normalize_exam_plan_out($rec), 'log' => $log), 200, 'OK');
+}
+
+if ($action === 'exam_plan_archive_round' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('editor'));
+    $body = api_read_json_body();
+    $en = isset($body['en']) ? $body['en'] : '';
+    $uid = isset($body['uid']) ? $body['uid'] : '';
+    $user = isset($body['user']) ? $body['user'] : '';
+    $cycle = isset($body['cycle']) ? (string)$body['cycle'] : '';
+    if ($cycle !== '6m' && $cycle !== '1y') {
+        api_send_error(400, 'Bad Request', 'ประเภทรอบการสอบไม่ถูกต้อง');
+    }
+    $emp_key = api_norm_exam_emp_key($en, $uid);
+    if ($emp_key === '') {
+        api_send_error(400, 'Bad Request', 'ไม่พบรหัสพนักงาน (EN/UID) สำหรับบันทึกประวัติ');
+    }
+    $round_label = api_clean_exam_str(isset($body['roundLabel']) ? $body['roundLabel'] : '', 160);
+    if ($round_label === '') {
+        api_send_error(400, 'Bad Request', 'กรุณาระบุชื่อรอบการสอบ');
+    }
+    $note = api_clean_exam_str(isset($body['note']) ? $body['note'] : '', 500);
+    $raw_courses = isset($body['courses']) && is_array($body['courses']) ? $body['courses'] : array();
+    $snap_courses = api_sanitize_exam_snapshot_courses($raw_courses);
+    if (count($snap_courses) === 0) {
+        api_send_error(400, 'Bad Request', 'ยังไม่มีรายวิชาในรอบนี้สำหรับบันทึกเป็นประวัติ');
+    }
+
+    $passed = 0;
+    $failed = 0;
+    $not_taken = 0;
+    foreach ($snap_courses as $sc) {
+        if ($sc['status'] === 'passed') {
+            $passed++;
+        } else if ($sc['status'] === 'failed') {
+            $failed++;
+        } else {
+            $not_taken++;
+        }
+    }
+
+    $plans = api_load_exam_plans();
+    $existing_key = api_find_exam_plan_key($plans, $en, $uid);
+    if ($existing_key !== '' && isset($plans['byEmployee'][$existing_key])) {
+        $rec = api_normalize_exam_plan_out($plans['byEmployee'][$existing_key]);
+        if ($existing_key !== $emp_key) {
+            unset($plans['byEmployee'][$existing_key]);
+        }
+    } else {
+        $rec = api_empty_exam_plan($en, $uid, $user);
+    }
+
+    if (api_norm_exam_en($en) !== '') {
+        $rec['en'] = api_norm_exam_en($en);
+    }
+    if (api_norm_exam_uid($uid) !== '') {
+        $rec['uid'] = api_norm_exam_uid($uid);
+    }
+    if (api_clean_exam_str($user, 160) !== '') {
+        $rec['user'] = api_clean_exam_str($user, 160);
+    }
+
+    $entry = array(
+        'id' => api_generate_id('rnd'),
+        'cycle' => $cycle,
+        'roundLabel' => $round_label,
+        'note' => $note,
+        'savedBy' => $session['username'],
+        'savedAt' => api_get_now_ms(),
+        'summary' => array(
+            'total' => count($snap_courses),
+            'passed' => $passed,
+            'failed' => $failed,
+            'notTaken' => $not_taken
+        ),
+        'courses' => $snap_courses
+    );
+
+    array_unshift($rec['history'], $entry);
+    if (count($rec['history']) > 50) {
+        $rec['history'] = array_slice($rec['history'], 0, 50);
+    }
+    $rec['updatedBy'] = $session['username'];
+    $rec['updatedAt'] = api_get_now_ms();
+    $plans['byEmployee'][$emp_key] = $rec;
+
+    if (!api_save_exam_plans($plans)) {
+        api_send_error(500, 'Internal Server Error', 'ไม่สามารถบันทึกไฟล์ data/exam_plans.php ได้ กรุณาตรวจสอบสิทธิ์เขียนโฟลเดอร์ data/');
+    }
+
+    $log = api_add_log($db, 'EXAM_PLAN_ROUND_SAVE', $session['username'], array(
+        'employee' => $rec['en'] !== '' ? $rec['en'] : $rec['uid'],
+        'name' => $rec['user'],
+        'cycle' => $cycle === '6m' ? 'สอบรอบ 6 เดือน' : 'สอบครบปี',
+        'roundLabel' => $round_label,
+        'courseCount' => count($snap_courses)
+    ), null);
+    api_save_db($db);
+
+    api_send_json(array('ok' => true, 'entry' => $entry, 'plan' => api_normalize_exam_plan_out($rec), 'log' => $log), 200, 'OK');
+}
+
+if ($action === 'exam_plan_history_delete' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('editor'));
+    $body = api_read_json_body();
+    $en = isset($body['en']) ? $body['en'] : '';
+    $uid = isset($body['uid']) ? $body['uid'] : '';
+    $history_id = api_clean_exam_str(isset($body['historyId']) ? $body['historyId'] : '', 80);
+    if ($history_id === '') {
+        api_send_error(400, 'Bad Request', 'ไม่พบรหัสประวัติรอบการสอบที่ต้องการลบ');
+    }
+
+    $plans = api_load_exam_plans();
+    $found_key = api_find_exam_plan_key($plans, $en, $uid);
+    if ($found_key === '' || !isset($plans['byEmployee'][$found_key])) {
+        api_send_error(404, 'Not Found', 'ไม่พบข้อมูลแผนการสอบของพนักงานนี้');
+    }
+
+    $rec = api_normalize_exam_plan_out($plans['byEmployee'][$found_key]);
+    $kept = array();
+    $removed = null;
+    foreach ($rec['history'] as $h) {
+        if (is_array($h) && isset($h['id']) && (string)$h['id'] === $history_id) {
+            $removed = $h;
+            continue;
+        }
+        $kept[] = $h;
+    }
+    if ($removed === null) {
+        api_send_error(404, 'Not Found', 'ไม่พบประวัติรอบการสอบที่ต้องการลบ');
+    }
+
+    $rec['history'] = $kept;
+    $rec['updatedBy'] = $session['username'];
+    $rec['updatedAt'] = api_get_now_ms();
+    $plans['byEmployee'][$found_key] = $rec;
+
+    if (!api_save_exam_plans($plans)) {
+        api_send_error(500, 'Internal Server Error', 'ไม่สามารถบันทึกไฟล์ data/exam_plans.php ได้ กรุณาตรวจสอบสิทธิ์เขียนโฟลเดอร์ data/');
+    }
+
+    $log = api_add_log($db, 'EXAM_PLAN_ROUND_DELETE', $session['username'], array(
+        'employee' => $rec['en'] !== '' ? $rec['en'] : $rec['uid'],
+        'roundLabel' => isset($removed['roundLabel']) ? $removed['roundLabel'] : $history_id
+    ), null);
+    api_save_db($db);
+
+    api_send_json(array('ok' => true, 'plan' => api_normalize_exam_plan_out($rec), 'log' => $log), 200, 'OK');
 }
 
 api_send_error(404, 'Not Found', 'Unknown API action');
