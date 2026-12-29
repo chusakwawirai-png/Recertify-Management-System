@@ -1,10 +1,18 @@
-<?php header('Content-Type: text/html; charset=utf-8'); ?>
+<?php
+header('Content-Type: text/html; charset=utf-8');
+$default_logo_url = 'https://i.pinimg.com/1200x/aa/0f/2b/aa0f2bd873a441d87e92e4c408031307.jpg';
+$logo_file_path = dirname(__FILE__) . '/data/logo.php';
+$logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtime($logo_file_path)) : $default_logo_url;
+?>
 <!doctype html>
 <html lang="th">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UTL e-Learning · ระบบตรวจสอบสถานะการสอบพนักงาน</title>
+<link id="appFavicon" rel="icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>">
+<link id="appShortcutIcon" rel="shortcut icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>">
+<link rel="apple-touch-icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -135,11 +143,16 @@ header::after {
 }
 .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .brand-mark {
-  width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+  width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; overflow: hidden;
   background: linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 15px;
+  text-decoration: none;
   box-shadow: 0 6px 18px -6px rgba(79, 70, 229, 0.75);
+  transition: transform 0.16s var(--ease), border-color 0.16s var(--ease);
 }
+.brand-mark:hover { transform: scale(1.05); border-color: rgba(255, 255, 255, 0.45); }
+.brand-mark img { width: 100%; height: 100%; object-fit: cover; display: block; background: #fff; }
 .brand-title {
   font-weight: 700; font-size: 14.5px; letter-spacing: -0.01em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -177,7 +190,13 @@ main {
   padding: 8px 14px; border-radius: var(--radius-md);
   background: var(--emerald-soft); border: 1px solid var(--emerald-border); color: var(--emerald-text);
   font-size: 12px; flex-shrink: 0;
+  overflow: hidden;
+  transition: opacity 0.35s var(--ease), transform 0.35s var(--ease), max-height 0.35s var(--ease), padding 0.35s var(--ease), margin 0.35s var(--ease);
   animation: slideDown 0.24s var(--ease);
+  max-height: 120px;
+}
+.banner.hiding {
+  opacity: 0; transform: translateY(-8px); max-height: 0; padding-top: 0; padding-bottom: 0; border-width: 0; margin-top: -12px;
 }
 @keyframes slideDown { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
 .banner-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -323,6 +342,20 @@ main {
 .kpi-tile.k-wait .kpi-num { color: var(--amber-text); }
 .kpi-tile.k-6m .kpi-num { color: var(--emerald-text); }
 .kpi-tile.k-1y .kpi-num { color: var(--violet-text); }
+.kpi-tile.k-cert-year { border-color: rgba(59, 130, 246, 0.35); background: rgba(59, 130, 246, 0.08); }
+.kpi-tile.k-cert-year .kpi-num { color: #2563eb; }
+html.dark .kpi-tile.k-cert-year .kpi-num { color: #60a5fa; }
+.kpi-tile.k-cert-auto { border-color: rgba(220, 38, 38, 0.32); background: rgba(220, 38, 38, 0.08); }
+.kpi-tile.k-cert-auto .kpi-num { color: #dc2626; }
+html.dark .kpi-tile.k-cert-auto .kpi-num { color: #f87171; }
+.kpi-tile.k-cert-secure { border-color: rgba(245, 158, 11, 0.42); background: rgba(251, 191, 36, 0.14); }
+.kpi-tile.k-cert-secure .kpi-num { color: #b45309; }
+html.dark .kpi-tile.k-cert-secure .kpi-num { color: #fbbf24; }
+.kpi-tile.k-cert-ojt { border-color: rgba(139, 92, 246, 0.36); background: rgba(139, 92, 246, 0.1); }
+.kpi-tile.k-cert-ojt .kpi-num { color: #7c3aed; }
+html.dark .kpi-tile.k-cert-ojt .kpi-num { color: #a78bfa; }
+.kpi-tile.k-cert-other { border-color: rgba(107, 114, 128, 0.36); background: rgba(107, 114, 128, 0.1); }
+.kpi-tile.k-cert-other .kpi-num { color: var(--text-2); }
 
 /* Workspace Table Card */
 .workspace {
@@ -351,11 +384,27 @@ main {
 }
 .tab:hover { color: var(--text); background: var(--surface-3); }
 .tab.active { background: var(--surface); color: var(--indigo-text); border-color: var(--border); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }
-.tab.cycle-6m.active { background: var(--emerald-soft); color: var(--emerald-text); border-color: var(--emerald-border); box-shadow: none; }
-.tab.cycle-1y.active { background: var(--violet-soft); color: var(--violet-text); border-color: var(--violet-border); box-shadow: none; }
-.tab.cert-year.active { background: var(--indigo-soft); color: var(--indigo-text); border-color: var(--indigo-border); box-shadow: none; }
-.tab.cert-auto.active { background: var(--emerald-soft); color: var(--emerald-text); border-color: var(--emerald-border); box-shadow: none; }
-.tab.cert-other.active { background: var(--amber-soft); color: var(--amber-text); border-color: var(--amber-border); box-shadow: none; }
+.tab.cycle-6m { background: #059669; color: #fff; border-color: #059669; opacity: 0.88; }
+.tab.cycle-1y { background: #7c3aed; color: #fff; border-color: #7c3aed; opacity: 0.88; }
+.tab.cert-year { background: #3b82f6; color: #fff; border-color: #2563eb; opacity: 0.88; }
+.tab.cert-auto { background: #dc2626; color: #fff; border-color: #b91c1c; opacity: 0.88; }
+.tab.cert-secure { background: #fbbf24; color: #1f2937; border-color: #f59e0b; opacity: 0.92; }
+.tab.cert-ojt { background: #8b5cf6; color: #fff; border-color: #7c3aed; opacity: 0.88; }
+.tab.cert-other { background: #6b7280; color: #fff; border-color: #4b5563; opacity: 0.88; }
+.tab.cert-year:hover, .tab.cert-auto:hover, .tab.cert-secure:hover, .tab.cert-ojt:hover, .tab.cert-other:hover, .tab.cycle-6m:hover, .tab.cycle-1y:hover { opacity: 1; filter: brightness(1.03); }
+.tab.cert-year.active, .tab.cert-auto.active, .tab.cert-secure.active, .tab.cert-ojt.active, .tab.cert-other.active, .tab.cycle-6m.active, .tab.cycle-1y.active {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px rgba(15, 23, 42, 0.24), 0 4px 12px -4px rgba(15, 23, 42, 0.35);
+}
+html.dark .tab.cert-year.active, html.dark .tab.cert-auto.active, html.dark .tab.cert-secure.active, html.dark .tab.cert-ojt.active, html.dark .tab.cert-other.active, html.dark .tab.cycle-6m.active, html.dark .tab.cycle-1y.active {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px rgba(255, 255, 255, 0.36);
+}
+.tab.cert-year .tab-cnt, .tab.cert-auto .tab-cnt, .tab.cert-ojt .tab-cnt, .tab.cert-other .tab-cnt, .tab.cycle-6m .tab-cnt, .tab.cycle-1y .tab-cnt {
+  background: rgba(255, 255, 255, 0.22); padding: 1px 6px; border-radius: 999px; opacity: 1; color: #fff;
+}
+.tab.cert-secure .tab-cnt {
+  background: rgba(31, 41, 55, 0.14); padding: 1px 6px; border-radius: 999px; opacity: 1; color: #1f2937;
+}
 .tab-cnt { font-size: 11px; opacity: 0.72; font-weight: 700; }
 .tab.active .tab-cnt { opacity: 1; }
 .tab-sep { width: 1px; height: 18px; background: var(--border-strong); margin: 0 4px; }
@@ -407,18 +456,26 @@ html.dark .btn.active { background: var(--indigo); border-color: var(--indigo); 
   animation: slideDown 0.2s var(--ease);
 }
 .cycle-bar.open { display: flex; }
-.cycle-bar.c-6m { background: var(--emerald-soft); border-bottom-color: var(--emerald-border); }
-.cycle-bar.c-1y { background: var(--violet-soft); border-bottom-color: var(--violet-border); }
-.cycle-bar.c-year { background: var(--indigo-soft); border-bottom-color: var(--indigo-border); }
-.cycle-bar.c-auto { background: var(--emerald-soft); border-bottom-color: var(--emerald-border); }
-.cycle-bar.c-other { background: var(--amber-soft); border-bottom-color: var(--amber-border); }
+.cycle-bar.c-6m { background: rgba(5, 150, 105, 0.09); border-bottom-color: rgba(5, 150, 105, 0.28); }
+.cycle-bar.c-1y { background: rgba(124, 58, 237, 0.09); border-bottom-color: rgba(124, 58, 237, 0.28); }
+.cycle-bar.c-year { background: rgba(59, 130, 246, 0.09); border-bottom-color: rgba(59, 130, 246, 0.3); }
+.cycle-bar.c-auto { background: rgba(220, 38, 38, 0.09); border-bottom-color: rgba(220, 38, 38, 0.28); }
+.cycle-bar.c-secure { background: rgba(251, 191, 36, 0.16); border-bottom-color: rgba(245, 158, 11, 0.4); }
+.cycle-bar.c-ojt { background: rgba(139, 92, 246, 0.1); border-bottom-color: rgba(139, 92, 246, 0.32); }
+.cycle-bar.c-other { background: rgba(107, 114, 128, 0.1); border-bottom-color: rgba(107, 114, 128, 0.28); }
 .cycle-bar.c-cat { background: var(--surface-2); border-bottom-color: var(--border); }
 .cycle-bar-title { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.cycle-bar.c-6m .cycle-bar-title { color: var(--emerald-text); }
-.cycle-bar.c-1y .cycle-bar-title { color: var(--violet-text); }
-.cycle-bar.c-year .cycle-bar-title { color: var(--indigo-text); }
-.cycle-bar.c-auto .cycle-bar-title { color: var(--emerald-text); }
-.cycle-bar.c-other .cycle-bar-title { color: var(--amber-text); }
+.cycle-bar.c-6m .cycle-bar-title { color: #047857; }
+.cycle-bar.c-1y .cycle-bar-title { color: #6d28d9; }
+.cycle-bar.c-year .cycle-bar-title { color: #2563eb; }
+.cycle-bar.c-auto .cycle-bar-title { color: #dc2626; }
+.cycle-bar.c-secure .cycle-bar-title { color: #b45309; }
+.cycle-bar.c-ojt .cycle-bar-title { color: #7c3aed; }
+.cycle-bar.c-other .cycle-bar-title { color: var(--text); }
+html.dark .cycle-bar.c-year .cycle-bar-title { color: #60a5fa; }
+html.dark .cycle-bar.c-auto .cycle-bar-title { color: #f87171; }
+html.dark .cycle-bar.c-secure .cycle-bar-title { color: #fbbf24; }
+html.dark .cycle-bar.c-ojt .cycle-bar-title { color: #a78bfa; }
 .cycle-bar.c-cat .cycle-bar-title { color: var(--text); }
 .cycle-bar-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 .cycle-cert-link { font-size: 11.5px; font-weight: 600; margin-top: 3px; color: var(--text-2); }
@@ -479,11 +536,61 @@ tbody tr.data-row:hover { background: var(--surface-2); }
 .course-link { color: var(--text); text-decoration: none; font-weight: 600; transition: color 0.14s; }
 .course-link:hover { color: var(--indigo-text); text-decoration: underline; }
 .course-meta-sub { font-size: 11px; color: var(--muted); }
-.course-meta-sub .tag-6m { color: var(--emerald-text); font-weight: 700; }
-.course-meta-sub .tag-1y { color: var(--violet-text); font-weight: 700; }
-.course-meta-sub .tag-year { color: var(--indigo-text); font-weight: 700; }
-.course-meta-sub .tag-auto { color: var(--emerald-text); font-weight: 700; }
-.course-meta-sub .tag-other { color: var(--amber-text); font-weight: 700; }
+.course-meta-sub .tag-6m { color: #059669; font-weight: 700; }
+.course-meta-sub .tag-1y { color: #7c3aed; font-weight: 700; }
+.course-meta-sub .tag-year { color: #2563eb; font-weight: 700; }
+.course-meta-sub .tag-auto { color: #dc2626; font-weight: 700; }
+.course-meta-sub .tag-secure { color: #b45309; font-weight: 700; }
+.course-meta-sub .tag-ojt { color: #7c3aed; font-weight: 700; }
+.course-meta-sub .tag-other { color: #4b5563; font-weight: 700; }
+.cert-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; line-height: 1.35;
+  letter-spacing: 0.01em; white-space: nowrap;
+}
+.cert-badge.b-year { background: #3b82f6; color: #ffffff; }
+.cert-badge.b-auto { background: #dc2626; color: #ffffff; }
+.cert-badge.b-secure { background: #fbbf24; color: #1f2937; }
+.cert-badge.b-ojt { background: #8b5cf6; color: #ffffff; }
+.cert-badge.b-6m { background: #059669; color: #ffffff; }
+.cert-badge.b-1y { background: #7c3aed; color: #ffffff; }
+.cert-badge.b-other, .cert-badge.b-cat { background: #6b7280; color: #ffffff; }
+.cert-dot { width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0; display: inline-block; }
+.cert-dot.d-year { background: #3b82f6; }
+.cert-dot.d-auto { background: #dc2626; }
+.cert-dot.d-secure { background: #fbbf24; }
+.cert-dot.d-ojt { background: #8b5cf6; }
+.cert-dot.d-6m { background: #059669; }
+.cert-dot.d-1y { background: #7c3aed; }
+.cert-dot.d-other, .cert-dot.d-cat { background: #6b7280; }
+.cat-cell-btn {
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px;
+  padding: 3px 6px; border-radius: 7px; border: 1px solid transparent;
+  background: transparent; color: var(--muted); font-family: inherit; font-size: 11px; font-weight: 600;
+  cursor: pointer; text-align: left; max-width: 100%;
+  transition: background 0.14s var(--ease), border-color 0.14s var(--ease);
+}
+.cat-cell-btn:hover { background: var(--surface-3); border-color: var(--border-strong); color: var(--text); }
+.cat-cell-btn.empty-editable { border: 1px dashed var(--border-strong); color: var(--muted); padding: 3px 8px; }
+.cat-cell-btn.is-static { cursor: default; pointer-events: none; padding: 2px 0; }
+.cat-popover {
+  position: fixed; z-index: 70; min-width: 220px; max-width: 280px;
+  background: var(--surface); border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md); padding: 8px;
+  box-shadow: var(--shadow-modal);
+  display: none;
+  animation: popIn 0.14s var(--ease);
+}
+.cat-popover.open { display: block; }
+.cat-pop-title { font-size: 11px; font-weight: 700; color: var(--muted); padding: 2px 6px 6px; border-bottom: 1px solid var(--border); margin-bottom: 5px; }
+.cat-pop-item {
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px;
+  cursor: pointer; font-size: 12px; font-weight: 600; color: var(--text);
+  transition: background 0.12s;
+}
+.cat-pop-item:hover { background: var(--surface-2); }
+.cat-pop-item input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--indigo); cursor: pointer; flex-shrink: 0; }
+.cat-pop-foot { border-top: 1px solid var(--border); margin-top: 5px; padding-top: 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .cat-btn {
   padding: 4px 9px; border-radius: 7px; font-family: inherit;
   font-size: 11px; font-weight: 600; cursor: pointer;
@@ -588,12 +695,14 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   padding: 12px 14px; flex-wrap: wrap;
 }
 .round-title { font-weight: 700; font-size: 13.5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.round-cycle-txt { font-size: 11.5px; font-weight: 700; }
-.round-cycle-txt.t-6m { color: var(--emerald-text); }
-.round-cycle-txt.t-1y { color: var(--violet-text); }
-.round-cycle-txt.t-year { color: var(--indigo-text); }
-.round-cycle-txt.t-auto { color: var(--emerald-text); }
-.round-cycle-txt.t-other { color: var(--amber-text); }
+.round-cycle-txt { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+.round-cycle-txt.t-6m { background: #059669; color: #fff; }
+.round-cycle-txt.t-1y { background: #7c3aed; color: #fff; }
+.round-cycle-txt.t-year { background: #3b82f6; color: #fff; }
+.round-cycle-txt.t-auto { background: #dc2626; color: #fff; }
+.round-cycle-txt.t-secure { background: #fbbf24; color: #1f2937; }
+.round-cycle-txt.t-ojt { background: #8b5cf6; color: #fff; }
+.round-cycle-txt.t-other { background: #6b7280; color: #fff; }
 .round-meta { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
 .round-note { font-size: 11.5px; color: var(--text-2); margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); }
 .round-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -650,7 +759,9 @@ tbody tr.data-row:hover { background: var(--surface-2); }
 <header>
   <div class="header-inner">
     <div class="brand">
-      <div class="brand-mark">U</div>
+      <a class="brand-mark" href="index.php" title="กลับไปหน้า Certification System 2.0">
+        <img id="brandLogoImg" src="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" alt="Certification System 2.0" onerror="this.style.display='none';this.parentNode.textContent='U';">
+      </a>
       <div class="brand-title">UTL e-Learning · ระบบตรวจสอบสถานะการสอบพนักงาน</div>
     </div>
     <div class="header-actions">
@@ -806,7 +917,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
           <tr>
             <th style="width:120px;">รหัสวิชา</th>
             <th>ชื่อวิชา / แบบทดสอบ</th>
-            <th style="width:126px;">หมวดหมู่</th>
+            <th style="width:158px;">หมวดหมู่ (Certify)</th>
             <th style="width:205px;">วันที่สอบล่าสุด</th>
             <th style="width:160px;text-align:right;">คะแนนล่าสุด</th>
             <th style="width:148px;">สถานะ</th>
@@ -931,6 +1042,8 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     </div>
   </div>
 </div>
+
+<div id="catPopover" class="cat-popover" role="dialog" aria-label="เลือก Certify ของรายวิชา"></div>
 
 <div id="toast" class="toast"></div>
 
@@ -1331,15 +1444,19 @@ tbody tr.data-row:hover { background: var(--surface-2); }
         const up = block.toUpperCase();
         if (up === 'CERT_YEAR' || up === 'YEAR') return 'year';
         if (up === 'CERT_AUTO' || up === 'AUTO') return 'auto';
+        if (up === 'CERT_SECURE' || up === 'SECURE') return 'secure';
+        if (up === 'CERT_OJT' || up === 'OJT') return 'ojt';
         if (up === '6M') return '6m';
         if (up === '1Y') return '1y';
         return 'other';
       }
     }
     if (block.kind === 'builtin_cat') return 'cat';
-    const cc = String(block.certifyCode || '').toUpperCase();
+    const cc = String(block.certifyCode || block.label || '').trim().toUpperCase();
     if (cc === 'YEAR' || block.id === 'cert_YEAR') return 'year';
     if (cc === 'AUTO' || block.id === 'cert_AUTO') return 'auto';
+    if (cc === 'SECURE' || block.id === 'cert_SECURE') return 'secure';
+    if (cc === 'OJT' || block.id === 'cert_OJT') return 'ojt';
     if (block.id === '6m') return '6m';
     if (block.id === '1y') return '1y';
     return 'other';
@@ -1634,8 +1751,9 @@ tbody tr.data-row:hover { background: var(--surface-2); }
         '<strong>เชื่อมต่อข้อมูลจาก Moodle สำเร็จ</strong> · UID <span class="mono">' + esc(p.uid) +
         '</span> · EN <span class="mono">' + esc((state.companyEmp && state.companyEmp.en) || p.en) + '</span> · พบ <b>' + total +
         '</b> วิชา · ผ่าน ' + passCnt + ' · ไม่ผ่าน ' + failCnt + ' · ยังไม่สอบ ' + waitCnt + esc(hint);
-    } else {
+    } else if (!state.bannerOpen) {
       banner.style.display = 'none';
+      banner.classList.remove('hiding');
     }
 
     const visBlocks = visibleBlocks();
@@ -1677,6 +1795,8 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     const kt4 = document.getElementById('kpiTile4');
     const kt5 = document.getElementById('kpiTile5');
     if (kpiSlotBlocks[0]) {
+      const t4 = blockTone(kpiSlotBlocks[0]);
+      kt4.className = 'kpi-tile k-cert-' + t4;
       kt4.style.display = '';
       kt4.dataset.kpi = 'blk:' + kpiSlotBlocks[0].id;
       kt4.title = 'เปิดบล็อค ' + kpiSlotBlocks[0].label;
@@ -1686,6 +1806,8 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       kt4.style.display = 'none';
     }
     if (kpiSlotBlocks[1]) {
+      const t5 = blockTone(kpiSlotBlocks[1]);
+      kt5.className = 'kpi-tile k-cert-' + t5;
       kt5.style.display = '';
       kt5.dataset.kpi = 'blk:' + kpiSlotBlocks[1].id;
       kt5.title = 'เปิดบล็อค ' + kpiSlotBlocks[1].label;
@@ -1842,18 +1964,27 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     }
 
     const rowHtml = (r) => {
-      const catLabel = r.category === 'required' ? 'ประจำรอบ ⇄' : 'ทั่วไป ⇄';
       const stLabel = r.status === 'passed' ? '✓ สอบผ่านแล้ว' : (r.status === 'failed' ? '✕ ไม่ผ่าน / รอสอบซ่อม' : '• ยังไม่สอบ');
       const scoreHtml = r.scorePercent == null
         ? '<span class="c-muted">-</span>'
         : '<b class="mono" style="color:' + (r.status === 'passed' ? 'var(--emerald-text)' : 'var(--rose-text)') + '">' + fmtPct(r.scorePercent) + '</b> <span class="c-muted mono">(' + esc(r.scoreRaw) + ')</span>';
-      const metaTags = [];
-      assignVis.forEach((b) => {
-        if (setsByBlockId[b.id] && setsByBlockId[b.id].has(r.code)) {
-          metaTags.push('<span class="tag-' + blockTone(b) + '">' + esc(b.label) + '</span>');
+
+      const assignedBlocks = assignAll.filter((b) => setsByBlockId[b.id] && setsByBlockId[b.id].has(r.code));
+      let catCellHtml = '';
+      if (assignedBlocks.length > 0) {
+        const badges = assignedBlocks.map((b) =>
+          '<span class="cert-badge b-' + blockTone(b) + '">' + esc(b.label) + '</span>'
+        ).join('');
+        if (state.canEdit) {
+          catCellHtml = '<button class="cat-cell-btn" data-cert-pop="' + esc(r.code) + '" type="button" title="คลิกเพื่อเพิ่ม/เปลี่ยน Certify">' + badges + '</button>';
+        } else {
+          catCellHtml = '<div class="cat-cell-btn is-static">' + badges + '</div>';
         }
-      });
-      const metaLine = metaTags.length ? '<div class="course-meta-sub">' + metaTags.join(' · ') + '</div>' : '';
+      } else if (state.canEdit) {
+        catCellHtml = '<button class="cat-cell-btn empty-editable" data-cert-pop="' + esc(r.code) + '" type="button">+ ระบุ Certify</button>';
+      } else {
+        catCellHtml = '<span class="c-muted">-</span>';
+      }
 
       let act = '';
       if (r.status === 'not_taken') {
@@ -1870,8 +2001,8 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       }
       return '<tr class="data-row">' +
         '<td class="mono" style="font-weight:700;font-size:12px;">' + esc(r.code) + '</td>' +
-        '<td><div class="course-title-cell"><a class="course-link" href="' + esc(r.courseUrl) + '">' + esc(r.title) + '</a>' + metaLine + '</div></td>' +
-        '<td><button class="cat-btn ' + (r.category === 'required' ? 'required' : '') + '" data-toggle="' + esc(r.code) + '" type="button">' + catLabel + '</button></td>' +
+        '<td><div class="course-title-cell"><a class="course-link" href="' + esc(r.courseUrl) + '">' + esc(r.title) + '</a></div></td>' +
+        '<td>' + catCellHtml + '</td>' +
         '<td class="tnum" style="font-size:12px;color:var(--muted);">' + esc(r.displayDate) + '</td>' +
         '<td style="text-align:right;">' + scoreHtml + '</td>' +
         '<td><span class="status-txt ' + r.status + '">' + stLabel + '</span></td>' +
@@ -2057,7 +2188,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       chipEl.innerHTML = '<span class="c-muted">เพิ่ม Certify จากระบบ Certification System 2.0 ครบทั้งหมดแล้ว</span>';
     } else {
       chipEl.innerHTML = availableCerts.map((t) =>
-        '<button class="btn btn-sm" data-bm-add-cert="' + esc(t) + '" type="button">+ ' + esc(t) + '</button>'
+        '<button class="btn btn-sm" data-bm-add-cert="' + esc(t) + '" type="button"><span class="cert-dot d-' + blockTone(t) + '"></span>+ ' + esc(t) + '</button>'
       ).join('');
     }
 
@@ -2083,9 +2214,12 @@ tbody tr.data-row:hover { background: var(--surface-2); }
         delBtns = '<button class="btn btn-ghost-danger btn-sm" data-bm-del="' + esc(b.id) + '" type="button">ลบ</button>';
       }
       const statusTxt = b.hidden ? '<span style="font-size:11px;color:var(--muted);font-weight:600;">(ซ่อนอยู่)</span>' : '';
+      const badgeHtml = b.kind === 'builtin_cat'
+        ? '<span>' + esc(b.label) + '</span>'
+        : '<span class="cert-badge b-' + blockTone(b) + '">' + esc(b.label) + '</span>';
       return '<div class="bm-row' + (b.hidden ? ' is-hidden' : '') + '">' +
         '<div class="bm-row-main">' +
-          '<div class="bm-row-title"><span>' + esc(b.label) + '</span>' + statusTxt + '</div>' +
+          '<div class="bm-row-title">' + badgeHtml + statusTxt + '</div>' +
           '<div class="bm-row-meta">' + esc(kindTxt) + ' · ' + esc(cntTxt) + '</div>' +
         '</div>' +
         '<div class="bm-row-actions">' + hideBtn + delBtns + '</div>' +
@@ -2338,7 +2472,127 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     render();
   };
   document.getElementById('printBtn').onclick = () => window.print();
-  document.getElementById('bannerClose').onclick = () => { state.bannerOpen = false; render(); };
+  // Banner auto-show & auto-hide helpers
+  let bannerHideTimer = null;
+  let bannerDoneTimer = null;
+  function clearBannerTimers() {
+    clearTimeout(bannerHideTimer);
+    clearTimeout(bannerDoneTimer);
+    bannerHideTimer = null;
+    bannerDoneTimer = null;
+  }
+  function dismissBanner(immediate) {
+    clearBannerTimers();
+    const banner = document.getElementById('banner');
+    if (immediate) {
+      state.bannerOpen = false;
+      banner.classList.remove('hiding');
+      banner.style.display = 'none';
+      return;
+    }
+    banner.classList.add('hiding');
+    bannerDoneTimer = setTimeout(() => {
+      state.bannerOpen = false;
+      banner.classList.remove('hiding');
+      banner.style.display = 'none';
+    }, 360);
+  }
+  function scheduleBannerAutoHide(delayMs) {
+    clearBannerTimers();
+    if (!state.bannerOpen || state.payload.source !== 'moodle_url') return;
+    bannerHideTimer = setTimeout(() => dismissBanner(false), delayMs || 4500);
+  }
+  function triggerBannerAutoShow() {
+    if (state.payload.source !== 'moodle_url') return;
+    clearBannerTimers();
+    state.bannerOpen = true;
+    const banner = document.getElementById('banner');
+    banner.classList.remove('hiding');
+    render();
+    scheduleBannerAutoHide(4500);
+  }
+  const bannerEl = document.getElementById('banner');
+  bannerEl.addEventListener('mouseenter', () => clearBannerTimers());
+  bannerEl.addEventListener('mouseleave', () => {
+    if (state.bannerOpen && state.payload.source === 'moodle_url') scheduleBannerAutoHide(2200);
+  });
+  document.getElementById('bannerClose').onclick = () => dismissBanner(true);
+
+  // Quick Certify popover inside the หมวดหมู่ column
+  let popOpenCode = '';
+  const catPopover = document.getElementById('catPopover');
+  function closeCertPopover() {
+    popOpenCode = '';
+    catPopover.classList.remove('open');
+  }
+  function openCertPopover(anchorEl, code) {
+    if (!state.canEdit) { showToast('เฉพาะผู้ใช้ระดับ Admin หรือ Editor เท่านั้น'); return; }
+    if (popOpenCode === code && catPopover.classList.contains('open')) { closeCertPopover(); return; }
+    popOpenCode = code;
+    const row = state.rows.find((x) => x.code === code);
+    const blks = assignableBlocks();
+    const checksHtml = blks.length
+      ? blks.map((b) => {
+          const checked = blockCourseSet(b.id).has(code) ? ' checked' : '';
+          return '<label class="cat-pop-item">' +
+            '<input type="checkbox" data-pop-block="' + esc(b.id) + '" data-pop-code="' + esc(code) + '"' + checked + '>' +
+            '<span class="cert-dot d-' + blockTone(b) + '"></span>' +
+            '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(b.label) + (b.hidden ? ' (ซ่อน)' : '') + '</span>' +
+          '</label>';
+        }).join('')
+      : '<div class="c-muted" style="padding:8px;">ยังไม่มีบล็อค Certify — กด "จัดการบล็อค" เพื่อเพิ่ม</div>';
+    const curCat = row ? row.category : 'required';
+    catPopover.innerHTML =
+      '<div class="cat-pop-title mono">' + esc(code) + ' · กำหนด Certify</div>' +
+      checksHtml +
+      '<div class="cat-pop-foot">' +
+        '<button class="btn btn-sm" data-pop-cat="' + esc(code) + '" type="button">กลุ่ม: ' + (curCat === 'required' ? 'ประจำรอบ ⇄' : 'ทั่วไป ⇄') + '</button>' +
+        '<button class="btn btn-sm" data-pop-close="1" type="button">ปิด</button>' +
+      '</div>';
+    catPopover.classList.add('open');
+    const rect = anchorEl.getBoundingClientRect();
+    const popW = catPopover.offsetWidth || 240;
+    const popH = catPopover.offsetHeight || 180;
+    const left = Math.min(Math.max(8, rect.left), window.innerWidth - popW - 8);
+    const top = (rect.bottom + popH + 10 > window.innerHeight) ? Math.max(8, rect.top - popH - 6) : (rect.bottom + 6);
+    catPopover.style.left = left + 'px';
+    catPopover.style.top = top + 'px';
+  }
+  catPopover.onchange = async (e) => {
+    const cb = e.target.closest('[data-pop-block]');
+    if (!cb) return;
+    const blkId = cb.dataset.popBlock;
+    const code = normCode(cb.dataset.popCode);
+    const cur = blockCourseList(blkId).map((x) => normCode(x && x.code)).filter(Boolean);
+    const set = new Set(cur);
+    if (cb.checked) set.add(code); else set.delete(code);
+    try {
+      await saveCycleCourses(blkId, Array.from(set), (cb.checked ? 'เพิ่ม ' : 'นำ ') + code + (cb.checked ? ' เข้า ' : ' ออกจาก ') + blockLabel(blkId) + ' แล้ว');
+    } catch (err) {
+      cb.checked = !cb.checked;
+      showToast('บันทึกไม่สำเร็จ: ' + (err && err.message ? err.message : 'Error'));
+    }
+  };
+  catPopover.onclick = (e) => {
+    if (e.target.closest('[data-pop-close]')) { closeCertPopover(); return; }
+    const catBtn = e.target.closest('[data-pop-cat]');
+    if (catBtn) {
+      const code = catBtn.dataset.popCat;
+      const cur = state.rows.find((x) => x.code === code);
+      state.cats[code] = (cur && cur.category === 'required') ? 'general' : 'required';
+      saveJson(K_CAT, state.cats);
+      render();
+      const nextCat = state.cats[code];
+      catBtn.textContent = 'กลุ่ม: ' + (nextCat === 'required' ? 'ประจำรอบ ⇄' : 'ทั่วไป ⇄');
+      showToast('อัปเดตกลุ่ม ' + code + ' แล้ว');
+    }
+  };
+  document.addEventListener('click', (e) => {
+    if (catPopover.classList.contains('open') && !catPopover.contains(e.target) && !e.target.closest('[data-cert-pop]')) {
+      closeCertPopover();
+    }
+  });
+
   document.getElementById('tabsList').onclick = (e) => {
     const b = e.target.closest('[data-cat]');
     if (!b) return;
@@ -2371,13 +2625,17 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     state.cats = {}; saveJson(K_CAT, {}); render(); showToast('รีเซ็ตหมวดหมู่เรียบร้อยแล้ว');
   };
 
-  // Keyboard shortcuts: "/" focuses search, Esc closes modals or clears search
+  // Keyboard shortcuts: "/" focuses search, Esc closes modals/popover or clears search
   document.addEventListener('keydown', (e) => {
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     if (e.key === '/' && tag !== 'input' && tag !== 'textarea') {
       e.preventDefault();
       document.getElementById('searchInput').focus();
     } else if (e.key === 'Escape') {
+      if (catPopover.classList.contains('open')) {
+        closeCertPopover();
+        return;
+      }
       const openModals = document.querySelectorAll('.modal-bg.open');
       if (openModals.length) {
         openModals.forEach((m) => m.classList.remove('open'));
@@ -2394,10 +2652,17 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   const toTopBtn = document.getElementById('toTopBtn');
   tableWrap.addEventListener('scroll', () => {
     toTopBtn.classList.toggle('show', tableWrap.scrollTop > 260);
+    if (catPopover.classList.contains('open')) closeCertPopover();
   });
   toTopBtn.onclick = () => tableWrap.scrollTo({ top: 0, behavior: 'smooth' });
 
   document.getElementById('tbody').onclick = async (e) => {
+    const popBtn = e.target.closest('[data-cert-pop]');
+    if (popBtn) {
+      e.stopPropagation();
+      openCertPopover(popBtn, popBtn.dataset.certPop);
+      return;
+    }
     const rmBtn = e.target.closest('[data-cycle-rm]');
     if (rmBtn) {
       if (!state.canEdit) { showToast('เฉพาะผู้ใช้ระดับ Admin หรือ Editor เท่านั้น'); return; }
@@ -2409,14 +2674,6 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       } catch (err) {
         showToast('ไม่สามารถบันทึกได้: ' + (err && err.message ? err.message : 'Error'));
       }
-      return;
-    }
-    const tBtn = e.target.closest('[data-toggle]');
-    if (tBtn) {
-      const code = tBtn.dataset.toggle;
-      const cur = state.rows.find((x) => x.code === code);
-      state.cats[code] = (cur && cur.category === 'required') ? 'general' : 'required';
-      saveJson(K_CAT, state.cats); render(); showToast('อัปเดตหมวดหมู่ ' + code + ' แล้ว');
       return;
     }
     const hBtn = e.target.closest('[data-hist]');
@@ -2678,8 +2935,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     const next = hydrate(parseParams());
     if (next) {
       state.payload = next;
-      state.bannerOpen = true;
-      render();
+      triggerBannerAutoShow();
       loadCompanyEmployee(true);
       loadExamPlan(true);
       showToast('อัปเดตข้อมูลจาก Moodle แล้ว (' + next.exams.length + ' รายการผลสอบ)');
@@ -2687,6 +2943,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   });
 
   render();
+  if (state.payload.source === 'moodle_url') scheduleBannerAutoHide(4500);
   loadCurrentUser();
   loadCompanyEmployee(true);
   loadExamPlan(true);

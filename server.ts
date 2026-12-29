@@ -1860,7 +1860,11 @@ async function startServer(): Promise<void> {
       return;
     }
     const raw = fs.readFileSync(examPath, 'utf8');
-    const html = raw.replace(/^\s*<\?php[\s\S]*?\?>\s*/, '');
+    const logoInfo = readStoredLogo();
+    const nodeLogoUrl = logoInfo ? `/api/logo?v=${logoInfo.version}` : DEFAULT_LOGO_URL;
+    const html = raw
+      .replace(/^\s*<\?php[\s\S]*?\?>\s*/, '')
+      .replace(/<\?php\s+echo\s+htmlspecialchars\(\$logo_url,\s*ENT_QUOTES\);\s*\?>/g, nodeLogoUrl);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(html);
   });
