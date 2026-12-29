@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         UTL Moodle Login -> Exam Dashboard Redirect
 // @namespace    http://utlnet/
-// @version      2.1.0
-// @description  หลัง Login ใน Moodle และหลังกดส่งคำตอบข้อสอบ (ส่งคำตอบแล้วสิ้นสุดการทำแบบทดสอบ) จะดึงรายวิชา รหัสวิชา และผลสอบล่าสุดของพนักงานคนนั้นจาก Moodle แล้วเด้งกลับไปหน้า UTL e-Learning (exam.php) ให้อัตโนมัติ
+// @version      2.2.0
+// @description  เร็วขึ้นมาก: หลังกดส่งคำตอบข้อสอบจะอ่านผลสอบล่าสุดจากหน้า review.php ทันที (ไม่สแกนซ้ำทั้ง 68 วิชา) และหลัง Login จะสแกนเฉพาะวิชาที่มีคะแนนหรือคะแนนเปลี่ยนเท่านั้น
 // @match        http://th1srelearning/moodle/*
 // @run-at       document-idle
 // @grant        none
@@ -23,8 +23,10 @@
   const HINT_USER_KEY = 'utl_exam_hint_user';
   const LAST_EN_PREFIX = 'utl_exam_last_en_';
   const LAST_USER_PREFIX = 'utl_exam_last_user_';
+  const OVERVIEW_CACHE_PREFIX = 'utl_moodle_ov_v2_';
+  const SYNCED_UID_PREFIX = 'utl_moodle_synced_v2_';
   const MAX_HASH_LENGTH = 120000;
-  const MAX_CONCURRENCY = 5;
+  const MAX_CONCURRENCY = 10;
   const MAX_QUIZZES_PER_COURSE = 4;
   const SUBMIT_WINDOW_MS = 3 * 60 * 1000;
 
@@ -535,6 +537,164 @@
     );
   }
 
+  function normalizeGradeText(raw) {
+    const s = cleanText(raw);
+    if (!s) return '';
+    let m = s.match(/(-?\d+(?:\.\d+)?)\s*(?:\/|out\s+of|จาก(?:คะแนนเต็ม)?|เต็ม)\s*(\d+(?:\.\d+)?)/i);
+    if (m) return m[1] + ' / ' + m[2];
+    m = s.match(/(-?\d+(?:\.\d+)?)\s*%/);
+    if (m) return m[1] + '%';
+    return s;
+  }
+
+  function extractYearFromDate(dateText) {
+    const ym = String(dateText || '').match(/\b(20\d{2}|25\d{2})\b/);
+    if (!ym) return '';
+    let y = parseInt(ym[1], 10);
+    if (y >= 2500) y -= 543;
+    return String(y);
+  }
+
+  function findCurrentCourseInfo() {
+    const links = document.querySelectorAll(
+      'nav.breadcrumb a[href*="/course/view.php?id="], .breadcrumb a[href*="/course/view.php?id="], a[href*="/course/view.php?id="]'
+    );
+    for (let i = 0; i < links.length; i++) {
+      const a = links[i];
+      const cid = extractCourseIdFromHref(a.getAttribute('href') || '');
+      if (!cid || cid === '1') continue;
+      const rawText = cleanText(a.textContent) || cleanText(a.getAttribute('title') || '');
+      const parsed = extractCodeAndTitle(rawText, cid);
+      if (parsed) {
+        return { code: parsed.code, title: parsed.title, id: cid };
+      }
+    }
+    return null;
+  }
+
+  function parseReviewPageAttempt(doc, fallbackCourse) {
+    if (!doc) return null;
+    const summaryRows = doc.querySelectorAll('table.quizreviewsummary tr');
+    if (summaryRows.length === 0) return null;
+
+    let dateText = '';
+    let gradeText = '';
+    let marksText = '';
+
+    summaryRows.forEach((tr) => {
+      const th = tr.querySelector('th, td.cell.c0');
+      const td = tr.querySelector('td.cell.c1, td:last-child');
+      if (!th || !td || th === td) return;
+      const label = cleanText(th.textContent).toLowerCase();
+      const val = cleanText(td.textContent);
+      if (!val) return;
+      if (/(completed on|เสร็จสิ้นเมื่อ|เสร็จเมื่อ|ส่งเมื่อ|submitted)/i.test(label)) {
+        dateText = val;
+      } else if (/(^grade$|\bgrade\b|คะแนนเต็ม|เกรด)/i.test(label)) {
+        gradeText = val;
+      } else if (/(marks|คะแนน)/i.test(label)) {
+        if (!gradeText) marksText = val;
+        if (!gradeText && label === 'คะแนน') gradeText = val;
+      }
+    });
+
+    const chosenGrade = normalizeGradeText(gradeText || marksText);
+    if (!chosenGrade) return null;
+
+    const heading = doc.querySelector('#page-header h1, .page-header-headings h1, [role="main"] h2, [role="main"] h1');
+    const headingText = cleanText(heading ? heading.textContent : '');
+    const courseInfo = fallbackCourse || findCurrentCourseInfo();
+    if (!courseInfo) return null;
+
+    const quizTitle = headingText || courseInfo.title || courseInfo.code;
+    return {
+      course: courseInfo,
+      exam: {
+        code: courseInfo.code,
+        quiz: quizTitle,
+        date: dateText,
+        year: extractYearFromDate(dateText),
+        grade: chosenGrade,
+      },
+    };
+  }
+
+  function loadOverviewCache(uid) {
+    if (!uid) return null;
+    try {
+      const raw = JSON.parse(localStorage.getItem(OVERVIEW_CACHE_PREFIX + uid) || 'null');
+      return raw && typeof raw === 'object' ? raw : null;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function saveOverviewCache(uid, overviewMap) {
+    if (!uid) return;
+    try {
+      const obj = {};
+      overviewMap.forEach((v, k) => {
+        obj[k] = cleanText(v.grade);
+      });
+      localStorage.setItem(OVERVIEW_CACHE_PREFIX + uid, JSON.stringify(obj));
+      localStorage.setItem(SYNCED_UID_PREFIX + uid, String(Date.now()));
+    } catch (_err) {}
+  }
+
+  function hasSyncedBefore(uid) {
+    if (!uid) return false;
+    try {
+      return Boolean(localStorage.getItem(SYNCED_UID_PREFIX + uid));
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  async function fastPostSubmitRedirect(info, hintEn, hintUser, priorityCourseId) {
+    const overlay = createOverlay('ส่งคำตอบเรียบร้อยแล้ว! กำลังอัปเดตผลสอบล่าสุด...');
+    overlay.update('กำลังอ่านคะแนนล่าสุด...', 60);
+
+    try {
+      let courseInfo = findCurrentCourseInfo();
+      if (!courseInfo && priorityCourseId) {
+        courseInfo = { code: 'COURSE-' + priorityCourseId, title: '', id: priorityCourseId };
+      }
+
+      // 1) อ่านผลสอบสดจากหน้า review.php ทันที (0 request เพิ่ม = เร็วมาก!)
+      const direct = parseReviewPageAttempt(document, courseInfo);
+      if (direct) {
+        try {
+          if (info.uid && hintEn) sessionStorage.setItem(LAST_EN_PREFIX + info.uid, hintEn);
+          if (info.uid && (info.user || hintUser)) sessionStorage.setItem(LAST_USER_PREFIX + info.uid, info.user || hintUser);
+        } catch (_err) {}
+        overlay.update('เสร็จเรียบร้อย! กำลังกลับไปหน้า UTL e-Learning...', 100);
+        const dest = buildDestinationUrl(info.uid, hintEn, info.user || hintUser, [direct.course], [direct.exam]);
+        location.replace(dest);
+        return;
+      }
+
+      // 2) ถ้าไม่มีตารางคะแนนบนหน้าปัจจุบัน (เช่น Moodle ปิด review แล้วเด้งไป view.php) ดึงเฉพาะวิชาเดียว (1–2 request เท่านั้น!)
+      if (courseInfo && courseInfo.id && !courseInfo.code.startsWith('COURSE-')) {
+        overlay.update('กำลังอัปเดตคะแนนของวิชา ' + courseInfo.code + '...', 75);
+        const emptyOv = new Map();
+        const exams = await fetchCourseExams(courseInfo, emptyOv);
+        if (exams.length > 0) {
+          overlay.update('เสร็จเรียบร้อย! กำลังกลับไปหน้า UTL e-Learning...', 100);
+          const dest = buildDestinationUrl(info.uid, hintEn, info.user || hintUser, [courseInfo], exams);
+          location.replace(dest);
+          return;
+        }
+      }
+    } catch (_err) {}
+
+    // 3) กรณีพิเศษที่ยังอ่านคะแนนวิชานี้ไม่ได้ ค่อย fallback ไปโหมดซิงก์ด่วนจาก overview
+    overlay.remove();
+    await syncAndRedirect(info, hintEn, hintUser, {
+      overlayTitle: 'กำลังอัปเดตผลสอบล่าสุด...',
+      priorityCourseId,
+    });
+  }
+
   async function syncAndRedirect(info, hintEn, hintUser, options) {
     const opts = options || {};
     const overlay = createOverlay(opts.overlayTitle);
@@ -550,7 +710,7 @@
     } catch (_err) {}
 
     try {
-      overlay.update('กำลังดึงรายวิชาที่ลงทะเบียนจาก Moodle...', 15);
+      overlay.update('กำลังดึงรายวิชาที่ลงทะเบียนจาก Moodle...', 20);
 
       // ดึงจากหน้าปัจจุบันก่อน
       collectCoursesFromDoc(document, courseMap, overviewGrades, { strict: true });
@@ -558,7 +718,6 @@
       const pageJobs = [
         { url: MOODLE_BASE + '/grade/report/overview/index.php', isOverview: true, strict: false },
         { url: MOODLE_BASE + '/my/courses.php', strict: false },
-        { url: MOODLE_BASE + '/my/', strict: true },
       ];
       if (info.uid) {
         pageJobs.unshift({
@@ -585,25 +744,34 @@
       });
 
       const courses = Array.from(courseMap.values());
-      // หากเพิ่งส่งคำตอบจากวิชาใด ให้ดึงวิชานั้นก่อนเป็นอันดับแรกเพื่ออัปเดตผลสอบทันที
-      if (opts.priorityCourseId) {
-        courses.sort((a, b) => (a.id === opts.priorityCourseId ? -1 : b.id === opts.priorityCourseId ? 1 : 0));
-      }
+      const prevOverview = loadOverviewCache(info.uid);
+
+      // ซิงก์แบบเร็ว: ดึงรายละเอียด attempt เฉพาะวิชาที่ "มีคะแนนใน overview" และ (เป็นครั้งแรก หรือคะแนนเปลี่ยนจากรอบก่อน) หรือเป็นวิชาที่เพิ่งส่ง
+      const coursesToFetch = courses.filter((c) => {
+        if (opts.priorityCourseId && c.id === opts.priorityCourseId) return true;
+        const ov = overviewGrades.get(c.code);
+        if (!ov) return false;
+        if (!prevOverview) return true;
+        return cleanText(prevOverview[c.code] || '') !== cleanText(ov.grade);
+      });
 
       const allExams = [];
-      if (courses.length > 0) {
+      // กรณีไม่มีคะแนนที่เปลี่ยนเลย ให้ส่งข้อมูล overview กลับไปพร้อมรายวิชาทันที (เร็ว ~0.5 วินาที!)
+      if (coursesToFetch.length > 0) {
         let doneCount = 0;
-        overlay.update('พบ ' + courses.length + ' วิชา กำลังดึงผลสอบล่าสุด...', 30);
-        await runPool(courses, MAX_CONCURRENCY, async (course) => {
+        overlay.update('พบ ' + courses.length + ' วิชา (กำลังดึงผลสอบ ' + coursesToFetch.length + ' วิชา)...', 40);
+        await runPool(coursesToFetch, MAX_CONCURRENCY, async (course) => {
           const exList = await fetchCourseExams(course, overviewGrades);
           exList.forEach((x) => allExams.push(x));
           doneCount++;
-          const pct = 30 + (doneCount / courses.length) * 65;
-          overlay.update('กำลังดึงผลสอบล่าสุด... (' + doneCount + '/' + courses.length + ' วิชา)', pct);
+          const pct = 40 + (doneCount / coursesToFetch.length) * 55;
+          overlay.update('กำลังดึงผลสอบ... (' + doneCount + '/' + coursesToFetch.length + ' วิชา)', pct);
         });
       } else {
         overviewGrades.forEach((v) => allExams.push(v));
       }
+
+      saveOverviewCache(info.uid, overviewGrades);
 
       const finalEn = profileEn || hintEn;
       try {
@@ -611,7 +779,7 @@
         if (info.uid && resolvedUser) sessionStorage.setItem(LAST_USER_PREFIX + info.uid, resolvedUser);
       } catch (_err) {}
 
-      overlay.update('เสร็จเรียบร้อย! กำลังกลับไปหน้า UTL e-Learning...', 100);
+      overlay.update('เสร็จเรียบร้อย! กำลังเปิดหน้า UTL e-Learning...', 100);
       const dest = buildDestinationUrl(info.uid, finalEn, resolvedUser, courses, allExams);
       location.replace(dest);
     } catch (_err) {
@@ -669,10 +837,15 @@
           '';
       } catch (_err) {}
       clearAfterSubmit();
-      void syncAndRedirect(info, savedEn, savedUser, {
-        overlayTitle: 'ส่งคำตอบเรียบร้อยแล้ว! กำลังอัปเดตผลสอบล่าสุด...',
-        priorityCourseId,
-      });
+      // ถ้าเคยซิงก์รายวิชาของพนักงานคนนี้ไปแล้ว ใช้อัปเดตด่วนเฉพาะวิชาที่เพิ่งส่งทันที (~0.2 วินาที!)
+      if (hasSyncedBefore(info.uid)) {
+        void fastPostSubmitRedirect(info, savedEn, savedUser, priorityCourseId);
+      } else {
+        void syncAndRedirect(info, savedEn, savedUser, {
+          overlayTitle: 'ส่งคำตอบเรียบร้อยแล้ว! กำลังอัปเดตผลสอบล่าสุด...',
+          priorityCourseId,
+        });
+      }
       return;
     } else if (afterSubmit === '1') {
       clearAfterSubmit();
