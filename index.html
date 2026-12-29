@@ -1898,47 +1898,6 @@
         </div>
     </div>
 
-    <!-- Exam & Moodle Popup Modal -->
-    <div id="examPortalModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="examPortalEmpName">
-        <div class="modal-content exam-portal-content">
-            <div class="exam-portal-header">
-                <div class="exam-portal-emp">
-                    <div class="exam-portal-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
-                            <rect x="9" y="3" width="6" height="4" rx="1"></rect>
-                            <path d="m9 14 2 2 4-4"></path>
-                        </svg>
-                    </div>
-                    <div class="exam-portal-meta">
-                        <div id="examPortalEmpName" class="exam-portal-name">เข้าสู่ระบบทำข้อสอบ</div>
-                        <div class="exam-portal-en-row">
-                            <span>EN:</span>
-                            <span id="examPortalEmpEn" class="exam-portal-en-pill">-</span>
-                            <button type="button" id="examPortalCopyEnBtn" class="exam-portal-copy-btn">คัดลอก EN</button>
-                        </div>
-                    </div>
-                </div>
-                <div class="exam-portal-tabs" role="tablist">
-                    <button type="button" id="examPortalTabMoodle" class="exam-portal-tab active" data-exam-tab="moodle">🔐 Moodle Login</button>
-                    <button type="button" id="examPortalTabStatus" class="exam-portal-tab" data-exam-tab="status">📊 สถานะการสอบ</button>
-                </div>
-                <div class="exam-portal-actions">
-                    <button type="button" id="examPortalReloadBtn" class="exam-portal-action-btn" title="รีโหลดหน้าในป๊อปอัป">↻ รีโหลด</button>
-                    <a id="examPortalOpenSameTab" class="exam-portal-action-btn" href="http://th1srelearning/moodle/login/index.php" target="utl_moodle_window" title="เปิดหรือสลับไปยังแท็บเดิม (ไม่สร้างแท็บใหม่ซ้ำ)">↗ เปิดแท็บเดิม</a>
-                    <button type="button" id="examPortalCloseBtn" class="exam-portal-close" aria-label="ปิดหน้าต่าง">&times;</button>
-                </div>
-            </div>
-            <div id="examPortalHintBar" class="exam-portal-hint">
-                <span>💡 หากหน้าเว็บ Moodle ว่างหรือขึ้นปฏิเสธการเชื่อมต่อ (เนื่องจาก Moodle บล็อกการฝังในป๊อปอัป) ให้กด <b>"เปิดแท็บเดิม"</b> เพื่อใช้แท็บเดิมซ้ำโดยไม่เปิดแท็บใหม่เพิ่ม</span>
-                <a class="exam-portal-hint-link" href="http://th1srelearning/moodle/login/index.php" target="utl_moodle_window">เปิด Moodle แท็บเดิม ↗</a>
-            </div>
-            <div class="exam-portal-frame-wrap">
-                <iframe id="examPortalIframe" title="Moodle Exam Portal" src="about:blank"></iframe>
-            </div>
-        </div>
-    </div>
-
     <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

@@ -2591,8 +2591,10 @@
       const supVal = ceGetLinkedSupervisor(emp) || "-";
       const supTitle = ceGetLinkedSupervisorTitle(emp);
       const details = `${enVal} | ${posVal} | ${supVal}`;
-      const examEn = enVal && enVal !== "-" ? enVal : "";
-      const examName = nameVal && nameVal !== "-" ? nameVal : "";
+      const moodleHashParts = ["utl_exam_flow=1"];
+      if (enVal && enVal !== "-") moodleHashParts.push(`en=${encodeURIComponent(enVal)}`);
+      if (nameVal && nameVal !== "-") moodleHashParts.push(`user=${encodeURIComponent(nameVal)}`);
+      const moodleHref = `http://th1srelearning/moodle/login/index.php#${moodleHashParts.join("&")}`;
       return `
         <tr class="${isUrgent ? "urgent-expiry" : ""}">
           <td>
@@ -2616,18 +2618,17 @@
           <td>${daysLeft}</td>
           <td><span class="status-badge status-${statusClass}">${escapeHtml(status)}</span></td>
           <td class="expire-exam-cell">
-            <button type="button"
-                    class="expire-exam-btn"
-                    data-exam-en="${escapeHtml(examEn)}"
-                    data-exam-name="${escapeHtml(examName)}"
-                    title="\u0E40\u0E1B\u0E34\u0E14\u0E2B\u0E19\u0E49\u0E32\u0E40\u0E02\u0E49\u0E32\u0E2A\u0E39\u0E48\u0E23\u0E30\u0E1A\u0E1A Moodle / \u0E17\u0E33\u0E02\u0E49\u0E2D\u0E2A\u0E2D\u0E1A: ${escapeHtml(nameVal)}"
-                    aria-label="\u0E40\u0E02\u0E49\u0E32\u0E17\u0E33\u0E02\u0E49\u0E2D\u0E2A\u0E2D\u0E1A ${escapeHtml(nameVal)}">
+            <a class="expire-exam-btn"
+               href="${escapeHtml(moodleHref)}"
+               target="utl_moodle_window"
+               title="\u0E40\u0E02\u0E49\u0E32\u0E2A\u0E39\u0E48\u0E23\u0E30\u0E1A\u0E1A Moodle \u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E17\u0E33\u0E02\u0E49\u0E2D\u0E2A\u0E2D\u0E1A: ${escapeHtml(nameVal)} (\u0E43\u0E0A\u0E49\u0E41\u0E17\u0E47\u0E1A\u0E40\u0E14\u0E34\u0E21\u0E0B\u0E49\u0E33\u0E44\u0E21\u0E48\u0E40\u0E1B\u0E34\u0E14\u0E41\u0E17\u0E47\u0E1A\u0E40\u0E1E\u0E34\u0E48\u0E21)"
+               aria-label="\u0E40\u0E02\u0E49\u0E32\u0E17\u0E33\u0E02\u0E49\u0E2D\u0E2A\u0E2D\u0E1A ${escapeHtml(nameVal)}">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
                 <rect x="9" y="3" width="6" height="4" rx="1"></rect>
                 <path d="m9 14 2 2 4-4"></path>
               </svg>
-            </button>
+            </a>
           </td>
         </tr>
       `;
@@ -2637,85 +2638,6 @@
       expirePage = page;
       updateExpireTable();
     });
-  }
-  const MOODLE_LOGIN_URL = "http://th1srelearning/moodle/login/index.php";
-  let examPortalCurrentEn = "";
-  let examPortalCurrentName = "";
-  let examPortalActiveTab = "moodle";
-  function getExamPortalUrl(tab) {
-    if (tab === "moodle") return MOODLE_LOGIN_URL;
-    const params = [];
-    if (examPortalCurrentEn) params.push(`en=${encodeURIComponent(examPortalCurrentEn)}`);
-    if (examPortalCurrentName) params.push(`user=${encodeURIComponent(examPortalCurrentName)}`);
-    return `exam.php${params.length ? `?${params.join("&")}` : ""}`;
-  }
-  function switchExamPortalTab(tab, forceReload) {
-    examPortalActiveTab = tab;
-    const tabMoodle = optEl("examPortalTabMoodle");
-    const tabStatus = optEl("examPortalTabStatus");
-    const hintBar = optEl("examPortalHintBar");
-    const openSameTab = optEl("examPortalOpenSameTab");
-    const iframe = optEl("examPortalIframe");
-    if (tabMoodle) tabMoodle.classList.toggle("active", tab === "moodle");
-    if (tabStatus) tabStatus.classList.toggle("active", tab === "status");
-    if (hintBar) hintBar.classList.toggle("hidden", tab !== "moodle");
-    const targetUrl = getExamPortalUrl(tab);
-    if (openSameTab) {
-      openSameTab.href = targetUrl;
-      openSameTab.target = tab === "moodle" ? "utl_moodle_window" : "utl_exam_dashboard";
-    }
-    if (iframe && (forceReload || iframe.getAttribute("src") !== targetUrl)) {
-      iframe.setAttribute("src", targetUrl);
-    }
-  }
-  function openExamPortalModal(enVal, nameVal, defaultTab) {
-    const modal = optEl("examPortalModal");
-    if (!modal) return;
-    examPortalCurrentEn = (enVal || "").trim();
-    examPortalCurrentName = (nameVal || "").trim();
-    const nameEl = optEl("examPortalEmpName");
-    const enEl = optEl("examPortalEmpEn");
-    const copyBtn = optEl("examPortalCopyEnBtn");
-    if (nameEl) nameEl.textContent = examPortalCurrentName || "\u0E40\u0E02\u0E49\u0E32\u0E2A\u0E39\u0E48\u0E23\u0E30\u0E1A\u0E1A\u0E17\u0E33\u0E02\u0E49\u0E2D\u0E2A\u0E2D\u0E1A";
-    if (enEl) enEl.textContent = examPortalCurrentEn || "-";
-    if (copyBtn) {
-      copyBtn.style.display = examPortalCurrentEn ? "" : "none";
-      copyBtn.textContent = "\u0E04\u0E31\u0E14\u0E25\u0E2D\u0E01 EN";
-    }
-    modal.classList.add("active");
-    switchExamPortalTab(defaultTab || "moodle", true);
-  }
-  function closeExamPortalModal() {
-    const modal = optEl("examPortalModal");
-    const iframe = optEl("examPortalIframe");
-    if (modal) modal.classList.remove("active");
-    if (iframe) iframe.setAttribute("src", "about:blank");
-  }
-  function copyExamPortalEn() {
-    if (!examPortalCurrentEn) return;
-    const copyBtn = optEl("examPortalCopyEnBtn");
-    const done = () => {
-      if (copyBtn) {
-        copyBtn.textContent = "\u0E04\u0E31\u0E14\u0E25\u0E2D\u0E01\u0E41\u0E25\u0E49\u0E27 \u2713";
-        window.setTimeout(() => {
-          if (copyBtn) copyBtn.textContent = "\u0E04\u0E31\u0E14\u0E25\u0E2D\u0E01 EN";
-        }, 1500);
-      }
-    };
-    const fallback = () => {
-      const ta = document.createElement("textarea");
-      ta.value = examPortalCurrentEn;
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand("copy"); } catch (_err) {}
-      ta.remove();
-      done();
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(examPortalCurrentEn).then(done).catch(fallback);
-    } else {
-      fallback();
-    }
   }
   function updateLogsTable() {
     const tbody = el("logsTable");
@@ -4425,39 +4347,6 @@
         if (e.target === menuPermModalEl) closeMenuPermissionsModal();
       });
     }
-    const expireTableEl = optEl("expireTable");
-    if (expireTableEl) {
-      expireTableEl.addEventListener("click", (e) => {
-        const examBtn = e.target && e.target.closest ? e.target.closest(".expire-exam-btn") : null;
-        if (!examBtn) return;
-        openExamPortalModal(
-          examBtn.getAttribute("data-exam-en") || "",
-          examBtn.getAttribute("data-exam-name") || "",
-          "moodle"
-        );
-      });
-    }
-    const examPortalTabMoodle = optEl("examPortalTabMoodle");
-    if (examPortalTabMoodle) examPortalTabMoodle.addEventListener("click", () => switchExamPortalTab("moodle"));
-    const examPortalTabStatus = optEl("examPortalTabStatus");
-    if (examPortalTabStatus) examPortalTabStatus.addEventListener("click", () => switchExamPortalTab("status"));
-    const examPortalReloadBtn = optEl("examPortalReloadBtn");
-    if (examPortalReloadBtn) examPortalReloadBtn.addEventListener("click", () => switchExamPortalTab(examPortalActiveTab, true));
-    const examPortalCopyEnBtn = optEl("examPortalCopyEnBtn");
-    if (examPortalCopyEnBtn) examPortalCopyEnBtn.addEventListener("click", copyExamPortalEn);
-    const examPortalCloseBtn = optEl("examPortalCloseBtn");
-    if (examPortalCloseBtn) examPortalCloseBtn.addEventListener("click", closeExamPortalModal);
-    const examPortalModalEl = optEl("examPortalModal");
-    if (examPortalModalEl) {
-      examPortalModalEl.addEventListener("click", (e) => {
-        if (e.target === examPortalModalEl) closeExamPortalModal();
-      });
-    }
-    window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && examPortalModalEl && examPortalModalEl.classList.contains("active")) {
-        closeExamPortalModal();
-      }
-    });
     const logoFileInput = optEl("logoFileInput");
     if (logoFileInput) logoFileInput.addEventListener("change", handleLogoFileSelect);
     const saveLogoBtn = optEl("saveLogoBtn");

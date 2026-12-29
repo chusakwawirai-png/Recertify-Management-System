@@ -3059,8 +3059,10 @@ function updateExpireTable(): void {
       const supVal = ceGetLinkedSupervisor(emp) || '-';
       const supTitle = ceGetLinkedSupervisorTitle(emp);
       const details = `${enVal} | ${posVal} | ${supVal}`;
-      const examEn = enVal && enVal !== '-' ? enVal : '';
-      const examName = nameVal && nameVal !== '-' ? nameVal : '';
+      const moodleHashParts = ['utl_exam_flow=1'];
+      if (enVal && enVal !== '-') moodleHashParts.push(`en=${encodeURIComponent(enVal)}`);
+      if (nameVal && nameVal !== '-') moodleHashParts.push(`user=${encodeURIComponent(nameVal)}`);
+      const moodleHref = `http://th1srelearning/moodle/login/index.php#${moodleHashParts.join('&')}`;
 
       return `
         <tr class="${isUrgent ? 'urgent-expiry' : ''}">
@@ -3085,18 +3087,17 @@ function updateExpireTable(): void {
           <td>${daysLeft}</td>
           <td><span class="status-badge status-${statusClass}">${escapeHtml(status)}</span></td>
           <td class="expire-exam-cell">
-            <button type="button"
-                    class="expire-exam-btn"
-                    data-exam-en="${escapeHtml(examEn)}"
-                    data-exam-name="${escapeHtml(examName)}"
-                    title="เปิดหน้าเข้าสู่ระบบ Moodle / ทำข้อสอบ: ${escapeHtml(nameVal)}"
-                    aria-label="เข้าทำข้อสอบ ${escapeHtml(nameVal)}">
+            <a class="expire-exam-btn"
+               href="${escapeHtml(moodleHref)}"
+               target="utl_moodle_window"
+               title="เข้าสู่ระบบ Moodle เพื่อทำข้อสอบ: ${escapeHtml(nameVal)} (ใช้แท็บเดิมซ้ำไม่เปิดแท็บเพิ่ม)"
+               aria-label="เข้าทำข้อสอบ ${escapeHtml(nameVal)}">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
                 <rect x="9" y="3" width="6" height="4" rx="1"></rect>
                 <path d="m9 14 2 2 4-4"></path>
               </svg>
-            </button>
+            </a>
           </td>
         </tr>
       `;
@@ -3108,101 +3109,6 @@ function updateExpireTable(): void {
     expirePage = page;
     updateExpireTable();
   });
-}
-
-// Exam & Moodle popup modal (single in-page dialog, no new-tab spam)
-const MOODLE_LOGIN_URL = 'http://th1srelearning/moodle/login/index.php';
-let examPortalCurrentEn = '';
-let examPortalCurrentName = '';
-let examPortalActiveTab: 'moodle' | 'status' = 'moodle';
-
-function getExamPortalUrl(tab: 'moodle' | 'status'): string {
-  if (tab === 'moodle') return MOODLE_LOGIN_URL;
-  const params: string[] = [];
-  if (examPortalCurrentEn) params.push(`en=${encodeURIComponent(examPortalCurrentEn)}`);
-  if (examPortalCurrentName) params.push(`user=${encodeURIComponent(examPortalCurrentName)}`);
-  return `exam.php${params.length ? `?${params.join('&')}` : ''}`;
-}
-
-function switchExamPortalTab(tab: 'moodle' | 'status', forceReload = false): void {
-  examPortalActiveTab = tab;
-  const tabMoodle = optEl<HTMLButtonElement>('examPortalTabMoodle');
-  const tabStatus = optEl<HTMLButtonElement>('examPortalTabStatus');
-  const hintBar = optEl<HTMLElement>('examPortalHintBar');
-  const openSameTab = optEl<HTMLAnchorElement>('examPortalOpenSameTab');
-  const iframe = optEl<HTMLIFrameElement>('examPortalIframe');
-
-  if (tabMoodle) tabMoodle.classList.toggle('active', tab === 'moodle');
-  if (tabStatus) tabStatus.classList.toggle('active', tab === 'status');
-  if (hintBar) hintBar.classList.toggle('hidden', tab !== 'moodle');
-
-  const targetUrl = getExamPortalUrl(tab);
-  if (openSameTab) {
-    openSameTab.href = targetUrl;
-    openSameTab.target = tab === 'moodle' ? 'utl_moodle_window' : 'utl_exam_dashboard';
-  }
-  if (iframe && (forceReload || iframe.getAttribute('src') !== targetUrl)) {
-    iframe.setAttribute('src', targetUrl);
-  }
-}
-
-function openExamPortalModal(enVal: string, nameVal: string, defaultTab: 'moodle' | 'status' = 'moodle'): void {
-  const modal = optEl<HTMLElement>('examPortalModal');
-  if (!modal) return;
-  examPortalCurrentEn = (enVal || '').trim();
-  examPortalCurrentName = (nameVal || '').trim();
-
-  const nameEl = optEl<HTMLElement>('examPortalEmpName');
-  const enEl = optEl<HTMLElement>('examPortalEmpEn');
-  const copyBtn = optEl<HTMLButtonElement>('examPortalCopyEnBtn');
-  if (nameEl) nameEl.textContent = examPortalCurrentName || 'เข้าสู่ระบบทำข้อสอบ';
-  if (enEl) enEl.textContent = examPortalCurrentEn || '-';
-  if (copyBtn) {
-    copyBtn.style.display = examPortalCurrentEn ? '' : 'none';
-    copyBtn.textContent = 'คัดลอก EN';
-  }
-
-  modal.classList.add('active');
-  switchExamPortalTab(defaultTab, true);
-}
-
-function closeExamPortalModal(): void {
-  const modal = optEl<HTMLElement>('examPortalModal');
-  const iframe = optEl<HTMLIFrameElement>('examPortalIframe');
-  if (modal) modal.classList.remove('active');
-  if (iframe) iframe.setAttribute('src', 'about:blank');
-}
-
-function copyExamPortalEn(): void {
-  if (!examPortalCurrentEn) return;
-  const copyBtn = optEl<HTMLButtonElement>('examPortalCopyEnBtn');
-  const done = () => {
-    if (copyBtn) {
-      copyBtn.textContent = 'คัดลอกแล้ว ✓';
-      window.setTimeout(() => {
-        if (copyBtn) copyBtn.textContent = 'คัดลอก EN';
-      }, 1500);
-    }
-  };
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(examPortalCurrentEn).then(done).catch(() => {
-      const ta = document.createElement('textarea');
-      ta.value = examPortalCurrentEn;
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); } catch { /* ignore */ }
-      ta.remove();
-      done();
-    });
-  } else {
-    const ta = document.createElement('textarea');
-    ta.value = examPortalCurrentEn;
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand('copy'); } catch { /* ignore */ }
-    ta.remove();
-    done();
-  }
 }
 
 // Logs page
@@ -5107,32 +5013,6 @@ export function initRecertifyApp(): void {
   const menuPermModalEl = optEl<HTMLElement>('menuPermissionsModal');
   menuPermModalEl?.addEventListener('click', (e) => {
     if (e.target === menuPermModalEl) closeMenuPermissionsModal();
-  });
-
-  const expireTableEl = optEl<HTMLElement>('expireTable');
-  expireTableEl?.addEventListener('click', (e) => {
-    const target = e.target as HTMLElement | null;
-    const examBtn = target?.closest('.expire-exam-btn') as HTMLElement | null;
-    if (!examBtn) return;
-    openExamPortalModal(
-      examBtn.getAttribute('data-exam-en') || '',
-      examBtn.getAttribute('data-exam-name') || '',
-      'moodle'
-    );
-  });
-  optEl<HTMLButtonElement>('examPortalTabMoodle')?.addEventListener('click', () => switchExamPortalTab('moodle'));
-  optEl<HTMLButtonElement>('examPortalTabStatus')?.addEventListener('click', () => switchExamPortalTab('status'));
-  optEl<HTMLButtonElement>('examPortalReloadBtn')?.addEventListener('click', () => switchExamPortalTab(examPortalActiveTab, true));
-  optEl<HTMLButtonElement>('examPortalCopyEnBtn')?.addEventListener('click', copyExamPortalEn);
-  optEl<HTMLButtonElement>('examPortalCloseBtn')?.addEventListener('click', closeExamPortalModal);
-  const examPortalModalEl = optEl<HTMLElement>('examPortalModal');
-  examPortalModalEl?.addEventListener('click', (e) => {
-    if (e.target === examPortalModalEl) closeExamPortalModal();
-  });
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && examPortalModalEl?.classList.contains('active')) {
-      closeExamPortalModal();
-    }
   });
   const logoFileInput = optEl<HTMLInputElement>('logoFileInput');
   if (logoFileInput) logoFileInput.addEventListener('change', handleLogoFileSelect);
