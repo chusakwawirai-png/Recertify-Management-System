@@ -1517,6 +1517,19 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   function visibleAssignableBlocks() {
     return (state.blocks || []).filter((b) => !b.hidden && b.kind !== 'builtin_cat');
   }
+  function employeeMatchedBlocks(baseBlocks, setsByBlockId) {
+    const ce = state.companyEmp;
+    if (!ce) return baseBlocks;
+    const matched = baseBlocks.filter((b) => {
+      if (b.kind === 'certify' && b.certifyCode) {
+        if (employeeCertRecordFor(b.certifyCode)) return true;
+        const set = setsByBlockId && setsByBlockId[b.id];
+        return !!(set && set.size > 0);
+      }
+      return true;
+    });
+    return matched.length > 0 ? matched : baseBlocks;
+  }
   function blockCourseList(blockId) {
     return (state.plan && state.plan.active && Array.isArray(state.plan.active[blockId])) ? state.plan.active[blockId] : [];
   }
@@ -1853,12 +1866,15 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       banner.classList.remove('hiding');
     }
 
-    const visBlocks = visibleBlocks();
-    const hiddenCount = (state.blocks || []).filter((b) => b.hidden).length;
-    const assignVis = visibleAssignableBlocks();
     const assignAll = assignableBlocks();
+    const setsByBlockId = {};
+    assignAll.forEach((b) => { setsByBlockId[b.id] = blockCourseSet(b.id); });
+    const visBlocksAll = visibleBlocks();
+    const hiddenCount = (state.blocks || []).filter((b) => b.hidden).length;
+    const visBlocks = employeeMatchedBlocks(visBlocksAll, setsByBlockId);
+    const assignVis = visBlocks.filter((b) => b.kind !== 'builtin_cat');
 
-    // Default directly to the first visible Certify/block (no "ทั้งหมด" tab unless all blocks are hidden)
+    // Default directly to the first matching visible Certify/block (no "ทั้งหมด" tab unless all blocks are hidden)
     const preferredBlk = assignVis[0] || visBlocks[0] || null;
     if (visBlocks.length > 0) {
       const activeBlk = visBlocks.find((b) => b.id === state.catFilter);
@@ -1871,8 +1887,6 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       state.confirmBarDelete = false;
     }
     const activeBlock = state.catFilter === 'all' ? null : blockById(state.catFilter);
-    const setsByBlockId = {};
-    assignAll.forEach((b) => { setsByBlockId[b.id] = blockCourseSet(b.id); });
     const histList = (state.plan && Array.isArray(state.plan.history)) ? state.plan.history : [];
 
     const isCycleTab = !!(activeBlock && activeBlock.kind !== 'builtin_cat');
@@ -2280,10 +2294,12 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     if (data && Array.isArray(data.recertifyTypes) && data.recertifyTypes.length) {
       state.recertifyTypes = data.recertifyTypes;
     }
-    const nextAssign = visibleAssignableBlocks();
-    const nextVis = visibleBlocks();
+    const nextSets = {};
+    assignableBlocks().forEach((b) => { nextSets[b.id] = blockCourseSet(b.id); });
+    const nextVis = employeeMatchedBlocks(visibleBlocks(), nextSets);
+    const nextAssign = nextVis.filter((b) => b.kind !== 'builtin_cat');
     const active = state.catFilter === 'all' ? null : blockById(state.catFilter);
-    if (!active || active.hidden) {
+    if (!active || active.hidden || !nextVis.some((b) => b.id === active.id)) {
       const nextPreferred = nextAssign[0] || nextVis[0] || null;
       state.catFilter = nextPreferred ? nextPreferred.id : 'all';
       state.confirmBarDelete = false;
