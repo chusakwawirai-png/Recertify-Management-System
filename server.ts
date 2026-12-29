@@ -1869,6 +1869,16 @@ async function startServer(): Promise<void> {
     res.send(html);
   });
 
+  app.get('/utl_moodle_bookmarklet.js', (_req, res) => {
+    const bmPath = path.resolve(process.cwd(), 'php4-utlnet', 'utl_moodle_bookmarklet.js');
+    if (!fs.existsSync(bmPath)) {
+      res.status(404).type('text/plain').send('utl_moodle_bookmarklet.js not found');
+      return;
+    }
+    res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+    res.sendFile(bmPath);
+  });
+
   if (IS_PROD && fs.existsSync(path.resolve(DIST_DIR, 'index.html'))) {
     app.use(express.static(DIST_DIR));
     app.get('*', (req, res, next) => {

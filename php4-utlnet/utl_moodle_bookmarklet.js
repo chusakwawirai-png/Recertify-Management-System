@@ -1,0 +1,664 @@
+/* UTL Moodle -> Exam Dashboard Bookmarklet (No Tampermonkey required) */
+(function () {
+  'use strict';
+
+  var MOODLE_BASE = 'http://th1srelearning/moodle';
+  var DEFAULT_EXAM_URL =
+    'http://utlnet/tpm/master_file/Tech-Triner-Portal/Recertify-Management-System-main2/Recertify-Management-System-main/php4-utlnet/exam.php';
+
+  var scriptEl = document.currentScript || document.querySelector('script[data-utl-exam-url]');
+  var EXAM_DASHBOARD_URL = (scriptEl && scriptEl.getAttribute('data-utl-exam-url')) || DEFAULT_EXAM_URL;
+
+  var LAST_EN_PREFIX = 'utl_exam_last_en_';
+  var LAST_USER_PREFIX = 'utl_exam_last_user_';
+  var OVERVIEW_CACHE_PREFIX = 'utl_moodle_ov_v3_';
+  var MAX_HASH_LENGTH = 120000;
+  var MAX_CONCURRENCY = 10;
+  var MAX_QUIZZES_PER_COURSE = 4;
+
+  // Guard against double-click while syncing
+  if (window.__utlBmRunning) return;
+  window.__utlBmRunning = true;
+
+  function done() {
+    window.__utlBmRunning = false;
+  }
+
+  function cleanText(s) {
+    return String(s || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function normCode(c) {
+    return String(c || '').trim().toUpperCase();
+  }
+
+  function showNotice(titleText, msgText, actionUrl, actionLabel) {
+    var old = document.getElementById('utl-bm-notice');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+
+    var wrap = document.createElement('div');
+    wrap.id = 'utl-bm-notice';
+    wrap.style.cssText =
+      'position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,0.72);' +
+      'backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;' +
+      'font-family:"IBM Plex Sans Thai","Segoe UI",Tahoma,sans-serif;padding:16px;';
+
+    var box = document.createElement('div');
+    box.style.cssText =
+      'background:#ffffff;color:#0f172a;border-radius:16px;padding:22px 24px;' +
+      'width:min(420px,92vw);box-shadow:0 24px 60px rgba(0,0,0,0.4);text-align:center;';
+
+    var t = document.createElement('div');
+    t.textContent = titleText;
+    t.style.cssText = 'font-size:16px;font-weight:700;margin-bottom:8px;color:#0f172a;';
+
+    var m = document.createElement('div');
+    m.textContent = msgText;
+    m.style.cssText = 'font-size:13px;color:#475569;line-height:1.5;margin-bottom:16px;';
+
+    var btns = document.createElement('div');
+    btns.style.cssText = 'display:flex;gap:8px;justify-content:center;flex-wrap:wrap;';
+
+    if (actionUrl && actionLabel) {
+      var a = document.createElement('a');
+      a.href = actionUrl;
+      a.textContent = actionLabel;
+      a.style.cssText =
+        'padding:8px 16px;border-radius:9px;background:#4f46e5;color:#fff;text-decoration:none;' +
+        'font-size:13px;font-weight:700;';
+      btns.appendChild(a);
+    }
+
+    var closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = 'ปิด';
+    closeBtn.style.cssText =
+      'padding:8px 16px;border-radius:9px;border:1px solid #cbd5e1;background:#f8fafc;' +
+      'color:#0f172a;font-size:13px;font-weight:600;cursor:pointer;';
+    closeBtn.onclick = function () {
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+      done();
+    };
+    btns.appendChild(closeBtn);
+
+    box.appendChild(t);
+    box.appendChild(m);
+    box.appendChild(btns);
+    wrap.appendChild(box);
+    document.body.appendChild(wrap);
+  }
+
+  // Must be run on Moodle host
+  var onMoodle = /^https?:\/\/th1srelearning\/moodle(\/|$)/i.test(location.href);
+  if (!onMoodle) {
+    showNotice(
+      'กรุณาเปิดหน้าเว็บ Moodle ก่อนครับ',
+      'คลิกปุ่มด้านล่างเพื่อไปที่หน้าเข้าสู่ระบบ Moodle จากนั้นล็อกอินแล้วกดบุ๊กมาร์ก "UTL ดึงผลสอบ" อีกครั้ง',
+      MOODLE_BASE + '/login/index.php',
+      'ไปที่ Moodle'
+    );
+    return;
+  }
+
+  function extractCodeAndTitle(rawText, courseId) {
+    var text = cleanText(rawText);
+    if (!text) return null;
+    if (/^(skip to|ข้ามไป|dashboard|แผงควบคุม|home|หน้าแรก|my courses|รายวิชาของฉัน|site home|calendar|ปฏิทิน|badges|competencies|grades|คะแนน|edit profile|settings|logout|ออกจากระบบ|view profile|messages|notifications|more|view all|ดูทั้งหมด|view|ดู|เข้าเรียน|open)$/i.test(text)) {
+      return null;
+    }
+    var m = text.match(/^\(\s*([A-Za-z][A-Za-z0-9_-]{4,14})\s*\)\s*(.*)$/);
+    if (!m) m = text.match(/^\[\s*([A-Za-z][A-Za-z0-9_-]{4,14})\s*\]\s*(.*)$/);
+    if (!m) m = text.match(/^([A-Za-z]{2,}[A-Za-z0-9_-]{3,12})\s*[:\-–—]\s*(.+)$/);
+    if (!m) m = text.match(/^([A-Za-z]{2,}[A-Za-z0-9_-]*\d[A-Za-z0-9_-]{2,})\s+(.+)$/);
+    if (m) {
+      var code = normCode(m[1]);
+      var title = cleanText(m[2]) || text;
+      if (code.length >= 5) return { code: code, title: title };
+    }
+    if (/^[A-Za-z]{2,}[A-Za-z0-9_-]*\d[A-Za-z0-9_-]{2,}$/.test(text) && text.length <= 15) {
+      var cOnly = normCode(text);
+      return { code: cOnly, title: cOnly };
+    }
+    if (courseId && /^\d+$/.test(String(courseId)) && text.length >= 3) {
+      return { code: 'COURSE-' + String(courseId), title: text };
+    }
+    return null;
+  }
+
+  function extractCourseIdFromHref(href) {
+    if (!href) return '';
+    var m = href.match(/\/course\/view\.php\?(?:[^#]*&)?id=(\d+)/i);
+    if (m) return m[1];
+    m = href.match(/\/user\/view\.php\?[^#]*[?&]course=(\d+)/i);
+    if (m) return m[1];
+    m = href.match(/\/grade\/report\/user\/index\.php\?(?:[^#]*&)?id=(\d+)/i);
+    if (m) return m[1];
+    m = href.match(/\/course\/user\.php\?(?:[^#]*&)?id=(\d+)/i);
+    if (m) return m[1];
+    return '';
+  }
+
+  function getLoggedInUserInfo() {
+    var loginLink = document.querySelector('.login a[href*="login/index.php"], a[href*="/login/index.php"]');
+    var logoutLink = document.querySelector('a[href*="login/logout.php"]');
+    if (!logoutLink && loginLink) return null;
+
+    var uid = '';
+    var profileLink = document.querySelector('a[href*="/user/profile.php?id="], a[href*="/user/view.php?id="]');
+    if (profileLink) {
+      var m = (profileLink.getAttribute('href') || '').match(/[?&]id=(\d+)/);
+      if (m) uid = m[1];
+    }
+    if (!uid && document.body && document.body.dataset && document.body.dataset.userid) {
+      var id = String(document.body.dataset.userid).trim();
+      if (/^\d+$/.test(id) && id !== '0' && id !== '1') uid = id;
+    }
+    if (!uid) {
+      var ovLink = document.querySelector('a[href*="grade/report/overview/index.php?userid="]');
+      if (ovLink) {
+        var om = (ovLink.getAttribute('href') || '').match(/[?&]userid=(\d+)/);
+        if (om) uid = om[1];
+      }
+    }
+
+    var user = '';
+    var nameEl = document.querySelector('.usertext, [data-region="user-menu"] .usertext, .usermenu .logininfo a');
+    if (nameEl) user = cleanText(nameEl.textContent);
+
+    if (!logoutLink && (!uid || uid === '1')) return null;
+    return { uid: uid, user: user };
+  }
+
+  var info = getLoggedInUserInfo();
+  if (!info) {
+    showNotice(
+      'ยังไม่ได้เข้าสู่ระบบ Moodle',
+      'กรุณาใส่ชื่อผู้ใช้และรหัสผ่านเพื่อเข้าสู่ระบบ Moodle ให้เสร็จก่อน แล้วกดบุ๊กมาร์ก "UTL ดึงผลสอบ" อีกครั้งครับ'
+    );
+    return;
+  }
+
+  function createOverlay(headingText) {
+    var old = document.getElementById('utl-exam-sync-overlay');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+
+    var wrap = document.createElement('div');
+    wrap.id = 'utl-exam-sync-overlay';
+    wrap.style.cssText =
+      'position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,0.78);' +
+      'backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;' +
+      'font-family:"IBM Plex Sans Thai","Sarabun","Segoe UI",Tahoma,sans-serif;padding:16px;';
+
+    var box = document.createElement('div');
+    box.style.cssText =
+      'background:#ffffff;color:#0f172a;border-radius:16px;padding:24px 28px;' +
+      'width:min(440px,92vw);box-shadow:0 24px 60px rgba(0,0,0,0.4);text-align:center;';
+
+    var title = document.createElement('div');
+    title.textContent = headingText || 'กำลังดึงรายวิชาและผลสอบจาก Moodle...';
+    title.style.cssText = 'font-size:16px;font-weight:700;margin-bottom:8px;color:#1e293b;';
+
+    var status = document.createElement('div');
+    status.textContent = 'กำลังตรวจสอบรายวิชาที่ลงทะเบียน...';
+    status.style.cssText = 'font-size:13px;color:#475569;margin-bottom:14px;min-height:20px;';
+
+    var barTrack = document.createElement('div');
+    barTrack.style.cssText =
+      'height:8px;border-radius:999px;background:#e2e8f0;overflow:hidden;margin-bottom:10px;';
+
+    var barFill = document.createElement('div');
+    barFill.style.cssText =
+      'height:100%;width:10%;border-radius:999px;background:linear-gradient(90deg,#4f46e5,#6366f1,#0ea5e9);' +
+      'transition:width 0.25s ease;';
+    barTrack.appendChild(barFill);
+
+    var sub = document.createElement('div');
+    sub.textContent = 'กรุณารอสักครู่ ระบบจะเปิดหน้า UTL e-Learning ให้อัตโนมัติ';
+    sub.style.cssText = 'font-size:11px;color:#64748b;';
+
+    box.appendChild(title);
+    box.appendChild(status);
+    box.appendChild(barTrack);
+    box.appendChild(sub);
+    wrap.appendChild(box);
+    document.body.appendChild(wrap);
+
+    return {
+      update: function (msg, pct) {
+        status.textContent = msg;
+        if (typeof pct === 'number') {
+          barFill.style.width = Math.max(5, Math.min(100, Math.round(pct))) + '%';
+        }
+      },
+      remove: function () {
+        if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+      }
+    };
+  }
+
+  function fetchDoc(url) {
+    return fetch(url, { credentials: 'same-origin' })
+      .then(function (res) {
+        if (!res.ok) return null;
+        return res.text().then(function (html) {
+          return new DOMParser().parseFromString(html, 'text/html');
+        });
+      })
+      .catch(function () { return null; });
+  }
+
+  function addCourseCandidate(courseMap, id, rawTitle, strict) {
+    if (!id || !/^\d+$/.test(String(id)) || String(id) === '1') return;
+    var text = cleanText(rawTitle);
+    if (!text) return;
+    var parsed = extractCodeAndTitle(text, id);
+    if (!parsed) return;
+    if (strict && parsed.code.indexOf('COURSE-') === 0) return;
+
+    var prev = courseMap[parsed.code];
+    var betterTitle = (parsed.title && parsed.title !== parsed.code)
+      ? parsed.title
+      : ((prev && prev.title) || parsed.title || text);
+    courseMap[parsed.code] = { code: parsed.code, title: betterTitle, id: String(id) };
+  }
+
+  function collectCoursesFromDoc(doc, courseMap, overviewGrades, opts) {
+    if (!doc) return;
+    opts = opts || {};
+    var links = doc.querySelectorAll('a[href]');
+    for (var i = 0; i < links.length; i++) {
+      var a = links[i];
+      var cid = extractCourseIdFromHref(a.getAttribute('href') || '');
+      if (!cid) continue;
+      if (opts.strict && a.closest && a.closest('nav.breadcrumb, .breadcrumb, .navbar')) continue;
+      var text = cleanText(a.getAttribute('title') || '') || cleanText(a.textContent);
+      var innerText = cleanText(a.textContent);
+      var chosen = /\([A-Za-z0-9_-]{4,}\)/.test(innerText) ? innerText : (text || innerText);
+      addCourseCandidate(courseMap, cid, chosen, Boolean(opts.strict));
+    }
+
+    if (opts.isOverview && overviewGrades) {
+      var rows = doc.querySelectorAll('table#overview-grade tbody tr, table.generaltable tbody tr');
+      for (var j = 0; j < rows.length; j++) {
+        var tr = rows[j];
+        var link = tr.querySelector('a[href*="course/view.php?id="], a[href*="grade/report/user/index.php?id="]');
+        if (!link) continue;
+        var rcid = extractCourseIdFromHref(link.getAttribute('href') || '');
+        var parsed = extractCodeAndTitle(cleanText(link.textContent), rcid);
+        if (!parsed) continue;
+        var cells = tr.querySelectorAll('td');
+        if (cells.length >= 2) {
+          var gradeText = cleanText(cells[cells.length - 1].textContent);
+          if (gradeText && gradeText !== '-' && /\d/.test(gradeText)) {
+            overviewGrades[parsed.code] = {
+              code: parsed.code,
+              quiz: parsed.title,
+              date: '',
+              year: '',
+              grade: gradeText
+            };
+          }
+        }
+      }
+    }
+  }
+
+  function extractEnFromProfileDoc(doc) {
+    if (!doc) return '';
+    var bodyText = cleanText(doc.body ? doc.body.textContent : '');
+    var m = bodyText.match(/(?:\bEN\b|Employee\s*(?:No|Number|ID)|รหัสพนักงาน)\s*[:#]?\s*(\d{5,8})\b/i);
+    if (m) return m[1];
+    var dds = doc.querySelectorAll('.profile_tree dd, dl dd');
+    for (var i = 0; i < dds.length; i++) {
+      var t = cleanText(dds[i].textContent);
+      if (/^\d{6}$/.test(t)) return t;
+    }
+    return '';
+  }
+
+  function extractYearFromDate(dateText) {
+    var ym = String(dateText || '').match(/\b(20\d{2}|25\d{2})\b/);
+    if (!ym) return '';
+    var y = parseInt(ym[1], 10);
+    if (y >= 2500) y -= 543;
+    return String(y);
+  }
+
+  function stripStatusPrefix(txt) {
+    return cleanText(txt)
+      .replace(/^(Finished|Submitted|Completed|เสร็จสมบูรณ์|เสร็จสิ้น|แล้วเสร็จ|ทำเสร็จแล้ว|ทำเสร็จ|เสร็จเมื่อ|เสร็จ|ส่งแล้ว|ส่งเมื่อ)\s*/i, '')
+      .trim();
+  }
+
+  function looksLikeDateText(val) {
+    var s = cleanText(val);
+    if (!s || !/\d{4}/.test(s)) return false;
+    return /(\d{1,2}:\d{2}|am|pm|ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(s);
+  }
+
+  function normalizeGradeText(raw) {
+    var s = cleanText(raw);
+    if (!s) return '';
+    var m = s.match(/(-?\d+(?:\.\d+)?)\s*(?:\/|out\s+of|จาก(?:คะแนนเต็ม)?|เต็ม)\s*(\d+(?:\.\d+)?)/i);
+    if (m) return m[1] + ' / ' + m[2];
+    m = s.match(/(-?\d+(?:\.\d+)?)\s*%/);
+    if (m) return m[1] + '%';
+    return s;
+  }
+
+  function parseQuizAttemptsFromDoc(doc, code, fallbackQuizTitle) {
+    var out = [];
+    if (!doc) return out;
+    var heading = doc.querySelector('#page-header h1, .page-header-headings h1, [role="main"] h2, [role="main"] h1');
+    var quizTitle = cleanText(heading ? heading.textContent : '') || fallbackQuizTitle || code;
+    var rows = doc.querySelectorAll('table.quizattemptsummary tbody tr');
+    if (rows.length === 0) return out;
+
+    var thEls = doc.querySelectorAll('table.quizattemptsummary thead th');
+    var stateIdx = -1;
+    var gradeIdx = -1;
+    for (var ti = 0; ti < thEls.length; ti++) {
+      var h = cleanText(thEls[ti].textContent).toLowerCase();
+      if (stateIdx === -1 && /(state|status|สถานะ|submitted|เสร็จ)/i.test(h)) stateIdx = ti;
+      if (gradeIdx === -1 && /(grade|mark|score|คะแนน|เกรด)/i.test(h)) gradeIdx = ti;
+    }
+
+    for (var ri = 0; ri < rows.length; ri++) {
+      var cells = rows[ri].querySelectorAll('td, th');
+      if (cells.length < 2) continue;
+      var texts = [];
+      for (var ci = 0; ci < cells.length; ci++) texts.push(cleanText(cells[ci].textContent));
+
+      var dateText = '';
+      if (stateIdx >= 0 && texts[stateIdx]) {
+        var cand = stripStatusPrefix(texts[stateIdx]);
+        if (/\d{4}/.test(cand)) dateText = cand;
+      }
+      if (!dateText) {
+        for (var i = 0; i < texts.length; i++) {
+          if (looksLikeDateText(texts[i])) {
+            dateText = stripStatusPrefix(texts[i]);
+            break;
+          }
+        }
+      }
+
+      var gradeText = '';
+      if (gradeIdx >= 0 && texts[gradeIdx] && /\d/.test(texts[gradeIdx])) {
+        gradeText = texts[gradeIdx];
+      }
+      if (!gradeText) {
+        for (var k = texts.length - 1; k >= 0; k--) {
+          if (/^\d+(?:\.\d+)?\s*(?:\/\s*\d+(?:\.\d+)?|%)$/.test(texts[k])) {
+            gradeText = texts[k];
+            break;
+          }
+        }
+      }
+
+      if (!gradeText && !dateText) continue;
+      if (/in progress|กำลังดำเนินการ/i.test(texts.join(' ')) && !gradeText) continue;
+
+      out.push({
+        code: code,
+        quiz: quizTitle,
+        date: dateText,
+        year: extractYearFromDate(dateText),
+        grade: gradeText
+      });
+    }
+    return out;
+  }
+
+  function findCurrentCourseInfo() {
+    var links = document.querySelectorAll(
+      'nav.breadcrumb a[href*="/course/view.php?id="], .breadcrumb a[href*="/course/view.php?id="], a[href*="/course/view.php?id="]'
+    );
+    for (var i = 0; i < links.length; i++) {
+      var a = links[i];
+      var cid = extractCourseIdFromHref(a.getAttribute('href') || '');
+      if (!cid || cid === '1') continue;
+      var parsed = extractCodeAndTitle(cleanText(a.textContent) || cleanText(a.getAttribute('title') || ''), cid);
+      if (parsed) return { code: parsed.code, title: parsed.title, id: cid };
+    }
+    return null;
+  }
+
+  function parseReviewPageAttempt(doc) {
+    if (!doc) return null;
+    var summaryRows = doc.querySelectorAll('table.quizreviewsummary tr');
+    if (summaryRows.length === 0) return null;
+    var dateText = '';
+    var fallbackDate = '';
+    var gradeText = '';
+    var marksText = '';
+    for (var i = 0; i < summaryRows.length; i++) {
+      var tr = summaryRows[i];
+      var th = tr.querySelector('th, td.cell.c0');
+      var td = tr.querySelector('td.cell.c1, td:last-child');
+      if (!th || !td || th === td) continue;
+      var label = cleanText(th.textContent).toLowerCase();
+      var val = cleanText(td.textContent);
+      if (!val) continue;
+      if (/(completed\s*on|^completed$|finished\s*on|submitted|เสร็จ|แล้วเสร็จ|ทำเสร็จ|ส่งเมื่อ|สิ้นสุด|จบเมื่อ)/i.test(label) && looksLikeDateText(val)) {
+        dateText = val;
+      } else if (looksLikeDateText(val)) {
+        fallbackDate = val;
+      }
+      if (/(^grade$|\bgrade\b|คะแนนเต็ม|เกรด)/i.test(label)) gradeText = val;
+      else if (/(marks|คะแนน)/i.test(label)) {
+        if (!gradeText) marksText = val;
+        if (!gradeText && label === 'คะแนน') gradeText = val;
+      }
+    }
+    var chosenGrade = normalizeGradeText(gradeText || marksText);
+    if (!chosenGrade) return null;
+    var courseInfo = findCurrentCourseInfo();
+    if (!courseInfo) return null;
+    var heading = doc.querySelector('#page-header h1, .page-header-headings h1, [role="main"] h2, [role="main"] h1');
+    var finalDate = dateText || fallbackDate;
+    return {
+      course: courseInfo,
+      exam: {
+        code: courseInfo.code,
+        quiz: cleanText(heading ? heading.textContent : '') || courseInfo.title || courseInfo.code,
+        date: finalDate,
+        year: extractYearFromDate(finalDate),
+        grade: chosenGrade
+      }
+    };
+  }
+
+  function fetchCourseExams(course, overviewGrades) {
+    var results = [];
+    return fetchDoc(MOODLE_BASE + '/mod/quiz/index.php?id=' + encodeURIComponent(course.id)).then(function (qIdxDoc) {
+      if (!qIdxDoc) {
+        if (overviewGrades[course.code]) results.push(overviewGrades[course.code]);
+        return results;
+      }
+      var seenIds = {};
+      var quizLinks = [];
+      var anchors = qIdxDoc.querySelectorAll('a[href*="mod/quiz/view.php?id="]');
+      for (var i = 0; i < anchors.length; i++) {
+        var href = anchors[i].getAttribute('href') || '';
+        var m = href.match(/id=(\d+)/);
+        if (!m || seenIds[m[1]]) continue;
+        seenIds[m[1]] = true;
+        quizLinks.push({
+          url: MOODLE_BASE + '/mod/quiz/view.php?id=' + m[1],
+          title: cleanText(anchors[i].textContent) || course.title
+        });
+      }
+      var limited = quizLinks.slice(0, MAX_QUIZZES_PER_COURSE);
+      return limited.reduce(function (p, q) {
+        return p.then(function () {
+          return fetchDoc(q.url).then(function (qDoc) {
+            var atts = parseQuizAttemptsFromDoc(qDoc, course.code, q.title);
+            for (var k = 0; k < atts.length; k++) results.push(atts[k]);
+          });
+        });
+      }, Promise.resolve()).then(function () {
+        if (results.length === 0 && overviewGrades[course.code]) results.push(overviewGrades[course.code]);
+        return results;
+      });
+    });
+  }
+
+  function runPool(items, concurrency, worker) {
+    var idx = 0;
+    var runners = [];
+    var count = Math.min(concurrency, items.length);
+    for (var r = 0; r < count; r++) {
+      runners.push((function loop() {
+        if (idx >= items.length) return Promise.resolve();
+        var cur = idx++;
+        return Promise.resolve().then(function () {
+          return worker(items[cur]);
+        }).catch(function () {}).then(loop);
+      })());
+    }
+    return Promise.all(runners);
+  }
+
+  function buildDestinationUrl(uid, en, user, courses, exams) {
+    var params = new URLSearchParams();
+    if (uid) params.set('uid', uid);
+    if (en) params.set('en', en);
+    if (user) params.set('user', user);
+
+    if (courses.length > 0) {
+      params.set('courses', JSON.stringify(courses.map(function (c) { return [c.code, c.title, c.id]; })));
+    }
+    var seen = {};
+    var dedup = [];
+    for (var i = 0; i < exams.length; i++) {
+      var ex = exams[i];
+      var key = normCode(ex.code) + '|' + cleanText(ex.quiz) + '|' + cleanText(ex.date) + '|' + cleanText(ex.grade);
+      if (seen[key]) continue;
+      seen[key] = true;
+      dedup.push(ex);
+    }
+    if (dedup.length > 0) {
+      var slice = dedup.slice();
+      params.set('exams', JSON.stringify(slice));
+      while (params.toString().length > MAX_HASH_LENGTH && slice.length > 10) {
+        slice = slice.slice(0, Math.floor(slice.length * 0.8));
+        params.set('exams', JSON.stringify(slice));
+      }
+    }
+    return EXAM_DASHBOARD_URL + '#' + params.toString();
+  }
+
+  function loadOverviewCache(uid) {
+    if (!uid) return null;
+    try {
+      var raw = JSON.parse(localStorage.getItem(OVERVIEW_CACHE_PREFIX + uid) || 'null');
+      return raw && typeof raw === 'object' ? raw : null;
+    } catch (_err) { return null; }
+  }
+
+  function saveOverviewCache(uid, overviewMap) {
+    if (!uid) return;
+    try {
+      var obj = {};
+      Object.keys(overviewMap).forEach(function (k) { obj[k] = cleanText(overviewMap[k].grade); });
+      localStorage.setItem(OVERVIEW_CACHE_PREFIX + uid, JSON.stringify(obj));
+    } catch (_err) {}
+  }
+
+  var overlay = createOverlay('กำลังดึงรายวิชาและผลสอบจาก Moodle...');
+  var courseMap = {};
+  var overviewGrades = {};
+  var profileEn = '';
+  var resolvedUser = info.user || '';
+  var savedEn = '';
+  try {
+    savedEn = (info.uid && sessionStorage.getItem(LAST_EN_PREFIX + info.uid)) || '';
+    if (!resolvedUser && info.uid) resolvedUser = sessionStorage.getItem(LAST_USER_PREFIX + info.uid) || '';
+  } catch (_err) {}
+
+  // Fast path if clicked directly on quiz review.php page
+  var directReview = /\/mod\/quiz\/review\.php$/i.test(location.pathname || '') ? parseReviewPageAttempt(document) : null;
+  if (directReview) {
+    overlay.update('อ่านคะแนนจากหน้าสรุปผลสอบแล้ว กำลังกลับไปหน้า UTL e-Learning...', 100);
+    location.replace(buildDestinationUrl(info.uid, savedEn, resolvedUser, [directReview.course], [directReview.exam]));
+    done();
+    return;
+  }
+
+  overlay.update('กำลังดึงรายวิชาที่ลงทะเบียนจาก Moodle...', 20);
+  collectCoursesFromDoc(document, courseMap, overviewGrades, { strict: true });
+
+  var jobs = [
+    { url: MOODLE_BASE + '/grade/report/overview/index.php', isOverview: true, strict: false },
+    { url: MOODLE_BASE + '/my/courses.php', strict: false }
+  ];
+  if (info.uid) {
+    jobs.unshift({
+      url: MOODLE_BASE + '/user/profile.php?id=' + encodeURIComponent(info.uid) + '&showallcourses=1',
+      isProfile: true,
+      strict: false
+    });
+  }
+
+  Promise.all(jobs.map(function (j) { return fetchDoc(j.url); })).then(function (docs) {
+    for (var i = 0; i < docs.length; i++) {
+      var doc = docs[i];
+      if (!doc) continue;
+      var job = jobs[i];
+      if (job.isProfile) {
+        profileEn = extractEnFromProfileDoc(doc);
+        var h1 = doc.querySelector('.page-header-headings h1, #page-header h1');
+        var pName = cleanText(h1 ? h1.textContent : '');
+        if (pName && !resolvedUser) resolvedUser = pName;
+      }
+      collectCoursesFromDoc(doc, courseMap, overviewGrades, {
+        strict: Boolean(job.strict),
+        isOverview: Boolean(job.isOverview)
+      });
+    }
+
+    var courses = Object.keys(courseMap).map(function (k) { return courseMap[k]; });
+    var prevOv = loadOverviewCache(info.uid);
+    var toFetch = courses.filter(function (c) {
+      var ov = overviewGrades[c.code];
+      if (!ov) return false;
+      if (!prevOv) return true;
+      return cleanText(prevOv[c.code] || '') !== cleanText(ov.grade);
+    });
+
+    var allExams = [];
+    var finishRedirect = function () {
+      saveOverviewCache(info.uid, overviewGrades);
+      var finalEn = profileEn || savedEn;
+      try {
+        if (info.uid && finalEn) sessionStorage.setItem(LAST_EN_PREFIX + info.uid, finalEn);
+        if (info.uid && resolvedUser) sessionStorage.setItem(LAST_USER_PREFIX + info.uid, resolvedUser);
+      } catch (_err) {}
+      overlay.update('เสร็จเรียบร้อย! กำลังเปิดหน้า UTL e-Learning...', 100);
+      var dest = buildDestinationUrl(info.uid, finalEn, resolvedUser, courses, allExams);
+      done();
+      location.replace(dest);
+    };
+
+    if (toFetch.length === 0) {
+      Object.keys(overviewGrades).forEach(function (k) { allExams.push(overviewGrades[k]); });
+      finishRedirect();
+      return;
+    }
+
+    var completed = 0;
+    overlay.update('พบ ' + courses.length + ' วิชา (กำลังดึงผลสอบ ' + toFetch.length + ' วิชา)...', 40);
+    runPool(toFetch, MAX_CONCURRENCY, function (course) {
+      return fetchCourseExams(course, overviewGrades).then(function (list) {
+        for (var j = 0; j < list.length; j++) allExams.push(list[j]);
+        completed++;
+        overlay.update('กำลังดึงผลสอบ... (' + completed + '/' + toFetch.length + ' วิชา)', 40 + (completed / toFetch.length) * 55);
+      });
+    }).then(finishRedirect);
+  }).catch(function () {
+    overlay.remove();
+    done();
+    showNotice('ไม่สามารถดึงข้อมูลจาก Moodle ได้', 'กรุณาลองกดรีเฟรชหน้า Moodle แล้วคลิกบุ๊กมาร์กอีกครั้งครับ');
+  });
+})();

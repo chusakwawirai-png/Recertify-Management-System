@@ -742,6 +742,46 @@ tbody tr.data-row:hover { background: var(--surface-2); }
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+/* Bookmarklet Installer Modal */
+.bml-drop {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 20px 16px; border-radius: var(--radius-md);
+  border: 1.5px dashed var(--indigo-border); background: var(--indigo-soft);
+  text-align: center; margin-bottom: 14px;
+}
+.bml-drag-link {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 20px; border-radius: 10px;
+  background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);
+  color: #fff; font-size: 14px; font-weight: 700; text-decoration: none;
+  cursor: grab; box-shadow: 0 8px 20px -8px rgba(79, 70, 229, 0.7);
+  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+.bml-drag-link:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -8px rgba(79, 70, 229, 0.8); }
+.bml-drag-link:active { cursor: grabbing; transform: translateY(0); }
+.bml-hint { font-size: 11.5px; color: var(--text-2); }
+.bml-steps { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.bml-step {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 9px 12px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--surface-2);
+  font-size: 12.5px; color: var(--text);
+}
+.bml-step-num {
+  width: 22px; height: 22px; border-radius: 999px; flex-shrink: 0;
+  background: var(--indigo); color: #fff; font-size: 11.5px; font-weight: 800;
+  display: grid; place-items: center;
+}
+.bml-code-box {
+  display: flex; gap: 8px; align-items: center;
+  padding: 8px 10px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--surface-2);
+}
+.bml-code-input {
+  flex: 1; min-width: 0; border: none; background: transparent; color: var(--text-2);
+  font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
@@ -766,6 +806,10 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     </div>
     <div class="header-actions">
       <span id="connLabel" class="conn-text">รอข้อมูลจาก Moodle</span>
+      <button id="openBookmarkletBtn" class="hdr-btn" type="button" title="ติดตั้งปุ่มดึงผลสอบแบบ Bookmarklet (ไม่ต้องใช้ Tampermonkey)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        Bookmarklet
+      </button>
       <button id="printBtn" class="hdr-btn" type="button" title="พิมพ์รายงาน">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
         พิมพ์
@@ -1039,6 +1083,50 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     <div class="modal-foot">
       <button id="bmRestoreBtn" class="btn" type="button">กู้คืนบล็อคเริ่มต้น</button>
       <span class="c-muted">ข้อมูลรายวิชาและประวัติเก่าจะไม่ถูกลบเมื่อซ่อนหรือลบบล็อค</span>
+    </div>
+  </div>
+</div>
+
+<div id="bookmarkletBg" class="modal-bg" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title">Bookmarklet · ดึงผลสอบโดยไม่ต้องลง Tampermonkey</div>
+        <div class="c-muted">เหมาะสำหรับเครื่องที่ถูกจำกัดสิทธิ์ไม่ให้ติดตั้ง Extension</div>
+      </div>
+      <button id="bookmarkletClose" class="btn" type="button">ปิด</button>
+    </div>
+    <div class="bml-drop">
+      <a id="bmlDragLink" class="bml-drag-link" href="#">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        UTL ดึงผลสอบ
+      </a>
+      <div class="bml-hint">ลากปุ่ม <b>UTL ดึงผลสอบ</b> ด้านบนไปวางบนแถบ Favorites / Bookmarks<br>(กด <b class="mono">Ctrl + Shift + B</b> เพื่อแสดงแถบบุ๊กมาร์ก)</div>
+    </div>
+    <div class="bml-steps">
+      <div class="bml-step">
+        <div class="bml-step-num">1</div>
+        <div>ลากปุ่มสีน้ำเงินไปวางบนแถบ Favorites/Bookmarks (ทำครั้งเดียวต่อเครื่อง)</div>
+      </div>
+      <div class="bml-step">
+        <div class="bml-step-num">2</div>
+        <div>กดปุ่ม <b>ไปที่ Moodle ↗</b> และเข้าสู่ระบบ Moodle ด้วยบัญชีพนักงานตามปกติ</div>
+      </div>
+      <div class="bml-step">
+        <div class="bml-step-num">3</div>
+        <div>คลิกบุ๊กมาร์ก <b>UTL ดึงผลสอบ</b> — ระบบจะดึงผลสอบทั้งหมดแล้วเด้งกลับมาหน้านี้ทันที</div>
+      </div>
+    </div>
+    <div class="bm-section" style="margin-bottom:0;">
+      <div class="bm-section-title">กรณีลากวางไม่ได้ (คัดลอกโค้ดไปวางเป็น URL ของบุ๊กมาร์กใหม่)</div>
+      <div class="bml-code-box">
+        <input id="bmlCodeInput" class="bml-code-input" type="text" readonly>
+        <button id="bmlCopyBtn" class="btn btn-primary btn-sm" type="button">คัดลอกโค้ด</button>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span class="c-muted">หากเครื่องติดตั้ง Extension ได้ สามารถใช้ Tampermonkey เพื่อเด้งอัตโนมัติ</span>
+      <a class="btn btn-sm" href="utl_moodle_exam_redirect.user.js" target="utl_userscript_dl">ไฟล์ Tampermonkey</a>
     </div>
   </div>
 </div>
@@ -1951,7 +2039,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
 
     const tbody = document.getElementById('tbody');
     if (filtered.length === 0) {
-      let msg = 'ไม่พบข้อมูลรายวิชา (เปิดผ่าน Tampermonkey จากหน้า Moodle เพื่อโหลดข้อมูลพนักงาน)';
+      let msg = 'ไม่พบข้อมูลรายวิชา (เปิดผ่าน Tampermonkey หรือกดปุ่ม "Bookmarklet" ด้านบน เพื่อดึงผลสอบจาก Moodle)';
       if (isCycleTab && byCat.length === 0) {
         msg = state.canEdit
           ? 'ยังไม่มีรายวิชาในบล็อค "' + activeBlock.label + '" — กดปุ่ม "+ เพิ่ม / จัดรายวิชา" ด้านบนเพื่อเลือกวิชาที่มีอยู่ของพนักงาน'
@@ -2472,6 +2560,43 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     render();
   };
   document.getElementById('printBtn').onclick = () => window.print();
+
+  // Bookmarklet installer modal (for computers without Tampermonkey)
+  function buildBookmarkletCode() {
+    const baseUrl = location.href.split('#')[0].split('?')[0];
+    const dirUrl = baseUrl.replace(/\/[^\/]*$/, '');
+    const scriptUrl = dirUrl + '/utl_moodle_bookmarklet.js';
+    return 'javascript:(function(){var s=document.createElement("script");' +
+      's.src=' + JSON.stringify(scriptUrl + '?v=') + '+Date.now();' +
+      's.setAttribute("data-utl-exam-url",' + JSON.stringify(baseUrl) + ');' +
+      's.onerror=function(){var d=document.createElement("div");' +
+      'd.style.cssText="position:fixed;top:16px;right:16px;z-index:2147483647;background:#dc2626;color:#fff;padding:12px 16px;border-radius:10px;font-family:sans-serif;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,0.3);";' +
+      'd.textContent="โหลดสคริปต์ดึงผลสอบไม่สำเร็จ (อาจถูกบล็อกโดยหน้าเว็บนี้)";document.body.appendChild(d);setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d);},4500);};' +
+      'document.body.appendChild(s);})();';
+  }
+  function openBookmarkletModal() {
+    const code = buildBookmarkletCode();
+    document.getElementById('bmlDragLink').setAttribute('href', code);
+    document.getElementById('bmlCodeInput').value = code;
+    document.getElementById('bookmarkletBg').classList.add('open');
+  }
+  document.getElementById('openBookmarkletBtn').onclick = () => openBookmarkletModal();
+  document.getElementById('bookmarkletClose').onclick = () => document.getElementById('bookmarkletBg').classList.remove('open');
+  document.getElementById('bookmarkletBg').onclick = (e) => { if (e.target.id === 'bookmarkletBg') e.target.classList.remove('open'); };
+  document.getElementById('bmlDragLink').onclick = (e) => {
+    e.preventDefault();
+    showToast('ให้ลากปุ่มนี้ไปวางบนแถบ Favorites/Bookmarks (อย่าคลิกตรงๆ ที่หน้านี้)');
+  };
+  document.getElementById('bmlCopyBtn').onclick = async () => {
+    const inp = document.getElementById('bmlCodeInput');
+    try {
+      await navigator.clipboard.writeText(inp.value);
+    } catch {
+      inp.select();
+      document.execCommand('copy');
+    }
+    showToast('คัดลอกโค้ด Bookmarklet เรียบร้อยแล้ว');
+  };
   // Banner auto-show & auto-hide helpers
   let bannerHideTimer = null;
   let bannerDoneTimer = null;
