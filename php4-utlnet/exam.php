@@ -2511,6 +2511,7 @@ html.dark .hist-recent-tag {
           document.getElementById('cycleArchiveBtn').onclick = () => openArchive(activeBlock.id);
         }
         document.getElementById('cycleHideBtn').onclick = () => toggleBlockHidden(activeBlock.id, true);
+        actEl.style.display = '';
         if (state.confirmBarDelete) {
           document.getElementById('cycleDelOkBtn').onclick = () => deleteBlock(activeBlock.id);
           document.getElementById('cycleDelCancelBtn').onclick = () => { state.confirmBarDelete = false; render(); };
@@ -2518,11 +2519,25 @@ html.dark .hist-recent-tag {
           document.getElementById('cycleDelBtn').onclick = () => { state.confirmBarDelete = true; render(); };
         }
       } else {
-        actEl.innerHTML = '<span class="c-muted">จัดการบล็อคและรายวิชาได้เฉพาะผู้ใช้ระดับ Admin, Editor หรือ User</span>';
+        actEl.innerHTML = '';
+        actEl.style.display = 'none';
       }
     } else {
       cycleBar.className = 'cycle-bar';
       certLinkEl.style.display = 'none';
+    }
+
+    const goMoodleBtn = document.getElementById('goMoodleBtn');
+    if (goMoodleBtn) {
+      const mParams = new URLSearchParams();
+      mParams.set('utl_exam_flow', '1');
+      const mId = empIdentity();
+      if (mId.en) mParams.set('en', mId.en);
+      if (mId.user && !looksLikeCourse(mId.user)) mParams.set('user', mId.user);
+      if (isCycleTab && activeBlock && byCat.length > 0 && byCat.length <= 30) {
+        mParams.set('priority', byCat.map((r) => normCode(r.code)).filter(Boolean).join(','));
+      }
+      goMoodleBtn.setAttribute('href', MOODLE_BASE + '/login/index.php#' + mParams.toString());
     }
 
     document.getElementById('stAll').textContent = 'ทั้งหมด (' + byCat.length + ')';

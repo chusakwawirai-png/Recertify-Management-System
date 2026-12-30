@@ -12,10 +12,15 @@
   var LAST_EN_PREFIX = 'utl_exam_last_en_';
   var LAST_USER_PREFIX = 'utl_exam_last_user_';
   var OVERVIEW_CACHE_PREFIX = 'utl_moodle_ov_v3_';
+  var FULL_CACHE_PREFIX = 'utl_moodle_full_v5_';
+  var QUIZ_MAP_CACHE_KEY = 'utl_moodle_quizmap_v5';
+  var FETCH_TIMEOUT_MS = 8000;
+  var STALE_CACHE_MS = 12 * 60 * 60 * 1000;
+  var EMPTY_QUIZ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
   var MAX_HASH_LENGTH = 180000;
-  var MAX_CONCURRENCY = 10;
-  var MAX_QUIZZES_PER_COURSE = 6;
-  var MAX_COURSES_FULL_FETCH = 80;
+  var MAX_CONCURRENCY = 6;
+  var MAX_QUIZZES_PER_COURSE = 4;
+  var MAX_ATTEMPTS_PER_COURSE_CACHE = 4;
   var MAX_ATTEMPTS_PER_COURSE_ON_TRIM = 3;
 
   // Guard against double-click while syncing
@@ -238,15 +243,25 @@
     };
   }
 
-  function fetchDoc(url) {
-    return fetch(url, { credentials: 'same-origin' })
+  function fetchDoc(url, timeoutMs) {
+    var ms = timeoutMs || FETCH_TIMEOUT_MS;
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ms) : null;
+    return fetch(url, {
+      credentials: 'same-origin',
+      signal: ctrl ? ctrl.signal : undefined
+    })
       .then(function (res) {
         if (!res.ok) return null;
         return res.text().then(function (html) {
           return new DOMParser().parseFromString(html, 'text/html');
         });
       })
-      .catch(function () { return null; });
+      .catch(function () { return null; })
+      .then(function (doc) {
+        if (timer) clearTimeout(timer);
+        return doc;
+      });
   }
 
   function addCourseCandidate(courseMap, id, rawTitle, strict) {
@@ -601,6 +616,35 @@
     };
   }
 
+  function loadQuizMapCache() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(QUIZ_MAP_CACHE_KEY) || 'null');
+      return raw && typeof raw === 'object' ? raw : {};
+    } catch (_err) { return {}; }
+  }
+
+  function saveQuizMapCache(mapObj) {
+    try { localStorage.setItem(QUIZ_MAP_CACHE_KEY, JSON.stringify(mapObj)); } catch (_err) {}
+  }
+
+  function loadFullCache(uid) {
+    if (!uid) return { overview: {}, attempts: {}, checkedAt: {} };
+    try {
+      var raw = JSON.parse(localStorage.getItem(FULL_CACHE_PREFIX + uid) || 'null');
+      if (!raw || typeof raw !== 'object') return { overview: {}, attempts: {}, checkedAt: {} };
+      return {
+        overview: raw.overview && typeof raw.overview === 'object' ? raw.overview : {},
+        attempts: raw.attempts && typeof raw.attempts === 'object' ? raw.attempts : {},
+        checkedAt: raw.checkedAt && typeof raw.checkedAt === 'object' ? raw.checkedAt : {}
+      };
+    } catch (_err) { return { overview: {}, attempts: {}, checkedAt: {} }; }
+  }
+
+  function saveFullCache(uid, cacheObj) {
+    if (!uid) return;
+    try { localStorage.setItem(FULL_CACHE_PREFIX + uid, JSON.stringify(cacheObj)); } catch (_err) {}
+  }
+
   function collectQuizLinksFromDoc(doc, courseTitle, seenIds, quizLinks) {
     if (!doc) return;
     var anchors = doc.querySelectorAll('a[href*="mod/quiz/view.php?id="]');
@@ -610,32 +654,74 @@
       if (!m || seenIds[m[1]]) continue;
       seenIds[m[1]] = true;
       quizLinks.push({
+        id: m[1],
         url: MOODLE_BASE + '/mod/quiz/view.php?id=' + m[1],
         title: cleanText(anchors[i].textContent) || courseTitle
       });
     }
   }
 
-  function fetchCourseExams(course, overviewGrades) {
+  function fetchCourseExams(course, overviewGrades, quizMapCache) {
     var results = [];
     var seenIds = {};
     var quizLinks = [];
-    return fetchDoc(MOODLE_BASE + '/mod/quiz/index.php?id=' + encodeURIComponent(course.id)).then(function (qIdxDoc) {
-      collectQuizLinksFromDoc(qIdxDoc, course.title, seenIds, quizLinks);
-      if (quizLinks.length > 0) return null;
-      return fetchDoc(MOODLE_BASE + '/course/view.php?id=' + encodeURIComponent(course.id)).then(function (courseDoc) {
-        collectQuizLinksFromDoc(courseDoc, course.title, seenIds, quizLinks);
-      });
-    }).then(function () {
-      var limited = quizLinks.slice(0, MAX_QUIZZES_PER_COURSE);
-      return limited.reduce(function (p, q) {
-        return p.then(function () {
-          return fetchDoc(q.url).then(function (qDoc) {
-            var atts = parseQuizAttemptsFromDoc(qDoc, course.code, q.title);
-            for (var k = 0; k < atts.length; k++) results.push(atts[k]);
-          });
+    var qMap = quizMapCache || null;
+    var cachedEntry = qMap && qMap[course.id];
+    var now = Date.now();
+    var usedCache = false;
+
+    if (cachedEntry && Array.isArray(cachedEntry.q)) {
+      if (cachedEntry.q.length === 0) {
+        if (now - (cachedEntry.t || 0) < EMPTY_QUIZ_TTL_MS) {
+          if (overviewGrades[course.code]) results.push(overviewGrades[course.code]);
+          return Promise.resolve(results);
+        }
+      } else {
+        quizLinks = cachedEntry.q.map(function (item) {
+          return {
+            id: String(item.id),
+            url: MOODLE_BASE + '/mod/quiz/view.php?id=' + item.id,
+            title: item.title || course.title
+          };
         });
-      }, Promise.resolve()).then(function () {
+        usedCache = true;
+      }
+    }
+
+    var loadQuizLinks = usedCache
+      ? Promise.resolve()
+      : fetchDoc(MOODLE_BASE + '/mod/quiz/index.php?id=' + encodeURIComponent(course.id)).then(function (qIdxDoc) {
+          if (qIdxDoc) {
+            collectQuizLinksFromDoc(qIdxDoc, course.title, seenIds, quizLinks);
+            return null;
+          }
+          return fetchDoc(MOODLE_BASE + '/course/view.php?id=' + encodeURIComponent(course.id)).then(function (courseDoc) {
+            collectQuizLinksFromDoc(courseDoc, course.title, seenIds, quizLinks);
+          });
+        }).then(function () {
+          if (qMap) {
+            qMap[course.id] = {
+              t: now,
+              q: quizLinks.slice(0, MAX_QUIZZES_PER_COURSE).map(function (q) { return { id: q.id, title: q.title }; })
+            };
+          }
+        });
+
+    return loadQuizLinks.then(function () {
+      var limited = quizLinks.slice(0, MAX_QUIZZES_PER_COURSE);
+      if (limited.length === 0) {
+        if (overviewGrades[course.code]) results.push(overviewGrades[course.code]);
+        return results;
+      }
+      return Promise.all(limited.map(function (q) { return fetchDoc(q.url); })).then(function (qDocs) {
+        var anyLoaded = false;
+        for (var i = 0; i < qDocs.length; i++) {
+          if (!qDocs[i]) continue;
+          anyLoaded = true;
+          var atts = parseQuizAttemptsFromDoc(qDocs[i], course.code, limited[i].title);
+          for (var k = 0; k < atts.length; k++) results.push(atts[k]);
+        }
+        if (usedCache && !anyLoaded && qMap) delete qMap[course.id];
         if (results.length === 0 && overviewGrades[course.code]) results.push(overviewGrades[course.code]);
         return results;
       });
@@ -781,19 +867,42 @@
     }
 
     var courses = Object.keys(courseMap).map(function (k) { return courseMap[k]; });
+    var fullCache = loadFullCache(info.uid);
+    var quizMapCache = loadQuizMapCache();
+    var now = Date.now();
     var toFetch = courses.filter(function (c) {
-      if (courses.length <= MAX_COURSES_FULL_FETCH) return true;
-      return Boolean(overviewGrades[c.code]);
+      var code = normCode(c.code);
+      var cachedAtts = fullCache.attempts[code];
+      if (!Array.isArray(cachedAtts)) return true;
+      var ov = overviewGrades[c.code];
+      var ovGrade = ov ? cleanText(ov.grade) : '';
+      var prevGrade = cleanText(fullCache.overview[code] || '');
+      if (ovGrade !== prevGrade) return true;
+      var lastCheck = Number(fullCache.checkedAt[code] || 0) || 0;
+      if (ovGrade && now - lastCheck > STALE_CACHE_MS) return true;
+      return false;
     });
 
     var allExams = [];
-    var fetchedCodesWithExams = {};
+    var fetchedCodes = {};
     var finishRedirect = function () {
-      Object.keys(overviewGrades).forEach(function (k) {
-        if (!fetchedCodesWithExams[normCode(k)]) {
-          allExams.push(overviewGrades[k]);
+      for (var ci = 0; ci < courses.length; ci++) {
+        var cc = normCode(courses[ci].code);
+        if (fetchedCodes[cc]) continue;
+        var cachedAtts = fullCache.attempts[cc];
+        if (Array.isArray(cachedAtts) && cachedAtts.length > 0) {
+          for (var ai = 0; ai < cachedAtts.length; ai++) allExams.push(cachedAtts[ai]);
+        } else if (overviewGrades[courses[ci].code]) {
+          allExams.push(overviewGrades[courses[ci].code]);
         }
+      }
+      var seenCode = {};
+      for (var si = 0; si < allExams.length; si++) seenCode[normCode(allExams[si].code)] = true;
+      Object.keys(overviewGrades).forEach(function (k) {
+        if (!seenCode[normCode(k)]) allExams.push(overviewGrades[k]);
       });
+      saveQuizMapCache(quizMapCache);
+      saveFullCache(info.uid, fullCache);
       saveOverviewCache(info.uid, overviewGrades);
       var finalEn = profileEn || savedEn;
       try {
@@ -812,15 +921,22 @@
     }
 
     var completed = 0;
-    overlay.update('พบ ' + courses.length + ' วิชา (กำลังดึงผลสอบ ' + toFetch.length + ' วิชา)...', 40);
+    var modeTxt = toFetch.length < courses.length ? ' (ซิงก์ด่วน ' + toFetch.length + '/' + courses.length + ' วิชา)' : ' (กำลังดึงผลสอบ ' + toFetch.length + ' วิชา)';
+    overlay.update('พบ ' + courses.length + ' วิชา' + modeTxt + '...', 35);
     runPool(toFetch, MAX_CONCURRENCY, function (course) {
-      return fetchCourseExams(course, overviewGrades).then(function (list) {
-        if (list.length > 0) {
-          fetchedCodesWithExams[normCode(course.code)] = true;
-          for (var j = 0; j < list.length; j++) allExams.push(list[j]);
-        }
+      var code = normCode(course.code);
+      return fetchCourseExams(course, overviewGrades, quizMapCache).then(function (list) {
+        fetchedCodes[code] = true;
+        var sortedLimited = list.slice().sort(function (a, b) {
+          return parseAttemptDateTs(b.date) - parseAttemptDateTs(a.date);
+        }).slice(0, MAX_ATTEMPTS_PER_COURSE_CACHE);
+        fullCache.attempts[code] = sortedLimited;
+        fullCache.checkedAt[code] = Date.now();
+        var ov = overviewGrades[course.code];
+        if (ov) fullCache.overview[code] = cleanText(ov.grade);
+        for (var j = 0; j < list.length; j++) allExams.push(list[j]);
         completed++;
-        overlay.update('กำลังดึงผลสอบ... (' + completed + '/' + toFetch.length + ' วิชา)', 40 + (completed / toFetch.length) * 55);
+        overlay.update('กำลังดึงผลสอบ... (' + completed + '/' + toFetch.length + ' วิชา)', 35 + (completed / toFetch.length) * 60);
       });
     }).then(finishRedirect);
   }).catch(function () {
