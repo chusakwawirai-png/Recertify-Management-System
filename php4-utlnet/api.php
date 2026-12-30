@@ -503,7 +503,7 @@ function api_default_menu_permissions() {
         'expire_exam' => array('admin', 'editor', 'user', 'viewer'),
         'expire_moodle_bat' => array('admin'),
         'logs' => array('admin', 'editor', 'user', 'viewer'),
-        'users' => array('admin', 'editor'),
+        'users' => array('admin', 'editor', 'user'),
         'company' => array('admin', 'editor', 'user', 'viewer'),
         'company_resigned' => array('admin')
     );
@@ -543,6 +543,9 @@ function api_filter_users_for_role($users, $role) {
     if ($role === 'admin' || !is_array($users)) {
         return $users;
     }
+    if ($role === 'viewer') {
+        return array();
+    }
     $out = array();
     foreach ($users as $uname => $u) {
         if ($uname === 'admin') {
@@ -550,6 +553,9 @@ function api_filter_users_for_role($users, $role) {
         }
         $u_role = (is_array($u) && isset($u['role']) && is_string($u['role'])) ? strtolower(trim($u['role'])) : '';
         if ($u_role === 'admin') {
+            continue;
+        }
+        if ($role === 'user' && $u_role !== 'viewer') {
             continue;
         }
         $out[$uname] = $u;
@@ -847,6 +853,11 @@ if ($action === 'employee_edit' && $method === 'POST') {
     }
     $emp['deleted'] = isset($old['deleted']) ? (bool)$old['deleted'] : false;
     $emp['hidden'] = isset($old['hidden']) ? (bool)$old['hidden'] : false;
+    if (isset($changes['expire'])) {
+        $emp['expireUpdatedAt'] = api_get_now_ms();
+    } else if (isset($old['expireUpdatedAt']) && is_numeric($old['expireUpdatedAt'])) {
+        $emp['expireUpdatedAt'] = (float)$old['expireUpdatedAt'];
+    }
     $db['employees'][$id] = $emp;
     $log = api_add_log($db, 'EDIT', $session['username'], array('employee' => $emp['name'], 'EN' => $emp['en']), $changes);
     api_save_db($db);
@@ -1011,18 +1022,18 @@ if ($action === 'logs_delete_month' && $method === 'POST') {
 
 if ($action === 'user_add' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin', 'editor'));
+    api_require_role($session, array('admin', 'editor', 'user'));
     $body = api_read_json_body();
     $username = isset($body['username']) && is_string($body['username']) ? trim($body['username']) : '';
     $password = isset($body['password']) && is_string($body['password']) ? $body['password'] : '';
-    $role = isset($body['role']) && is_string($body['role']) ? $body['role'] : '';
+    $role = isset($body['role']) && is_string($body['role']) ? trim($body['role']) : '';
     $fullName = isset($body['fullName']) && is_string($body['fullName']) ? trim($body['fullName']) : '';
     $profilePicture = api_sanitize_url(isset($body['profilePicture']) ? $body['profilePicture'] : '');
     if (!api_is_safe_username($username)) {
         api_send_error(400, 'Bad Request', 'Invalid username');
     }
     if ($session['role'] !== 'admin' && strtolower($username) === 'admin') {
-        api_send_error(403, 'Forbidden', 'Editor ไม่สามารถเพิ่มหรือแก้ไขบัญชี Admin ได้');
+        api_send_error(403, 'Forbidden', 'ไม่สามารถเพิ่มหรือแก้ไขบัญชี Admin ได้');
     }
     if (isset($db['users'][$username])) {
         api_send_error(409, 'Conflict', 'Username already exists');
@@ -1033,8 +1044,15 @@ if ($action === 'user_add' && $method === 'POST') {
     if (!api_is_valid_role($role)) {
         api_send_error(400, 'Bad Request', 'Invalid role');
     }
-    if ($session['role'] !== 'admin' && strtolower(trim($role)) === 'admin') {
+    $role_lower = strtolower($role);
+    if ($session['role'] === 'user' && $role_lower !== 'viewer') {
+        api_send_error(403, 'Forbidden', 'User สามารถเพิ่มได้เฉพาะบัญชีระดับ Viewer เท่านั้น');
+    }
+    if ($session['role'] === 'editor' && $role_lower === 'admin') {
         api_send_error(403, 'Forbidden', 'Editor ไม่สามารถเพิ่มผู้ใช้ระดับ Admin ได้');
+    }
+    if ($session['role'] === 'user') {
+        $role = 'viewer';
     }
     $salt = php4_random_hex(1);
     $db['users'][$username] = array(
@@ -2002,6 +2020,202 @@ if ($action === 'exam_plan_history_delete' && $method === 'POST') {
     api_save_db($db);
 
     api_send_json(array('ok' => true, 'plan' => api_normalize_exam_plan_out($rec), 'log' => $log), 200, 'OK');
+}
+
+function api_exam_cycle_to_certify($cycle, $cycle_label) {
+    $c = trim((string)$cycle);
+    if (strpos($c, 'cert_') === 0) {
+        $code = strtoupper(trim(substr($c, 5)));
+        if ($code !== '') {
+            return $code;
+        }
+    }
+    $lbl = strtoupper(trim((string)$cycle_label));
+    if ($c !== '6m' && $c !== '1y' && $c !== 'required' && $c !== 'general' && $lbl !== '' && preg_match('/^[A-Z0-9._-]{1,32}$/', $lbl)) {
+        return $lbl;
+    }
+    return '';
+}
+
+function api_compute_days_left($expire_str) {
+    $s = trim((string)$expire_str);
+    if ($s === '') {
+        return null;
+    }
+    $today = mktime(0, 0, 0, (int)date('n'), (int)date('j'), (int)date('Y'));
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $s, $m)) {
+        $exp_ts = mktime(0, 0, 0, (int)$m[2], (int)$m[3], (int)$m[1]);
+    } else {
+        $parsed = @strtotime($s);
+        if ($parsed === false || $parsed === -1) {
+            return null;
+        }
+        $exp_ts = mktime(0, 0, 0, (int)date('n', $parsed), (int)date('j', $parsed), (int)date('Y', $parsed));
+    }
+    return (int)round(($exp_ts - $today) / 86400);
+}
+
+function api_sort_pending_expire_items($a, $b) {
+    $da = isset($a['daysLeft']) && is_int($a['daysLeft']) ? $a['daysLeft'] : 999999;
+    $db = isset($b['daysLeft']) && is_int($b['daysLeft']) ? $b['daysLeft'] : 999999;
+    if ($da !== $db) {
+        return ($da < $db) ? -1 : 1;
+    }
+    $pa = isset($a['passedAt']) ? (float)$a['passedAt'] : 0;
+    $pb = isset($b['passedAt']) ? (float)$b['passedAt'] : 0;
+    if ($pa === $pb) {
+        return 0;
+    }
+    return ($pa > $pb) ? -1 : 1;
+}
+
+if ($action === 'exam_passed_pending') {
+    $session = api_require_auth($db);
+    $menu_perms = api_sanitize_menu_permissions(isset($db['menuPermissions']) ? $db['menuPermissions'] : null);
+    $allowed_emp_roles = isset($menu_perms['employees']) && is_array($menu_perms['employees']) ? $menu_perms['employees'] : array('admin', 'editor', 'user', 'viewer');
+    if (!in_array($session['role'], $allowed_emp_roles, true)) {
+        api_send_error(403, 'Forbidden', 'คุณไม่มีสิทธิ์ดูข้อมูลพนักงาน');
+    }
+
+    $emp_by_en = array();
+    if (isset($db['employees']) && is_array($db['employees'])) {
+        foreach ($db['employees'] as $emp_id => $emp) {
+            if (!is_array($emp)) {
+                continue;
+            }
+            if (!empty($emp['deleted']) || !empty($emp['hidden'])) {
+                continue;
+            }
+            $raw_en = isset($emp['en']) ? $emp['en'] : (isset($emp['EN']) ? $emp['EN'] : '');
+            $norm_en = api_norm_exam_en($raw_en);
+            if ($norm_en === '') {
+                continue;
+            }
+            $cert = strtoupper(trim(isset($emp['recertify']) ? (string)$emp['recertify'] : ''));
+            if (!isset($emp_by_en[$norm_en])) {
+                $emp_by_en[$norm_en] = array();
+            }
+            $emp_by_en[$norm_en][] = array(
+                'id' => (string)$emp_id,
+                'emp' => $emp,
+                'certify' => $cert
+            );
+        }
+    }
+
+    $plans = api_load_exam_plans();
+    $best_by_emp_id = array();
+    foreach ($plans['byEmployee'] as $pk => $rec) {
+        if (!is_array($rec) || !isset($rec['history']) || !is_array($rec['history']) || count($rec['history']) === 0) {
+            continue;
+        }
+        $norm_en = api_norm_exam_en(isset($rec['en']) ? $rec['en'] : '');
+        if ($norm_en === '' || !isset($emp_by_en[$norm_en])) {
+            continue;
+        }
+        $latest_by_cycle = array();
+        $h_count = count($rec['history']);
+        for ($hi = 0; $hi < $h_count; $hi++) {
+            $h = $rec['history'][$hi];
+            if (!is_array($h)) {
+                continue;
+            }
+            $cyc = isset($h['cycle']) ? trim((string)$h['cycle']) : '';
+            if ($cyc === '') {
+                $cyc = '_default';
+            }
+            $h_saved = isset($h['savedAt']) && is_numeric($h['savedAt']) ? (float)$h['savedAt'] : 0;
+            $h_edited = isset($h['editedAt']) && is_numeric($h['editedAt']) ? (float)$h['editedAt'] : 0;
+            $h_ts = ($h_edited > $h_saved) ? $h_edited : $h_saved;
+            if (!isset($latest_by_cycle[$cyc]) || $h_ts > $latest_by_cycle[$cyc]['ts']) {
+                $latest_by_cycle[$cyc] = array('ts' => $h_ts, 'entry' => $h);
+            }
+        }
+        foreach ($latest_by_cycle as $cyc => $wrap) {
+            $h = $wrap['entry'];
+            $passed_at = $wrap['ts'];
+            $total = 0;
+            $passed = 0;
+            $failed = 0;
+            $not_taken = 0;
+            if (isset($h['summary']) && is_array($h['summary'])) {
+                $total = isset($h['summary']['total']) ? (int)$h['summary']['total'] : 0;
+                $passed = isset($h['summary']['passed']) ? (int)$h['summary']['passed'] : 0;
+                $failed = isset($h['summary']['failed']) ? (int)$h['summary']['failed'] : 0;
+                $not_taken = isset($h['summary']['notTaken']) ? (int)$h['summary']['notTaken'] : 0;
+            } else if (isset($h['courses']) && is_array($h['courses'])) {
+                $total = count($h['courses']);
+                for ($ci = 0; $ci < $total; $ci++) {
+                    $c_row = $h['courses'][$ci];
+                    $st = (is_array($c_row) && isset($c_row['status'])) ? (string)$c_row['status'] : 'not_taken';
+                    if ($st === 'passed') {
+                        $passed++;
+                    } else if ($st === 'failed') {
+                        $failed++;
+                    } else {
+                        $not_taken++;
+                    }
+                }
+            }
+            if ($total <= 0 || $passed !== $total || $failed !== 0 || $not_taken !== 0) {
+                continue;
+            }
+            $cycle_label = isset($h['cycleLabel']) ? (string)$h['cycleLabel'] : '';
+            $cert_code = api_exam_cycle_to_certify($cyc, $cycle_label);
+            $candidates = $emp_by_en[$norm_en];
+            for ($ei = 0; $ei < count($candidates); $ei++) {
+                $cand = $candidates[$ei];
+                if ($cert_code !== '' && $cand['certify'] !== $cert_code) {
+                    continue;
+                }
+                $emp = $cand['emp'];
+                $exp_updated = (isset($emp['expireUpdatedAt']) && is_numeric($emp['expireUpdatedAt'])) ? (float)$emp['expireUpdatedAt'] : 0;
+                if ($exp_updated > 0 && $exp_updated >= $passed_at) {
+                    continue;
+                }
+                $eid = $cand['id'];
+                if (isset($best_by_emp_id[$eid]) && $best_by_emp_id[$eid]['passedAt'] >= $passed_at) {
+                    continue;
+                }
+                $expire_val = isset($emp['expire']) ? (string)$emp['expire'] : '';
+                $days_left = api_compute_days_left($expire_val);
+                $status_val = 'Active';
+                if ($days_left !== null) {
+                    if ($days_left < 0) {
+                        $status_val = 'Expired';
+                    } else if ($days_left <= 30) {
+                        $status_val = 'Expiring Soon';
+                    }
+                }
+                $best_by_emp_id[$eid] = array(
+                    'empId' => $eid,
+                    'en' => isset($emp['en']) ? (string)$emp['en'] : (isset($emp['EN']) ? (string)$emp['EN'] : $norm_en),
+                    'name' => isset($emp['name']) ? (string)$emp['name'] : '',
+                    'picture' => isset($emp['picture']) ? (string)$emp['picture'] : '',
+                    'site' => isset($emp['site']) ? (string)$emp['site'] : '',
+                    'line' => isset($emp['line']) ? (string)$emp['line'] : (isset($emp['Line']) ? (string)$emp['Line'] : ''),
+                    'position' => isset($emp['position']) ? (string)$emp['position'] : '',
+                    'supervisor' => isset($emp['supervisor']) ? (string)$emp['supervisor'] : '',
+                    'recertify' => $cand['certify'],
+                    'expire' => $expire_val,
+                    'daysLeft' => $days_left,
+                    'status' => $status_val,
+                    'cycle' => $cyc,
+                    'cycleLabel' => $cycle_label !== '' ? $cycle_label : $cand['certify'],
+                    'roundLabel' => isset($h['roundLabel']) ? (string)$h['roundLabel'] : '',
+                    'passed' => $passed,
+                    'total' => $total,
+                    'passedAt' => $passed_at,
+                    'savedBy' => isset($h['savedBy']) ? (string)$h['savedBy'] : '',
+                    'historyId' => isset($h['id']) ? (string)$h['id'] : ''
+                );
+            }
+        }
+    }
+
+    $items = array_values($best_by_emp_id);
+    usort($items, 'api_sort_pending_expire_items');
+    api_send_json(array('ok' => true, 'count' => count($items), 'items' => $items), 200, 'OK');
 }
 
 api_send_error(404, 'Not Found', 'Unknown API action');

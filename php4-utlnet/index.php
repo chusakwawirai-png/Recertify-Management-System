@@ -5516,6 +5516,169 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             box-shadow: 0 6px 16px rgba(79, 70, 229, 0.36);
         }
 
+        /* Employees Page: Pending Expire Update Button & Modal */
+        .pending-expire-btn {
+            background: linear-gradient(135deg, #0f766e 0%, #059669 100%);
+            color: #fff;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.42rem;
+            white-space: nowrap;
+            box-shadow: 0 4px 12px rgba(5, 150, 105, 0.24);
+            position: relative;
+        }
+
+        .pending-expire-btn:hover {
+            background: linear-gradient(135deg, #0d9488 0%, #047857 100%);
+            box-shadow: 0 6px 16px rgba(5, 150, 105, 0.36);
+        }
+
+        .pending-expire-btn.has-items {
+            background: linear-gradient(135deg, #d97706 0%, #ea580c 100%);
+            box-shadow: 0 4px 14px rgba(217, 119, 6, 0.34);
+        }
+
+        .pending-expire-btn.has-items:hover {
+            background: linear-gradient(135deg, #b45309 0%, #c2410c 100%);
+            box-shadow: 0 6px 18px rgba(217, 119, 6, 0.46);
+        }
+
+        .pending-expire-count {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 22px;
+            height: 20px;
+            padding: 0 6px;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.24);
+            color: #fff;
+            line-height: 1;
+        }
+
+        .pending-expire-btn.has-items .pending-expire-count {
+            background: #fff;
+            color: #c2410c;
+        }
+
+        .pending-expire-row-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.22rem;
+            margin-top: 0.22rem;
+            padding: 0.14rem 0.45rem;
+            border-radius: 999px;
+            font-size: 0.68rem;
+            font-weight: 700;
+            background: #fef3c7;
+            color: #b45309;
+            border: 1px solid #fcd34d;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .pending-expire-row-tag:hover {
+            background: #fde68a;
+            color: #92400e;
+        }
+
+        #pendingExpireModal {
+            z-index: 1140;
+        }
+
+        #pendingExpireModal .modal-content {
+            max-width: 1100px;
+            width: 95%;
+            max-height: 90vh;
+            padding: 0;
+            border-radius: 20px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            border: none;
+            box-shadow: 0 30px 80px rgba(15, 23, 42, 0.38);
+            animation: modalPopIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        .pending-expire-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.85rem 1.25rem;
+            background: #fffbeb;
+            border-bottom: 1px solid #fde68a;
+            flex-wrap: wrap;
+        }
+
+        .pending-expire-search {
+            flex: 1;
+            min-width: 220px;
+            max-width: 360px;
+            padding: 0.5rem 0.85rem;
+            border-radius: 10px;
+            border: 1px solid #fcd34d;
+            background: #fff;
+            font-size: 0.88rem;
+            color: #1e293b;
+        }
+
+        .pending-expire-search:focus {
+            outline: none;
+            border-color: #d97706;
+            box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.14);
+        }
+
+        .pending-expire-body {
+            padding: 1rem 1.25rem;
+            overflow-y: auto;
+            flex: 1;
+            background: #f8fafc;
+        }
+
+        .pending-expire-empty {
+            padding: 3rem 1rem;
+            text-align: center;
+            color: #64748b;
+            font-size: 0.95rem;
+            background: #fff;
+            border-radius: 14px;
+            border: 1px dashed #cbd5e1;
+        }
+
+        .pending-expire-pass-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.2rem 0.55rem;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #86efac;
+            white-space: nowrap;
+        }
+
+        .pending-expire-update-btn {
+            background: linear-gradient(135deg, #d97706 0%, #ea580c 100%);
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            padding: 0.42rem 0.78rem;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            box-shadow: 0 2px 8px rgba(217, 119, 6, 0.26);
+        }
+
+        .pending-expire-update-btn:hover {
+            background: linear-gradient(135deg, #b45309 0%, #c2410c 100%);
+        }
+
         #allEditHistoryModal {
             z-index: 1150;
         }
@@ -8729,6 +8892,11 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                     <div class="card-header">
                         <h2 class="card-title">Employee Management</h2>
                         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                            <button type="button" id="pendingExpireBtn" class="btn pending-expire-btn" onclick="openPendingExpireModal()" title="ตรวจสอบพนักงานที่สอบผ่านครบทุกรายวิชาในหน้า UTL e-Learning และรออัปเดต Expire Date">
+                                <span>✓</span>
+                                <span>รออัปเดตวันหมดอายุ</span>
+                                <span id="pendingExpireCount" class="pending-expire-count">0</span>
+                            </button>
                             <button type="button" id="allEditHistoryBtn" class="btn emp-page-history-btn" onclick="openAllEditHistoryModal()" title="ดูประวัติการแก้ไขพนักงานทั้งหมด">
                                 <span>🕘</span>
                                 <span>ประวัติการแก้ไข</span>
@@ -9847,6 +10015,38 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             <div class="emp-hist-footer">
                 <div id="allHistPagination" class="all-hist-pagination"></div>
                 <button type="button" class="company-action-btn" onclick="closeAllEditHistoryModal()">ปิด</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pending Expire Date Update Modal -->
+    <div id="pendingExpireModal" class="modal">
+        <div class="modal-content">
+            <div class="emp-hist-topbar">
+                <div class="emp-hist-head">
+                    <div class="emp-hist-avatar-fb" aria-hidden="true" style="background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%); color: #fff;">✓</div>
+                    <div style="min-width: 0;">
+                        <h3 class="emp-hist-title">
+                            <span>พนักงานที่สอบผ่านครบ · รออัปเดตวันหมดอายุ</span>
+                            <span id="pendingExpireModalBadge" class="ce-modal-badge recert">0 คน</span>
+                        </h3>
+                        <div class="emp-hist-sub">แสดงพนักงานที่ผลสอบรอบล่าสุดใน UTL e-Learning ผ่านครบ 100% และยังไม่ได้อัปเดต Expire Date (เมื่ออัปเดตแล้วรายชื่อจะหายไปอัตโนมัติ)</div>
+                    </div>
+                </div>
+                <button type="button" class="ce-modal-close" onclick="closePendingExpireModal()" aria-label="Close">&times;</button>
+            </div>
+            <div class="pending-expire-toolbar">
+                <input type="text" id="pendingExpireSearchInput" class="pending-expire-search" placeholder="ค้นหา EN, ชื่อ, Site, Line หรือประเภท Certify..." oninput="onPendingExpireSearchInput(this.value)">
+                <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                    <span id="pendingExpireSummaryText" style="font-size: 0.84rem; font-weight: 600; color: #92400e;"></span>
+                    <button type="button" id="pendingExpireRefreshBtn" class="btn btn-secondary btn-sm" onclick="refreshPendingExpireList()">↻ รีเฟรช</button>
+                </div>
+            </div>
+            <div class="pending-expire-body">
+                <div id="pendingExpireListWrap"></div>
+            </div>
+            <div class="emp-hist-footer" style="justify-content: flex-end;">
+                <button type="button" class="company-action-btn" onclick="closePendingExpireModal()">ปิด</button>
             </div>
         </div>
     </div>
