@@ -974,6 +974,24 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   .table-wrap { overflow: visible; }
 }
 body.is-viewer .viewer-hidden { display: none !important; }
+.hist-recent-tag {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(14, 165, 233, 0.12);
+  color: #0369a1;
+  border: 1px solid rgba(14, 165, 233, 0.25);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+html.dark .hist-recent-tag {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.35);
+}
 </style>
 </head>
 <body class="is-viewer">
@@ -1479,6 +1497,15 @@ body.is-viewer .viewer-hidden { display: none !important; }
         return new Date(y, idx, parseInt(m[1], 10), h, min).getTime();
       }
     }
+    const num = s.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+    if (num) {
+      let y = parseInt(num[3], 10); if (y >= 2400) y -= 543;
+      const mo = parseInt(num[2], 10) - 1;
+      const da = parseInt(num[1], 10);
+      if (mo >= 0 && mo <= 11 && da >= 1 && da <= 31) {
+        return new Date(y, mo, da, h, min).getTime();
+      }
+    }
     return 0;
   }
 
@@ -1812,6 +1839,48 @@ body.is-viewer .viewer-hidden { display: none !important; }
     return 'general';
   }
 
+  const RECENT_HISTORY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+  function buildRecentHistoryMap() {
+    const out = {};
+    const histList = (state.plan && Array.isArray(state.plan.history)) ? state.plan.history : [];
+    if (!histList.length) return out;
+    const now = Date.now();
+    histList.forEach((h) => {
+      if (!h || !Array.isArray(h.courses)) return;
+      const savedAt = Number(h.savedAt || 0) || 0;
+      const roundLabel = String(h.roundLabel || h.cycleLabel || '').trim();
+      h.courses.forEach((c) => {
+        if (!c) return;
+        const code = normCode(c.code);
+        if (!code) return;
+        const st = String(c.status || 'not_taken');
+        if (st !== 'passed' && st !== 'failed') return;
+        const dateStr = String(c.displayDate || '').trim();
+        if (!dateStr || dateStr === '-') return;
+        const examTs = parseDateTs(dateStr);
+        if (!examTs) return;
+        const ageMs = now - examTs;
+        if (ageMs > RECENT_HISTORY_WINDOW_MS || ageMs < -86400000) return;
+        const prev = out[code];
+        if (!prev || examTs > prev.examTs || (examTs === prev.examTs && savedAt > prev.savedAt)) {
+          out[code] = {
+            status: st,
+            scorePercent: (typeof c.scorePercent === 'number' && !isNaN(c.scorePercent)) ? c.scorePercent : null,
+            scoreRaw: String(c.scoreRaw || '-'),
+            displayDate: dateStr,
+            title: String(c.title || ''),
+            url: String(c.url || ''),
+            examTs,
+            savedAt,
+            roundLabel
+          };
+        }
+      });
+    });
+    return out;
+  }
+
   function buildRows() {
     const { payload, cats } = state;
     const byCode = {};
@@ -1820,6 +1889,8 @@ body.is-viewer .viewer-hidden { display: none !important; }
       if (!byCode[c]) byCode[c] = [];
       byCode[c].push({ ...ex, idx, percent: parseGrade(ex.grade), ts: parseDateTs(ex.date), isLatest: false });
     });
+
+    const recentHistByCode = buildRecentHistoryMap();
 
     const activeObj = (state.plan && state.plan.active && typeof state.plan.active === 'object') ? state.plan.active : {};
     const planMetaByCode = {};
@@ -1842,23 +1913,47 @@ body.is-viewer .viewer-hidden { display: none !important; }
         if (a.ts && b.ts && a.ts !== b.ts) return b.ts - a.ts;
         return b.idx - a.idx;
       });
-      const latest = attempts[0] || null;
-      if (latest) latest.isLatest = true;
+      const histHit = recentHistByCode[code] || null;
+      let latest = attempts[0] || null;
+      let fromHistory = false;
+      let historyRoundLabel = '';
+
+      if (histHit && (!latest || (histHit.examTs > (latest.ts || 0)))) {
+        const histAttempt = {
+          quiz: histHit.title || code,
+          grade: histHit.scoreRaw || '-',
+          percent: histHit.scorePercent,
+          date: histHit.displayDate,
+          ts: histHit.examTs,
+          idx: -1,
+          isLatest: true,
+          fromHistory: true,
+          roundLabel: histHit.roundLabel
+        };
+        attempts.unshift(histAttempt);
+        latest = histAttempt;
+        fromHistory = true;
+        historyRoundLabel = histHit.roundLabel;
+      } else if (latest) {
+        latest.isLatest = true;
+      }
 
       const scorePercent = latest ? latest.percent : null;
       const status = attempts.length === 0
         ? 'not_taken'
-        : (scorePercent != null && scorePercent >= PASSING_SCORE ? 'passed' : 'failed');
+        : (fromHistory && (histHit.status === 'passed' || histHit.status === 'failed')
+          ? histHit.status
+          : (scorePercent != null && scorePercent >= PASSING_SCORE ? 'passed' : 'failed'));
 
       const category = (cats[code] === 'required' || cats[code] === 'general') ? cats[code] : defaultCat(code);
-      const title = payload.titles[code] || (meta && meta.t) || (savedMeta && savedMeta.title) || (latest && latest.quiz ? stripCodePrefix(latest.quiz, code) : '') || ('รายวิชา ' + code);
-      const courseUrl = payload.urls[code] || (savedMeta && savedMeta.url) || (meta && meta.id ? MOODLE_BASE + '/course/view.php?id=' + meta.id : '') || (MOODLE_BASE + '/course/search.php?search=' + encodeURIComponent(code));
+      const title = payload.titles[code] || (meta && meta.t) || (savedMeta && savedMeta.title) || (histHit && histHit.title) || (latest && latest.quiz ? stripCodePrefix(latest.quiz, code) : '') || ('รายวิชา ' + code);
+      const courseUrl = payload.urls[code] || (savedMeta && savedMeta.url) || (histHit && histHit.url) || (meta && meta.id ? MOODLE_BASE + '/course/view.php?id=' + meta.id : '') || (MOODLE_BASE + '/course/search.php?search=' + encodeURIComponent(code));
       return {
         code, title, category, status,
         scorePercent,
         scoreRaw: latest ? latest.grade : '-',
         displayDate: latest && String(latest.date || '').trim() ? latest.date : '-',
-        attempts, courseUrl
+        attempts, courseUrl, fromHistory, historyRoundLabel
       };
     }).sort((a, b) => (a.category === b.category ? a.code.localeCompare(b.code) : (a.category === 'required' ? -1 : 1)));
   }
@@ -2261,7 +2356,9 @@ body.is-viewer .viewer-hidden { display: none !important; }
       cycleBar.className = 'cycle-bar open ' + barCls;
       const kindSub = activeBlock.kind === 'certify' ? 'Certify' : (activeBlock.kind === 'cycle' ? 'รอบสอบ' : 'หมวดหมู่');
       document.getElementById('cycleBarTitle').innerHTML = '<span>' + esc(activeBlock.label) + '</span><span style="font-weight:500;font-size:11.5px;color:var(--muted);">· ' + kindSub + ' · ' + byCat.length + ' วิชา</span>';
-      document.getElementById('cycleBarMeta').textContent = 'ผ่าน ' + cPass + ' · ไม่ผ่าน ' + cFail + ' · ยังไม่สอบ ' + cWait + upd;
+      const cHist = byCat.filter((r) => r.fromHistory).length;
+      const histNote = cHist > 0 ? (' · ดึงผลสอบล่าสุดภายใน 1 เดือนจากประวัติ ' + cHist + ' วิชา') : '';
+      document.getElementById('cycleBarMeta').textContent = 'ผ่าน ' + cPass + ' · ไม่ผ่าน ' + cFail + ' · ยังไม่สอบ ' + cWait + upd + histNote;
 
       if (activeBlock.kind === 'certify' && activeBlock.certifyCode) {
         const rec = employeeCertRecordFor(activeBlock.certifyCode);
@@ -2388,7 +2485,7 @@ body.is-viewer .viewer-hidden { display: none !important; }
         '<td class="mono" style="font-weight:700;font-size:12px;">' + esc(r.code) + '</td>' +
         '<td><div class="course-title-cell"><a class="course-link" href="' + esc(r.courseUrl) + '">' + esc(r.title) + '</a></div></td>' +
         '<td>' + catCellHtml + '</td>' +
-        '<td class="tnum" style="font-size:12px;color:var(--muted);">' + esc(r.displayDate) + '</td>' +
+        '<td class="tnum" style="font-size:12px;color:var(--muted);">' + esc(r.displayDate) + (r.fromHistory ? '<span class="hist-recent-tag" title="อัปเดตจากประวัติการสอบภายใน 1 เดือน' + (r.historyRoundLabel ? ' (' + esc(r.historyRoundLabel) + ')' : '') + '">≤1ด.</span>' : '') + '</td>' +
         '<td style="text-align:right;">' + scoreHtml + '</td>' +
         '<td><span class="status-txt ' + r.status + '">' + stLabel + '</span></td>' +
         '<td><div class="actions">' + act + '</div></td>' +
@@ -2840,7 +2937,7 @@ body.is-viewer .viewer-hidden { display: none !important; }
       const cls = a.isLatest ? (passed ? 'latest-pass' : 'latest-fail') : '';
       return '<div class="attempt-item ' + cls + '">' +
         '<div>' +
-          '<div style="font-weight:700;">ครั้งที่ ' + (r.attempts.length - i) + (a.isLatest ? ' · ครั้งล่าสุด (ใช้ตัดสิน)' : '') + '</div>' +
+          '<div style="font-weight:700;">ครั้งที่ ' + (r.attempts.length - i) + (a.isLatest ? ' · ครั้งล่าสุด (ใช้ตัดสิน)' : '') + (a.fromHistory ? ' · จากประวัติ' + (a.roundLabel ? ' (' + esc(a.roundLabel) + ')' : '') : '') + '</div>' +
           '<div class="c-muted">' + esc(a.date || '-') + '</div>' +
         '</div>' +
         '<div style="text-align:right;">' +

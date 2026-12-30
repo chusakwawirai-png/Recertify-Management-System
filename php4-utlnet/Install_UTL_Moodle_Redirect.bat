@@ -22,7 +22,7 @@ if not exist "%EXT_DIR%" (
     exit /b 1
 )
 
-echo [1/4] Writing extension files...
+echo [1/5] Writing extension files...
 > "%TMP_MANIFEST_B64%" (
 echo ewogICJtYW5pZmVzdF92ZXJzaW9uIjogMywKICAibmFtZSI6ICJVVEwgTW9vZGxlIEV4YW0gUmVk
 echo aXJlY3QiLAogICJ2ZXJzaW9uIjogIjIuMy4wIiwKICAiZGVzY3JpcHRpb24iOiAiQXV0by1jb2xs
@@ -730,8 +730,10 @@ echo uJzguKXguKrguK3guJrguIjguLLguIEgTW9vZGxlLi4uJywKICB9KTsKfSkoKTsK
 )
 
 set "DECODE_OK=0"
+set "HAS_PS=0"
 where powershell >nul 2>&1
 if %errorlevel%==0 (
+    set "HAS_PS=1"
     powershell -NoProfile -ExecutionPolicy Bypass -Command "$m=[IO.File]::ReadAllText($env:TMP_MANIFEST_B64)-replace'\s','';[IO.File]::WriteAllBytes((Join-Path $env:EXT_DIR 'manifest.json'),[Convert]::FromBase64String($m));$c=[IO.File]::ReadAllText($env:TMP_CONTENT_B64)-replace'\s','';[IO.File]::WriteAllBytes((Join-Path $env:EXT_DIR 'content.js'),[Convert]::FromBase64String($c))" >nul 2>&1
     if exist "%EXT_DIR%\content.js" if exist "%EXT_DIR%\manifest.json" set "DECODE_OK=1"
 )
@@ -764,12 +766,21 @@ if not "%ACTUAL_BYTES%"=="%EXPECTED_BYTES%" (
 )
 
 echo.
-echo [2/4] Copying extension folder path to Clipboard...
+echo [2/5] Copying extension folder path to Clipboard...
 <nul set /p="%EXT_DIR%"| clip >nul 2>&1
 echo       Folder: %EXT_DIR%
 
 echo.
-echo [3/4] Checking installed browser...
+echo [3/5] Creating quick-access shortcut on Desktop...
+if "%HAS_PS%"=="1" (
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=[Environment]::GetFolderPath('Desktop');$ws=New-Object -ComObject WScript.Shell;$s=$ws.CreateShortcut((Join-Path $d 'UTL-Moodle-Extension.lnk'));$s.TargetPath=$env:EXT_DIR;$s.Save()" >nul 2>&1
+    if exist "%USERPROFILE%\Desktop\UTL-Moodle-Extension.lnk" echo       Created: Desktop\UTL-Moodle-Extension.lnk
+) else (
+    echo       Skipped shortcut (PowerShell not found).
+)
+
+echo.
+echo [4/5] Checking installed browser...
 set "HAS_BROWSER=0"
 if exist "%ProgramFiles%\Google\Chrome\Application\chrome.exe" (
     echo       Found: Google Chrome
@@ -791,7 +802,7 @@ if exist "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" (
 if "%HAS_BROWSER%"=="0" echo       (Browser path not in default location - still works manually)
 
 echo.
-echo [4/4] Opening extension folder...
+echo [5/5] Opening extension folder...
 start "" explorer "%EXT_DIR%"
 
 echo.
@@ -802,8 +813,10 @@ echo   1. Open address bar and go to:
 echo        Chrome : chrome://extensions
 echo        Edge   : edge://extensions
 echo   2. Turn ON  [Developer mode]  (top-right in Chrome / left in Edge)
-echo   3. Click    [Load unpacked]   then press  Ctrl+V  then  Enter
-echo      (or drag the opened folder onto the Extensions page)
+echo   3. Click    [Load unpacked]   then do EITHER:
+echo        - Press Ctrl+V then click [Select Folder]
+echo        - OR click [Desktop] -> double-click [UTL-Moodle-Extension]
+echo          then click [Select Folder]
 echo.
 echo   NOTE: Do NOT delete this folder while using the extension:
 echo         %EXT_DIR%
