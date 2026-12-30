@@ -5589,12 +5589,12 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         }
 
         #pendingExpireModal .modal-content {
-            max-width: 1100px;
+            max-width: 1120px;
             width: 95%;
             max-height: 90vh;
             padding: 0;
             border-radius: 20px;
-            overflow: hidden;
+            overflow: visible;
             display: flex;
             flex-direction: column;
             border: none;
@@ -5602,40 +5602,78 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             animation: modalPopIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
 
-        .pending-expire-toolbar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.75rem;
-            padding: 0.85rem 1.25rem;
-            background: #fffbeb;
-            border-bottom: 1px solid #fde68a;
-            flex-wrap: wrap;
+        #pendingExpireModal .emp-hist-topbar {
+            border-radius: 20px 20px 0 0;
         }
 
-        .pending-expire-search {
-            flex: 1;
-            min-width: 220px;
-            max-width: 360px;
-            padding: 0.5rem 0.85rem;
-            border-radius: 10px;
-            border: 1px solid #fcd34d;
-            background: #fff;
-            font-size: 0.88rem;
-            color: #1e293b;
-        }
-
-        .pending-expire-search:focus {
-            outline: none;
-            border-color: #d97706;
-            box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.14);
+        #pendingExpireModal .emp-hist-footer {
+            border-radius: 0 0 20px 20px;
         }
 
         .pending-expire-body {
-            padding: 1rem 1.25rem;
+            padding: 0.9rem 1.2rem 1rem;
             overflow-y: auto;
             flex: 1;
             background: #f8fafc;
+        }
+
+        .pending-expire-table-wrap {
+            background: #ffffff;
+            border-radius: 14px;
+            border: 1px solid #cbd5e1;
+            overflow: auto;
+            max-height: 52vh;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+        }
+
+        .pending-expire-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 0;
+            background: #ffffff;
+        }
+
+        .pending-expire-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: linear-gradient(135deg, #4338ca 0%, #6366f1 100%) !important;
+            color: #ffffff !important;
+            font-size: 0.76rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            text-align: center;
+            padding: 0.74rem 0.65rem;
+            border-bottom: 2px solid #3730a3;
+            border-right: 1px solid rgba(255, 255, 255, 0.16);
+            white-space: nowrap;
+            text-shadow: 0 1px 1px rgba(15, 23, 42, 0.25);
+        }
+
+        .pending-expire-table thead th:last-child {
+            border-right: none;
+        }
+
+        .pending-expire-table tbody td {
+            color: #1e293b;
+            font-size: 0.84rem;
+            padding: 0.68rem 0.65rem;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: center;
+            vertical-align: middle;
+        }
+
+        .pending-expire-table tbody tr:nth-child(even) td {
+            background: #f8fafc;
+        }
+
+        .pending-expire-table tbody tr:hover td {
+            background: #fffbeb;
+        }
+
+        .pending-expire-table tbody tr:last-child td {
+            border-bottom: none;
         }
 
         .pending-expire-empty {
@@ -10035,14 +10073,125 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 </div>
                 <button type="button" class="ce-modal-close" onclick="closePendingExpireModal()" aria-label="Close">&times;</button>
             </div>
-            <div class="pending-expire-toolbar">
-                <input type="text" id="pendingExpireSearchInput" class="pending-expire-search" placeholder="ค้นหา EN, ชื่อ, Site, Line หรือประเภท Certify..." oninput="onPendingExpireSearchInput(this.value)">
-                <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                    <span id="pendingExpireSummaryText" style="font-size: 0.84rem; font-weight: 600; color: #92400e;"></span>
-                    <button type="button" id="pendingExpireRefreshBtn" class="btn btn-secondary btn-sm" onclick="refreshPendingExpireList()">↻ รีเฟรช</button>
+            <div class="all-hist-filters">
+                <div class="all-hist-filter-grid">
+                    <div class="all-hist-filter-group">
+                        <label>Supervisor</label>
+                        <select id="pendingExpireSupervisorFilter" multiple style="display: none;"></select>
+                        <div class="multi-dropdown" data-multi-id="pendingExpireSupervisorFilter" data-placeholder="All Supervisors" data-searchable="true">
+                            <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                <span class="multi-dropdown-label">All Supervisors</span>
+                                <span class="multi-dropdown-arrow">&#9662;</span>
+                            </button>
+                            <div class="multi-dropdown-menu">
+                                <div class="multi-dropdown-search-wrap">
+                                    <input type="text" class="multi-dropdown-search" placeholder="Search supervisor...">
+                                </div>
+                                <div class="multi-dropdown-actions">
+                                    <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                    <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                </div>
+                                <div class="multi-dropdown-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="all-hist-filter-group">
+                        <label>Expire Year</label>
+                        <select id="pendingExpireExpireYearFilter" multiple style="display: none;"></select>
+                        <div class="multi-dropdown" data-multi-id="pendingExpireExpireYearFilter" data-placeholder="All Years">
+                            <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                <span class="multi-dropdown-label">All Years</span>
+                                <span class="multi-dropdown-arrow">&#9662;</span>
+                            </button>
+                            <div class="multi-dropdown-menu">
+                                <div class="multi-dropdown-actions">
+                                    <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                    <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                </div>
+                                <div class="multi-dropdown-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="all-hist-filter-group">
+                        <label>Expire Month</label>
+                        <select id="pendingExpireExpireMonthFilter" multiple style="display: none;">
+                            <option value="1">Jan</option>
+                            <option value="2">Feb</option>
+                            <option value="3">Mar</option>
+                            <option value="4">Apr</option>
+                            <option value="5">May</option>
+                            <option value="6">Jun</option>
+                            <option value="7">Jul</option>
+                            <option value="8">Aug</option>
+                            <option value="9">Sep</option>
+                            <option value="10">Oct</option>
+                            <option value="11">Nov</option>
+                            <option value="12">Dec</option>
+                        </select>
+                        <div class="multi-dropdown" data-multi-id="pendingExpireExpireMonthFilter" data-placeholder="All Months">
+                            <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                <span class="multi-dropdown-label">All Months</span>
+                                <span class="multi-dropdown-arrow">&#9662;</span>
+                            </button>
+                            <div class="multi-dropdown-menu">
+                                <div class="multi-dropdown-actions">
+                                    <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                    <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                </div>
+                                <div class="multi-dropdown-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="all-hist-filter-group">
+                        <label>Line</label>
+                        <select id="pendingExpireLineFilter" multiple style="display: none;"></select>
+                        <div class="multi-dropdown" data-multi-id="pendingExpireLineFilter" data-placeholder="All Lines" data-searchable="true">
+                            <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                <span class="multi-dropdown-label">All Lines</span>
+                                <span class="multi-dropdown-arrow">&#9662;</span>
+                            </button>
+                            <div class="multi-dropdown-menu">
+                                <div class="multi-dropdown-search-wrap">
+                                    <input type="text" class="multi-dropdown-search" placeholder="Search line...">
+                                </div>
+                                <div class="multi-dropdown-actions">
+                                    <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                    <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                </div>
+                                <div class="multi-dropdown-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="all-hist-filter-group">
+                        <label>Site</label>
+                        <select id="pendingExpireSiteFilter" multiple style="display: none;"></select>
+                        <div class="multi-dropdown" data-multi-id="pendingExpireSiteFilter" data-placeholder="All Sites">
+                            <button type="button" class="multi-dropdown-toggle" aria-expanded="false">
+                                <span class="multi-dropdown-label">All Sites</span>
+                                <span class="multi-dropdown-arrow">&#9662;</span>
+                            </button>
+                            <div class="multi-dropdown-menu">
+                                <div class="multi-dropdown-actions">
+                                    <button type="button" class="multi-dropdown-action" data-md-action="all">เลือกทั้งหมด</button>
+                                    <button type="button" class="multi-dropdown-action" data-md-action="clear">ล้าง</button>
+                                </div>
+                                <div class="multi-dropdown-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="all-hist-toolbar-row">
+                    <div class="all-hist-search-wrap">
+                        <input type="text" id="pendingExpireSearchInput" class="all-hist-search" placeholder="ค้นหา EN, ชื่อพนักงาน, Supervisor, Line, Site หรือประเภท Certify..." oninput="onPendingExpireSearchInput(this.value)" autocomplete="off">
+                    </div>
+                    <div class="all-hist-actions-right">
+                        <button type="button" id="pendingExpireRefreshBtn" class="btn btn-secondary btn-sm" onclick="refreshPendingExpireList()">↻ รีเฟรช</button>
+                        <button type="button" id="pendingExpireClearBtn" class="all-hist-clear-btn" onclick="clearPendingExpireFilters()">ล้างตัวกรอง</button>
+                    </div>
                 </div>
             </div>
             <div class="pending-expire-body">
+                <div id="pendingExpireSummaryText" class="all-hist-summary-bar"></div>
                 <div id="pendingExpireListWrap"></div>
             </div>
             <div class="emp-hist-footer" style="justify-content: flex-end;">

@@ -2906,35 +2906,106 @@
     if (btn) btn.classList.toggle("has-items", count > 0);
     if (modalBadge) modalBadge.textContent = count + " คน";
   }
+  var PENDING_EXP_FILTER_IDS = [
+    "pendingExpireSupervisorFilter",
+    "pendingExpireExpireYearFilter",
+    "pendingExpireExpireMonthFilter",
+    "pendingExpireLineFilter",
+    "pendingExpireSiteFilter"
+  ];
+  function getPendingExpireItemLinked(item) {
+    const emp = item && item.empId && employees ? employees[item.empId] : null;
+    const sup = emp ? (ceGetLinkedSupervisor(emp) || item.supervisor || "") : (item && item.supervisor ? item.supervisor : "");
+    const line = emp ? (emp.line || emp.Line || item.line || "") : (item && item.line ? item.line : "");
+    const site = emp ? (emp.site || item.site || "") : (item && item.site ? item.site : "");
+    const expire = emp ? (emp.expire || item.expire || "") : (item && item.expire ? item.expire : "");
+    return { sup, line, site, expire };
+  }
+  function populatePendingExpireFilterOptions() {
+    const sups = [];
+    const expYears = [];
+    const lines = [];
+    const sites = [];
+    pendingExpireItems.forEach((item) => {
+      if (!item) return;
+      const info = getPendingExpireItemLinked(item);
+      const ey = parseExpireYearStr(info.expire);
+      if (info.sup) sups.push(info.sup);
+      if (ey) expYears.push(ey);
+      if (info.line) lines.push(info.line);
+      if (info.site) sites.push(info.site);
+    });
+    setAllHistSelectOptions("pendingExpireSupervisorFilter", sups);
+    setAllHistSelectOptions("pendingExpireExpireYearFilter", expYears, (a, b) => Number(b) - Number(a));
+    setAllHistSelectOptions("pendingExpireLineFilter", lines);
+    setAllHistSelectOptions("pendingExpireSiteFilter", sites);
+    syncMultiDropdown("pendingExpireExpireMonthFilter");
+  }
+  function clearPendingExpireFilters() {
+    PENDING_EXP_FILTER_IDS.forEach((id) => {
+      const sel = optEl(id);
+      if (sel) {
+        Array.from(sel.options).forEach((o) => {
+          o.selected = false;
+        });
+      }
+      const searchIn = document.querySelector(`.multi-dropdown[data-multi-id="${id}"] .multi-dropdown-search`);
+      if (searchIn) searchIn.value = "";
+      syncMultiDropdown(id);
+    });
+    pendingExpireSearchQuery = "";
+    const searchEl = optEl("pendingExpireSearchInput");
+    if (searchEl) searchEl.value = "";
+    renderPendingExpireTable();
+  }
   function renderPendingExpireTable() {
     const wrap = optEl("pendingExpireListWrap");
     const summaryEl = optEl("pendingExpireSummaryText");
+    const modalBadge = optEl("pendingExpireModalBadge");
     if (!wrap) return;
     if (pendingExpireLoading && pendingExpireItems.length === 0) {
       wrap.innerHTML = `<div class="pending-expire-empty">กำลังตรวจสอบสถานะการสอบล่าสุดจาก UTL e-Learning...</div>`;
-      if (summaryEl) summaryEl.textContent = "";
+      if (summaryEl) summaryEl.innerHTML = "";
       return;
     }
+    const selSups = getAllHistMultiValues("pendingExpireSupervisorFilter").map((v) => v.toLowerCase());
+    const selYears = getAllHistMultiValues("pendingExpireExpireYearFilter");
+    const selMonths = getAllHistMultiValues("pendingExpireExpireMonthFilter");
+    const selLines = getAllHistMultiValues("pendingExpireLineFilter").map((v) => v.toLowerCase());
+    const selSites = getAllHistMultiValues("pendingExpireSiteFilter").map((v) => v.toLowerCase());
     const q = pendingExpireSearchQuery.trim().toLowerCase();
     const filtered = pendingExpireItems.filter((item) => {
-      if (!q) return true;
-      const hay = [item.en, item.name, item.site, item.line, item.recertify, item.cycleLabel, item.position, item.supervisor]
-        .map((x) => String(x || "").toLowerCase()).join(" ");
-      return hay.indexOf(q) >= 0;
+      const info = getPendingExpireItemLinked(item);
+      const ey = parseExpireYearStr(info.expire);
+      const em = parseExpireMonthStr(info.expire);
+      if (selSups.length > 0 && !selSups.includes(String(info.sup || "").trim().toLowerCase())) return false;
+      if (selYears.length > 0 && !selYears.includes(ey)) return false;
+      if (selMonths.length > 0 && !selMonths.includes(em)) return false;
+      if (selLines.length > 0 && !selLines.includes(String(info.line || "").trim().toLowerCase())) return false;
+      if (selSites.length > 0 && !selSites.includes(String(info.site || "").trim().toLowerCase())) return false;
+      if (q) {
+        const hay = [item.en, item.name, info.site, info.line, info.sup, item.recertify, item.cycleLabel, item.position]
+          .map((x) => String(x || "").toLowerCase()).join(" ");
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
     });
+    if (modalBadge) modalBadge.textContent = `${filtered.length} คน`;
     if (summaryEl) {
-      summaryEl.textContent = q
+      const leftText = filtered.length > 0
         ? `แสดง ${filtered.length} จาก ${pendingExpireItems.length} คน`
-        : `พบ ${pendingExpireItems.length} คน รออัปเดตวันหมดอายุ`;
+        : (pendingExpireItems.length === 0 ? "ไม่มีรายการรออัปเดต" : "ไม่พบรายการที่ตรงกับตัวกรอง");
+      summaryEl.innerHTML = `<span>${escapeHtml(leftText)}</span><span>ทั้งหมดที่สอบผ่านครบ: ${pendingExpireItems.length} คน</span>`;
     }
     if (filtered.length === 0) {
-      wrap.innerHTML = `<div class="pending-expire-empty">${pendingExpireItems.length === 0 ? "🎉 ไม่มีพนักงานที่สอบผ่านครบและรออัปเดตวันหมดอายุในขณะนี้" : "ไม่พบรายชื่อที่ตรงกับคำค้นหา"}</div>`;
+      wrap.innerHTML = `<div class="pending-expire-empty">${pendingExpireItems.length === 0 ? "🎉 ไม่มีพนักงานที่สอบผ่านครบและรออัปเดตวันหมดอายุในขณะนี้" : "ไม่พบรายชื่อที่ตรงกับเงื่อนไขที่เลือก ลองล้างหรือเปลี่ยนตัวกรองด้านบน"}</div>`;
       return;
     }
     const canEditEmp = hasPermission("edit_employee");
     const rowsHtml = filtered.map((item) => {
+      const info = getPendingExpireItemLinked(item);
       const photoUrl = sanitizeImageUrl(item.picture, DEFAULT_AVATAR_SM);
-      const localDaysLeft = calculateDaysLeft(item.expire);
+      const localDaysLeft = calculateDaysLeft(info.expire);
       const daysVal = Number.isNaN(localDaysLeft) ? (typeof item.daysLeft === "number" ? item.daysLeft : "-") : localDaysLeft;
       const statusText = typeof daysVal === "number" ? getStatus(daysVal) : (item.status || "-");
       const statusClass = String(statusText).toLowerCase().replace(" ", "-");
@@ -2946,18 +3017,18 @@
       return `<tr>
         <td><img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(item.name || item.en)}" class="employee-photo" referrerpolicy="no-referrer"></td>
         <td><strong>${escapeHtml(item.en || "-")}</strong></td>
-        <td>${escapeHtml(item.name || "-")}</td>
-        <td><div>${escapeHtml(item.site || "-")}</div><div style="font-size:0.76rem;color:#64748b;">${escapeHtml(item.line || "-")}</div></td>
+        <td style="text-align:left;"><div style="font-weight:600;color:#0f172a;">${escapeHtml(item.name || "-")}</div>${info.sup ? `<div style="font-size:0.72rem;color:#64748b;margin-top:2px;">Sup: ${escapeHtml(info.sup)}</div>` : ""}</td>
+        <td><div style="font-weight:600;">${escapeHtml(info.site || "-")}</div><div style="font-size:0.75rem;color:#64748b;">${escapeHtml(info.line || "-")}</div></td>
         <td><span class="${getRecertifyClass(cycleBadge)}">${escapeHtml(cycleBadge)}</span></td>
         <td><span class="pending-expire-pass-pill">✓ ${escapeHtml(String(item.passed))}/${escapeHtml(String(item.total))} (100%)</span>${item.roundLabel ? `<div style="font-size:0.72rem;color:#64748b;margin-top:2px;">${escapeHtml(item.roundLabel)}</div>` : ""}</td>
         <td style="font-size:0.8rem;color:#475569;white-space:nowrap;">${escapeHtml(passedWhen)}</td>
-        <td style="white-space:nowrap;">${escapeHtml(formatDate(item.expire))}</td>
+        <td style="white-space:nowrap;font-weight:600;">${escapeHtml(formatDate(info.expire))}</td>
         <td><span class="status-badge status-${escapeHtml(statusClass)}">${escapeHtml(statusText)}</span><div style="font-size:0.72rem;color:#64748b;margin-top:2px;">${typeof daysVal === "number" ? `${daysVal} วัน` : "-"}</div></td>
         <td>${actionHtml}</td>
       </tr>`;
     }).join("");
-    wrap.innerHTML = `<div class="table-container" style="background:#fff;border-radius:14px;border:1px solid #e2e8f0;overflow-x:auto;">
-      <table class="table" style="margin:0;">
+    wrap.innerHTML = `<div class="pending-expire-table-wrap">
+      <table class="pending-expire-table">
         <thead>
           <tr>
             <th>PHOTO</th>
@@ -2999,6 +3070,7 @@
     } finally {
       pendingExpireLoading = false;
       updatePendingExpireBadge();
+      populatePendingExpireFilterOptions();
       const modal = optEl("pendingExpireModal");
       if (modal && modal.classList.contains("active")) {
         renderPendingExpireTable();
@@ -3012,11 +3084,13 @@
   function openPendingExpireModal() {
     const modal = optEl("pendingExpireModal");
     if (!modal) return;
+    populatePendingExpireFilterOptions();
     modal.classList.add("active");
     renderPendingExpireTable();
     void loadPendingExpireList();
   }
   function closePendingExpireModal() {
+    closeAllMultiDropdowns();
     const modal = optEl("pendingExpireModal");
     if (modal) modal.classList.remove("active");
   }
@@ -4569,6 +4643,7 @@
       closePendingExpireModal,
       onPendingExpireSearchInput,
       refreshPendingExpireList,
+      clearPendingExpireFilters,
       openPendingExpireEdit,
       clearEmployeeForm,
       updateRecertificationType,
@@ -4622,6 +4697,14 @@
         if (e.target === pendingExpireModalEl) closePendingExpireModal();
       });
     }
+    PENDING_EXP_FILTER_IDS.forEach((id) => {
+      const sel = optEl(id);
+      if (sel) {
+        sel.addEventListener("change", () => {
+          renderPendingExpireTable();
+        });
+      }
+    });
     ["allHistSupervisorFilter", "allHistExpireYearFilter", "allHistExpireMonthFilter", "allHistLineFilter", "allHistSiteFilter"].forEach((id) => {
       const sel = optEl(id);
       if (sel) {
