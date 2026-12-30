@@ -112,6 +112,19 @@
         options: { ...options, method: "GET" }
       };
     }
+    if (url === "/api/company-employees/resigned" || url.indexOf("/api/company-employees/resigned?") === 0) {
+      const qs = url.indexOf("?") >= 0 ? url.slice(url.indexOf("?") + 1) : "";
+      return {
+        url: "company_employees_api.php?action=resigned_list" + (qs ? "&" + qs : ""),
+        options: { ...options, method: "GET" }
+      };
+    }
+    if (url === "/api/company-employees/resigned/delete" && method === "POST") {
+      return {
+        url: "company_employees_api.php?action=resigned_delete",
+        options: { ...options, method: "POST" }
+      };
+    }
     if (url === "/api/company-employees/lookup" || url.indexOf("/api/company-employees/lookup?") === 0) {
       const qs = url.indexOf("?") >= 0 ? url.slice(url.indexOf("?") + 1) : "";
       return {
@@ -242,7 +255,8 @@
     { key: "company", icon: "🏢", label: "Company Employees", desc: "ฐานข้อมูลพนักงานบริษัท" }
   ];
   var FEATURE_PERM_META = [
-    { key: "expire_exam", icon: "📝", label: "Exam (Expiring Certifications)", desc: "แสดงคอลัมน์และปุ่มเข้าสอบ Exam ในหน้า Expiring Certifications" }
+    { key: "expire_exam", icon: "📝", label: "Exam (Expiring Certifications)", desc: "แสดงคอลัมน์และปุ่มเข้าสอบ Exam ในหน้า Expiring Certifications" },
+    { key: "company_resigned", icon: "🚪", label: "พนักงานออก (Current Employee)", desc: "แสดงปุ่มตรวจสอบและลบประวัติพนักงานที่ออกจากบริษัทในหน้า Current Employee" }
   ];
   var ALL_PERM_META = MENU_PAGE_META.concat(FEATURE_PERM_META);
   var MENU_ROLE_ORDER = ["admin", "editor", "user", "viewer"];
@@ -253,7 +267,8 @@
     expire_exam: ["admin", "editor", "user", "viewer"],
     logs: ["admin", "editor", "user", "viewer"],
     users: ["admin", "editor"],
-    company: ["admin", "editor", "user", "viewer"]
+    company: ["admin", "editor", "user", "viewer"],
+    company_resigned: ["admin"]
   };
   var menuPermissions = sanitizeMenuPermissions(DEFAULT_MENU_PERMISSIONS);
   var menuPermDraft = null;
@@ -269,6 +284,7 @@
       }
     });
     if (out.users.indexOf("admin") < 0) out.users.unshift("admin");
+    if (out.company_resigned.indexOf("admin") < 0) out.company_resigned.unshift("admin");
     return out;
   }
   function isPageAllowedForRole(pageName, role) {
@@ -349,13 +365,18 @@
     document.querySelectorAll("#expire th.expire-exam-col").forEach((th) => {
       th.style.display = canSeeExpireExam ? "" : "none";
     });
+    const canSeeCompanyResigned = isFeatureAllowedForRole("company_resigned", currentUserRole);
+    const resignedBtn = optEl("companyResignedBtn");
+    if (resignedBtn) {
+      resignedBtn.style.display = canSeeCompanyResigned ? "" : "none";
+    }
     window.requestAnimationFrame(() => updateNavTabIndicator(true));
   }
   function renderMenuPermRow(m) {
     const rolesForPage = menuPermDraft[m.key] || [];
     const cells = MENU_ROLE_ORDER.map((r) => {
       const checked = rolesForPage.indexOf(r) >= 0;
-      const locked = m.key === "users" && r === "admin";
+      const locked = (m.key === "users" || m.key === "company_resigned") && r === "admin";
       return `<td>
           <label class="menu-perm-switch" title="${escapeHtml(m.label)} - ${escapeHtml(r)}${locked ? " (ล็อกไว้เพื่อความปลอดภัย)" : ""}">
             <input type="checkbox" data-menu-perm-page="${escapeHtml(m.key)}" data-menu-perm-role="${escapeHtml(r)}"${checked ? " checked" : ""}${locked ? " disabled" : ""}>
@@ -363,7 +384,7 @@
           </label>
         </td>`;
     }).join("");
-    const lockBadge = m.key === "users" ? `<span class="menu-perm-lock-hint">Admin ล็อกไว้</span>` : "";
+    const lockBadge = (m.key === "users" || m.key === "company_resigned") ? `<span class="menu-perm-lock-hint">Admin ล็อกไว้</span>` : "";
     return `<tr>
         <td class="menu-perm-page-cell">
           <div class="menu-perm-page-name"><span>${m.icon}</span><span>${escapeHtml(m.label)}</span>${lockBadge}</div>
@@ -389,7 +410,7 @@
         const idx = list.indexOf(role);
         if (inp.checked && idx < 0) list.push(role);
         else if (!inp.checked && idx >= 0) list.splice(idx, 1);
-        if (page === "users" && list.indexOf("admin") < 0) list.unshift("admin");
+        if ((page === "users" || page === "company_resigned") && list.indexOf("admin") < 0) list.unshift("admin");
         menuPermDraft[page] = MENU_ROLE_ORDER.filter((rk) => list.indexOf(rk) >= 0);
       });
     });
@@ -6030,6 +6051,9 @@
       if (rcBadge && data.recertifyCount !== void 0) {
         rcBadge.textContent = `${ceFormatNumber(data.recertifyCount)} คน`;
       }
+      if (data.resignedAccess) {
+        updateCompanyResignedBadge(Number(data.resignedCount || 0));
+      }
       if (exportBtn) exportBtn.disabled = companyTotalRows <= 0;
       if (ceMergeCompanyRowsIntoPosMap(companyRows)) {
         populateDropdowns();
@@ -6048,6 +6072,191 @@
       }
     } finally {
       if (seq === companyFetchSeq) companyLoading = false;
+    }
+  }
+  var companyResignedHistory = [];
+  var companyResignedSearch = "";
+  var companyResignedFilter = "all";
+  var companyResignedSelectedIds = new Set();
+  var companyResignedFilteredIds = [];
+  function updateCompanyResignedBadge(count) {
+    const badge = optEl("companyResignedBadge");
+    if (!badge) return;
+    const n = Number(count || 0);
+    badge.textContent = n > 999 ? "999+" : String(n);
+    badge.style.display = n > 0 ? "inline-flex" : "none";
+  }
+  function updateCompanyResignedButtons() {
+    const selBtn = optEl("companyResignedDeleteSelBtn");
+    if (selBtn) {
+      const n = companyResignedSelectedIds.size;
+      selBtn.disabled = n === 0;
+      selBtn.textContent = `🗑️ ลบที่เลือก (${n})`;
+    }
+    const clearBtn = optEl("companyResignedClearAllBtn");
+    if (clearBtn) {
+      clearBtn.disabled = companyResignedHistory.length === 0;
+    }
+    const selAll = optEl("companyResignedSelectAll");
+    if (selAll) {
+      const checkedCount = companyResignedFilteredIds.filter((id) => companyResignedSelectedIds.has(id)).length;
+      selAll.checked = companyResignedFilteredIds.length > 0 && checkedCount === companyResignedFilteredIds.length;
+      selAll.indeterminate = checkedCount > 0 && checkedCount < companyResignedFilteredIds.length;
+    }
+  }
+  function renderCompanyResignedTable() {
+    const tbody = optEl("companyResignedBody");
+    const summaryEl = optEl("companyResignedSummary");
+    if (!tbody) return;
+    const q = companyResignedSearch.trim().toLowerCase();
+    const filtered = companyResignedHistory.filter((item) => {
+      if (companyResignedFilter === "cert" && !item.inRecertify) return false;
+      if (companyResignedFilter === "rejoined" && !item.rejoined) return false;
+      if (q) {
+        const hay = [
+          item.en, item.name, item.thaiName, item.dept, item.group, item.position, item.supervisor, item.certify
+        ].map((v) => String(v || "").toLowerCase()).join(" ");
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+    companyResignedFilteredIds = filtered.map((x) => String(x.id || "")).filter(Boolean);
+    if (summaryEl) {
+      summaryEl.textContent = `แสดง ${filtered.length} จาก ${companyResignedHistory.length} รายการ`;
+    }
+    if (filtered.length === 0) {
+      const msg = companyResignedHistory.length === 0
+        ? "ยังไม่พบประวัติพนักงานที่ออกจากบริษัท"
+        : "ไม่พบรายการที่ตรงกับเงื่อนไขการค้นหา";
+      tbody.innerHTML = `<tr><td colspan="10" class="resigned-empty">${escapeHtml(msg)}</td></tr>`;
+      updateCompanyResignedButtons();
+      return;
+    }
+    tbody.innerHTML = filtered.map((item) => {
+      const id = String(item.id || "");
+      const en = String(item.en || "-");
+      const name = String(item.name || "-");
+      const thaiName = String(item.thaiName || "");
+      const picUrl = sanitizeImageUrl(item.picture || "", DEFAULT_AVATAR_SM);
+      const checked = companyResignedSelectedIds.has(id);
+      const certHtml = item.inRecertify
+        ? `<span class="company-certify-badge">${escapeHtml(item.certify || "Cert")}</span>${item.expireDate ? `<div style="font-size:0.72rem;color:#64748b;margin-top:2px;">${escapeHtml(item.expireDate)}</div>` : ""}`
+        : `<span style="color:#94a3b8;">-</span>`;
+      const statusHtml = item.rejoined
+        ? `<span class="resigned-status-pill is-rejoined">✓ กลับมาแล้ว</span><div style="font-size:0.72rem;color:#64748b;margin-top:2px;">ออก: ${escapeHtml(item.leftDetectedAt || "-")}</div>${item.rejoinedAt ? `<div style="font-size:0.7rem;color:#166534;">กลับ: ${escapeHtml(item.rejoinedAt)}</div>` : ""}`
+        : `<span class="resigned-status-pill is-left">ออกแล้ว</span><div style="font-size:0.72rem;color:#64748b;margin-top:2px;">${escapeHtml(item.leftDetectedAt || "-")}</div>`;
+      return `<tr>
+        <td><input type="checkbox" class="user-row-check" data-resigned-check="${escapeHtml(id)}"${checked ? " checked" : ""}></td>
+        <td><img src="${escapeHtml(picUrl)}" alt="${escapeHtml(name)}" class="employee-photo" referrerpolicy="no-referrer" style="width:34px;height:34px;object-fit:cover;"></td>
+        <td style="font-weight:700;color:#4338ca;">${escapeHtml(en)}</td>
+        <td><div style="font-weight:600;">${escapeHtml(name)}</div>${thaiName ? `<div style="font-size:0.74rem;color:#64748b;">${escapeHtml(thaiName)}</div>` : ""}</td>
+        <td><div>${escapeHtml(item.dept || "-")}</div><div style="font-size:0.73rem;color:#64748b;">${escapeHtml(item.group || "")}</div></td>
+        <td><div>${escapeHtml(item.position || "-")}</div><div style="font-size:0.73rem;color:#64748b;">${escapeHtml(item.supervisor || "")}</div></td>
+        <td style="white-space:nowrap;">${escapeHtml(item.doh || "-")}</td>
+        <td>${certHtml}</td>
+        <td>${statusHtml}</td>
+        <td><button type="button" class="btn btn-danger btn-sm" data-resigned-del="${escapeHtml(id)}">ลบ</button></td>
+      </tr>`;
+    }).join("");
+    tbody.querySelectorAll("input[data-resigned-check]").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        const id = cb.getAttribute("data-resigned-check") || "";
+        if (!id) return;
+        if (cb.checked) companyResignedSelectedIds.add(id);
+        else companyResignedSelectedIds.delete(id);
+        updateCompanyResignedButtons();
+      });
+    });
+    tbody.querySelectorAll("button[data-resigned-del]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-resigned-del") || "";
+        if (!id) return;
+        const found = companyResignedHistory.find((x) => String(x.id || "") === id);
+        const label = found ? `${found.en || ""} ${found.name || ""}`.trim() : id;
+        void deleteCompanyResigned({ id }, `ต้องการลบประวัติของ ${label} ออกจากรายการหรือไม่?`);
+      });
+    });
+    updateCompanyResignedButtons();
+  }
+  function closeCompanyResignedModal() {
+    const modal = optEl("companyResignedModal");
+    if (modal) modal.classList.remove("active");
+  }
+  async function openCompanyResignedModal(forceRefresh) {
+    if (!isFeatureAllowedForRole("company_resigned", currentUserRole)) {
+      showNotification("คุณไม่มีสิทธิ์ดูประวัติพนักงานที่ออกจากบริษัท", "error");
+      return;
+    }
+    const modal = optEl("companyResignedModal");
+    const subEl = optEl("companyResignedSubtitle");
+    const noticeEl = optEl("companyResignedNotice");
+    const tbody = optEl("companyResignedBody");
+    const refreshBtn = optEl("companyResignedRefreshBtn");
+    if (modal) modal.classList.add("active");
+    if (refreshBtn) refreshBtn.disabled = true;
+    if (noticeEl) noticeEl.style.display = "none";
+    if (tbody) tbody.innerHTML = '<tr><td colspan="10" class="resigned-empty">กำลังตรวจสอบรายชื่อพนักงาน...</td></tr>';
+    try {
+      const data = await apiRequest(`/api/company-employees/resigned${forceRefresh ? "?refresh=1" : ""}`, { method: "GET" });
+      companyResignedHistory = Array.isArray(data.history) ? data.history : [];
+      const aliveIds = new Set(companyResignedHistory.map((x) => String(x.id || "")));
+      Array.from(companyResignedSelectedIds).forEach((id) => {
+        if (!aliveIds.has(id)) companyResignedSelectedIds.delete(id);
+      });
+      updateCompanyResignedBadge(Number(data.activeLeftCount || 0));
+      if (subEl) {
+        subEl.textContent = `ตรวจล่าสุด ${data.lastCheckedAt || "-"} · พนักงานปัจจุบันในระบบ ${ceFormatNumber(data.snapshotCount || 0)} คน`;
+      }
+      if (noticeEl) {
+        if (data.warning) {
+          noticeEl.className = "resigned-notice-bar is-warn";
+          noticeEl.textContent = data.warning;
+          noticeEl.style.display = "block";
+        } else if (data.initializedNow) {
+          noticeEl.className = "resigned-notice-bar is-info";
+          noticeEl.textContent = `บันทึกข้อมูลพนักงานตั้งต้น (${ceFormatNumber(data.snapshotCount || 0)} คน) เรียบร้อยแล้ว ระบบจะตรวจจับพนักงานที่ออกจากบริษัทอัตโนมัติในรอบถัดไป`;
+          noticeEl.style.display = "block";
+        } else if (Number(data.newlyDetectedCount || 0) > 0) {
+          noticeEl.className = "resigned-notice-bar is-warn";
+          noticeEl.textContent = `ตรวจพบพนักงานออกจากบริษัทเพิ่มเติม ${data.newlyDetectedCount} คน ในรอบตรวจสอบล่าสุด`;
+          noticeEl.style.display = "block";
+        }
+      }
+      renderCompanyResignedTable();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "ไม่สามารถโหลดประวัติพนักงานออกได้";
+      if (tbody) tbody.innerHTML = `<tr><td colspan="10" class="resigned-empty">${escapeHtml(msg)}</td></tr>`;
+      showNotification(msg, "error");
+    } finally {
+      if (refreshBtn) refreshBtn.disabled = false;
+    }
+  }
+  async function deleteCompanyResigned(payload, confirmText) {
+    if (!isFeatureAllowedForRole("company_resigned", currentUserRole)) {
+      showNotification("คุณไม่มีสิทธิ์ลบประวัติพนักงานที่ออกจากบริษัท", "error");
+      return;
+    }
+    const ok = await showModernConfirm(confirmText, "ยืนยันการลบ", "ยกเลิก", "danger");
+    if (!ok) return;
+    try {
+      const res = await apiRequest("/api/company-employees/resigned/delete", {
+        method: "POST",
+        body: JSON.stringify(payload || {})
+      });
+      if (payload && payload.mode === "all") {
+        companyResignedHistory = [];
+        companyResignedSelectedIds.clear();
+      } else {
+        const rmSet = new Set(payload && Array.isArray(payload.ids) ? payload.ids : (payload && payload.id ? [payload.id] : []));
+        companyResignedHistory = companyResignedHistory.filter((x) => !rmSet.has(String(x.id || "")));
+        rmSet.forEach((id) => companyResignedSelectedIds.delete(id));
+      }
+      updateCompanyResignedBadge(Number(res.activeLeftCount || 0));
+      renderCompanyResignedTable();
+      showNotification(`ลบประวัติเรียบร้อยแล้ว (${Number(res.deletedCount || 0)} รายการ)`, "success");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "ไม่สามารถลบประวัติได้";
+      showNotification(msg, "error");
     }
   }
   async function downloadCompanyCsv() {
@@ -7093,6 +7302,66 @@
     }
     if (printBtn) {
       printBtn.addEventListener("click", () => window.print());
+    }
+    const resignedBtnEl = optEl("companyResignedBtn");
+    if (resignedBtnEl) {
+      resignedBtnEl.addEventListener("click", () => void openCompanyResignedModal(false));
+    }
+    const resignedCloseBtn = optEl("companyResignedCloseBtn");
+    if (resignedCloseBtn) resignedCloseBtn.addEventListener("click", closeCompanyResignedModal);
+    const resignedDoneBtn = optEl("companyResignedDoneBtn");
+    if (resignedDoneBtn) resignedDoneBtn.addEventListener("click", closeCompanyResignedModal);
+    const resignedModalEl = optEl("companyResignedModal");
+    if (resignedModalEl) {
+      resignedModalEl.addEventListener("click", (e) => {
+        if (e.target === resignedModalEl) closeCompanyResignedModal();
+      });
+    }
+    const resignedSearchEl = optEl("companyResignedSearchInput");
+    if (resignedSearchEl) {
+      resignedSearchEl.addEventListener("input", () => {
+        companyResignedSearch = resignedSearchEl.value;
+        renderCompanyResignedTable();
+      });
+    }
+    document.querySelectorAll("[data-resigned-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        companyResignedFilter = btn.getAttribute("data-resigned-filter") || "all";
+        document.querySelectorAll("[data-resigned-filter]").forEach((b) => {
+          b.classList.toggle("active", (b.getAttribute("data-resigned-filter") || "all") === companyResignedFilter);
+        });
+        renderCompanyResignedTable();
+      });
+    });
+    const resignedRefreshBtn = optEl("companyResignedRefreshBtn");
+    if (resignedRefreshBtn) {
+      resignedRefreshBtn.addEventListener("click", () => void openCompanyResignedModal(true));
+    }
+    const resignedSelAllCb = optEl("companyResignedSelectAll");
+    if (resignedSelAllCb) {
+      resignedSelAllCb.addEventListener("change", () => {
+        if (resignedSelAllCb.checked) {
+          companyResignedFilteredIds.forEach((id) => companyResignedSelectedIds.add(id));
+        } else {
+          companyResignedFilteredIds.forEach((id) => companyResignedSelectedIds.delete(id));
+        }
+        renderCompanyResignedTable();
+      });
+    }
+    const resignedDelSelBtn = optEl("companyResignedDeleteSelBtn");
+    if (resignedDelSelBtn) {
+      resignedDelSelBtn.addEventListener("click", () => {
+        const ids = Array.from(companyResignedSelectedIds);
+        if (ids.length === 0) return;
+        void deleteCompanyResigned({ ids }, `ต้องการลบประวัติพนักงานออกที่เลือกไว้ ${ids.length} รายการหรือไม่?`);
+      });
+    }
+    const resignedClearAllBtn = optEl("companyResignedClearAllBtn");
+    if (resignedClearAllBtn) {
+      resignedClearAllBtn.addEventListener("click", () => {
+        if (companyResignedHistory.length === 0) return;
+        void deleteCompanyResigned({ mode: "all" }, `ต้องการล้างประวัติพนักงานออกทั้งหมด (${companyResignedHistory.length} รายการ) หรือไม่?`);
+      });
     }
     document.querySelectorAll("#company th[data-ce-sort]").forEach((th) => {
       th.addEventListener("click", () => {

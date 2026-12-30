@@ -15,6 +15,8 @@ require_once dirname(__FILE__) . '/json_compat.php';
 define('CE_DATA_DIR', dirname(__FILE__) . '/data');
 define('CE_DB_FILE', CE_DATA_DIR . '/db.php');
 define('CE_SESSIONS_FILE', CE_DATA_DIR . '/sessions.php');
+define('CE_RESIGNED_FILE', CE_DATA_DIR . '/company_resigned.php');
+define('CE_RESIGNED_META_FILE', CE_DATA_DIR . '/company_resigned_meta.php');
 define('CE_DBCONNECT_FILE', dirname(__FILE__) . '/dbconnect.php');
 define('CE_PHOTO_BASE', 'https://th1srhrweb01.th.utacgroup.com/hrci/personpicture/');
 
@@ -72,6 +74,290 @@ function ce_read_guarded_data($file_path, $default_data) {
         return $default_data;
     }
     return $data;
+}
+
+function ce_write_guarded_data($file_path, $data) {
+    $dir = dirname($file_path);
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0775);
+    }
+    $fp = @fopen($file_path, 'wb');
+    if (!$fp) {
+        return false;
+    }
+    @flock($fp, LOCK_EX);
+    $payload = "<?php exit; ?>\n" . serialize($data);
+    $ok = (@fwrite($fp, $payload) !== false);
+    @fflush($fp);
+    @flock($fp, LOCK_UN);
+    fclose($fp);
+    return $ok;
+}
+
+function ce_read_json_body() {
+    $raw = '';
+    if (isset($GLOBALS['HTTP_RAW_POST_DATA'])) {
+        $raw = $GLOBALS['HTTP_RAW_POST_DATA'];
+    } else {
+        $raw = @file_get_contents('php://input');
+    }
+    if (!is_string($raw) || trim($raw) === '') {
+        return array();
+    }
+    $decoded = php4_json_decode($raw);
+    return is_array($decoded) ? $decoded : array();
+}
+
+function ce_can_access_resigned($sess) {
+    if (!is_array($sess)) {
+        return false;
+    }
+    $role = isset($sess['role']) ? strtolower(trim((string)$sess['role'])) : '';
+    if ($role === 'admin') {
+        return true;
+    }
+    if ($role === '') {
+        return false;
+    }
+    $db = ce_read_guarded_data(CE_DB_FILE, array());
+    if (!isset($db['menuPermissions']) || !is_array($db['menuPermissions'])) {
+        return false;
+    }
+    if (!isset($db['menuPermissions']['company_resigned']) || !is_array($db['menuPermissions']['company_resigned'])) {
+        return false;
+    }
+    return in_array($role, $db['menuPermissions']['company_resigned'], true);
+}
+
+function ce_count_active_left(&$history) {
+    $cnt = 0;
+    if (!is_array($history)) {
+        return 0;
+    }
+    foreach ($history as $h) {
+        if (is_array($h) && empty($h['rejoined'])) {
+            $cnt++;
+        }
+    }
+    return $cnt;
+}
+
+function ce_read_resigned_meta() {
+    $def = array(
+        'initialized' => false,
+        'lastCheckedAt' => '',
+        'lastCheckedSec' => 0,
+        'snapshotCount' => 0,
+        'historyCount' => 0,
+        'activeLeftCount' => 0
+    );
+    $meta = ce_read_guarded_data(CE_RESIGNED_META_FILE, null);
+    if (!is_array($meta)) {
+        return $def;
+    }
+    return array(
+        'initialized' => !empty($meta['initialized']),
+        'lastCheckedAt' => isset($meta['lastCheckedAt']) ? (string)$meta['lastCheckedAt'] : '',
+        'lastCheckedSec' => isset($meta['lastCheckedSec']) ? (int)$meta['lastCheckedSec'] : 0,
+        'snapshotCount' => isset($meta['snapshotCount']) ? (int)$meta['snapshotCount'] : 0,
+        'historyCount' => isset($meta['historyCount']) ? (int)$meta['historyCount'] : 0,
+        'activeLeftCount' => isset($meta['activeLeftCount']) ? (int)$meta['activeLeftCount'] : 0
+    );
+}
+
+function ce_save_resigned_store(&$store) {
+    if (!is_array($store)) {
+        return false;
+    }
+    if (!isset($store['history']) || !is_array($store['history'])) {
+        $store['history'] = array();
+    }
+    $ok1 = ce_write_guarded_data(CE_RESIGNED_FILE, $store);
+    $meta = array(
+        'initialized' => !empty($store['initialized']),
+        'lastCheckedAt' => isset($store['lastCheckedAt']) ? (string)$store['lastCheckedAt'] : '',
+        'lastCheckedSec' => isset($store['lastCheckedSec']) ? (int)$store['lastCheckedSec'] : 0,
+        'snapshotCount' => isset($store['snapshotCount']) ? (int)$store['snapshotCount'] : 0,
+        'historyCount' => count($store['history']),
+        'activeLeftCount' => ce_count_active_left($store['history'])
+    );
+    $ok2 = ce_write_guarded_data(CE_RESIGNED_META_FILE, $meta);
+    return ($ok1 && $ok2);
+}
+
+function ce_resigned_sync(&$recertify_map, $force) {
+    $store = ce_read_guarded_data(CE_RESIGNED_FILE, null);
+    if (!is_array($store)) {
+        $store = array(
+            'initialized' => false,
+            'lastCheckedAt' => '',
+            'lastCheckedSec' => 0,
+            'snapshotCount' => 0,
+            'snapshot' => array(),
+            'history' => array()
+        );
+    }
+    if (!isset($store['snapshot']) || !is_array($store['snapshot'])) {
+        $store['snapshot'] = array();
+    }
+    if (!isset($store['history']) || !is_array($store['history'])) {
+        $store['history'] = array();
+    }
+
+    $now_sec = (int)time();
+    $now_str = date('Y-m-d H:i:s');
+    $now_ms = (float)$now_sec * 1000;
+    $last_sec = isset($store['lastCheckedSec']) ? (int)$store['lastCheckedSec'] : 0;
+
+    $need_scan = ($force || empty($store['initialized']) || ($now_sec - $last_sec) >= 21600);
+    if (!$need_scan) {
+        return array(
+            'store' => $store,
+            'initializedNow' => false,
+            'newlyDetectedCount' => 0,
+            'warning' => ''
+        );
+    }
+
+    $scan_sql = "SELECT en, firstname, thai_name, Groups, position, Supervisor, doh, Dept FROM employee WHERE level = 'YES'";
+    $scan_res = @mysql_query($scan_sql);
+    if (!$scan_res) {
+        return array(
+            'store' => $store,
+            'initializedNow' => false,
+            'newlyDetectedCount' => 0,
+            'warning' => 'ไม่สามารถอ่านรายชื่อพนักงานล่าสุดจากฐานข้อมูลได้'
+        );
+    }
+
+    $current_map = array();
+    while ($row = mysql_fetch_array($scan_res)) {
+        $en_clean = trim(ce_tis620_to_utf8($row['en']));
+        if ($en_clean === '') {
+            continue;
+        }
+        $en_key = strtoupper($en_clean);
+        $doh_raw = ($row['doh'] && $row['doh'] !== '0000-00-00') ? trim(ce_tis620_to_utf8($row['doh'])) : '';
+        $current_map[$en_key] = array(
+            'en' => $en_clean,
+            'name' => trim(ce_tis620_to_utf8($row['firstname'])),
+            'thaiName' => trim(ce_tis620_to_utf8($row['thai_name'])),
+            'dept' => trim(ce_tis620_to_utf8($row['Dept'])),
+            'group' => trim(ce_tis620_to_utf8($row['Groups'])),
+            'position' => trim(ce_tis620_to_utf8($row['position'])),
+            'supervisor' => trim(ce_tis620_to_utf8($row['Supervisor'])),
+            'doh' => $doh_raw
+        );
+    }
+
+    $curr_count = count($current_map);
+    $prev_count = count($store['snapshot']);
+
+    /* Safety guard: avoid wiping snapshot or falsely marking everyone resigned on DB hiccup */
+    if ($curr_count === 0) {
+        return array(
+            'store' => $store,
+            'initializedNow' => false,
+            'newlyDetectedCount' => 0,
+            'warning' => 'ไม่พบข้อมูลพนักงานในฐานข้อมูล ระบบจึงยังไม่ปรับปรุงรายการพนักงานออก'
+        );
+    }
+    if (!empty($store['initialized']) && $prev_count > 100 && $curr_count < ($prev_count * 0.5)) {
+        return array(
+            'store' => $store,
+            'initializedNow' => false,
+            'newlyDetectedCount' => 0,
+            'warning' => 'จำนวนพนักงานลดลงผิดปกติ (' . $prev_count . ' -> ' . $curr_count . ') ระบบหยุดการบันทึกอัตโนมัติเพื่อความปลอดภัย'
+        );
+    }
+
+    if (empty($store['initialized'])) {
+        $store['initialized'] = true;
+        $store['snapshot'] = $current_map;
+        $store['snapshotCount'] = $curr_count;
+        $store['lastCheckedAt'] = $now_str;
+        $store['lastCheckedSec'] = $now_sec;
+        $store['lastCheckedMs'] = $now_ms;
+        $saved = ce_save_resigned_store($store);
+        return array(
+            'store' => $store,
+            'initializedNow' => true,
+            'newlyDetectedCount' => 0,
+            'warning' => $saved ? '' : 'ไม่สามารถบันทึกไฟล์ data/company_resigned.php ได้ กรุณาตรวจสอบสิทธิ์เขียนโฟลเดอร์ data/'
+        );
+    }
+
+    /* Detect rejoined employees already in history */
+    $active_left_keys = array();
+    for ($hi = 0; $hi < count($store['history']); $hi++) {
+        if (!is_array($store['history'][$hi])) {
+            continue;
+        }
+        $h_en = isset($store['history'][$hi]['en']) ? strtoupper(trim((string)$store['history'][$hi]['en'])) : '';
+        if ($h_en === '') {
+            continue;
+        }
+        if (empty($store['history'][$hi]['rejoined'])) {
+            if (isset($current_map[$h_en])) {
+                $store['history'][$hi]['rejoined'] = true;
+                $store['history'][$hi]['rejoinedAt'] = $now_str;
+            } else {
+                $active_left_keys[$h_en] = true;
+            }
+        }
+    }
+
+    /* Detect employees present in previous snapshot but missing now */
+    $new_entries = array();
+    $idx = 0;
+    foreach ($store['snapshot'] as $prev_key => $prev_emp) {
+        if (isset($current_map[$prev_key])) {
+            continue;
+        }
+        if (isset($active_left_keys[$prev_key])) {
+            continue;
+        }
+        $idx++;
+        $en_val = isset($prev_emp['en']) ? (string)$prev_emp['en'] : $prev_key;
+        $cert_info = (is_array($recertify_map) && isset($recertify_map[$prev_key])) ? $recertify_map[$prev_key] : null;
+        $new_entries[] = array(
+            'id' => 'res_' . $now_sec . '_' . $idx . '_' . substr(md5($prev_key . $now_sec), 0, 6),
+            'en' => $en_val,
+            'name' => isset($prev_emp['name']) ? (string)$prev_emp['name'] : '',
+            'thaiName' => isset($prev_emp['thaiName']) ? (string)$prev_emp['thaiName'] : '',
+            'dept' => isset($prev_emp['dept']) ? (string)$prev_emp['dept'] : '',
+            'group' => isset($prev_emp['group']) ? (string)$prev_emp['group'] : '',
+            'position' => isset($prev_emp['position']) ? (string)$prev_emp['position'] : '',
+            'supervisor' => isset($prev_emp['supervisor']) ? (string)$prev_emp['supervisor'] : '',
+            'doh' => isset($prev_emp['doh']) ? (string)$prev_emp['doh'] : '',
+            'leftDetectedAt' => $now_str,
+            'leftDetectedMs' => $now_ms,
+            'inRecertify' => ($cert_info !== null),
+            'certify' => ($cert_info !== null) ? $cert_info['certify'] : '',
+            'expireDate' => ($cert_info !== null) ? $cert_info['expireDate'] : '',
+            'certStatus' => ($cert_info !== null) ? $cert_info['status'] : '',
+            'rejoined' => false,
+            'rejoinedAt' => ''
+        );
+    }
+
+    if (count($new_entries) > 0) {
+        $store['history'] = array_merge($new_entries, $store['history']);
+    }
+
+    $store['snapshot'] = $current_map;
+    $store['snapshotCount'] = $curr_count;
+    $store['lastCheckedAt'] = $now_str;
+    $store['lastCheckedSec'] = $now_sec;
+    $store['lastCheckedMs'] = $now_ms;
+    $saved = ce_save_resigned_store($store);
+
+    return array(
+        'store' => $store,
+        'initializedNow' => false,
+        'newlyDetectedCount' => count($new_entries),
+        'warning' => $saved ? '' : 'ไม่สามารถบันทึกไฟล์ data/company_resigned.php ได้ กรุณาตรวจสอบสิทธิ์เขียนโฟลเดอร์ data/'
+    );
 }
 
 function ce_get_token() {
@@ -852,7 +1138,7 @@ function ce_match_subordinates($sub_index, $en_clean, $eng_name) {
 }
 
 /* Authenticate logged-in Certification System 2.0 user */
-ce_require_auth();
+$ce_session = ce_require_auth();
 
 if (!function_exists('mysql_query')) {
     ce_send_error(503, 'Service Unavailable', 'เซิร์ฟเวอร์นี้ไม่รองรับฟังก์ชัน mysql_* (ต้องรันบน PHP 4.4 / 5.x บน utlnet)', true);
@@ -876,6 +1162,103 @@ $action = isset($_GET['action']) ? trim((string)$_GET['action']) : 'list';
 $birth_col = ce_detect_birth_column();
 $birth_select = ($birth_col !== '') ? (', `' . str_replace('`', '', $birth_col) . '` AS ce_dob') : '';
 $recertify_map = ce_load_recertify_map();
+$ce_can_resigned = ce_can_access_resigned($ce_session);
+
+/* Resigned / left-company employees history (restricted by menuPermissions['company_resigned']) */
+if ($action === 'resigned_list') {
+    if (!$ce_can_resigned) {
+        ce_send_error(403, 'Forbidden', 'คุณไม่มีสิทธิ์ดูประวัติพนักงานที่ออกจากบริษัท', false);
+    }
+    $force = (isset($_GET['refresh']) && ($_GET['refresh'] === '1' || strtolower((string)$_GET['refresh']) === 'true'));
+    $sync = ce_resigned_sync($recertify_map, $force);
+    $st = $sync['store'];
+    $hist_out = array();
+    if (isset($st['history']) && is_array($st['history'])) {
+        foreach ($st['history'] as $h) {
+            if (!is_array($h)) {
+                continue;
+            }
+            $h_en = isset($h['en']) ? trim((string)$h['en']) : '';
+            $h_key = strtoupper($h_en);
+            $cert_info = ($h_key !== '' && isset($recertify_map[$h_key])) ? $recertify_map[$h_key] : null;
+            $h['picture'] = ($h_en !== '') ? (CE_PHOTO_BASE . urlencode($h_en) . '.jpg') : '';
+            if ($cert_info !== null) {
+                $h['inRecertify'] = true;
+                $h['certify'] = $cert_info['certify'];
+                $h['expireDate'] = $cert_info['expireDate'];
+                $h['certStatus'] = $cert_info['status'];
+            }
+            $hist_out[] = $h;
+        }
+    }
+    ce_send_json(array(
+        'ok' => true,
+        'initialized' => !empty($st['initialized']),
+        'initializedNow' => !empty($sync['initializedNow']),
+        'warning' => isset($sync['warning']) ? $sync['warning'] : '',
+        'lastCheckedAt' => isset($st['lastCheckedAt']) ? (string)$st['lastCheckedAt'] : '',
+        'snapshotCount' => isset($st['snapshotCount']) ? (int)$st['snapshotCount'] : 0,
+        'newlyDetectedCount' => (int)$sync['newlyDetectedCount'],
+        'historyCount' => count($hist_out),
+        'activeLeftCount' => ce_count_active_left($hist_out),
+        'history' => $hist_out
+    ), 200, 'OK');
+}
+
+if ($action === 'resigned_delete') {
+    if (!$ce_can_resigned) {
+        ce_send_error(403, 'Forbidden', 'คุณไม่มีสิทธิ์ลบประวัติพนักงานที่ออกจากบริษัท', false);
+    }
+    $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
+    if ($method !== 'POST') {
+        ce_send_error(405, 'Method Not Allowed', 'Method not allowed', false);
+    }
+    $body = ce_read_json_body();
+    $store = ce_read_guarded_data(CE_RESIGNED_FILE, null);
+    if (!is_array($store) || !isset($store['history']) || !is_array($store['history'])) {
+        ce_send_json(array('ok' => true, 'deletedCount' => 0, 'historyCount' => 0, 'activeLeftCount' => 0), 200, 'OK');
+    }
+    $mode = isset($body['mode']) ? strtolower(trim((string)$body['mode'])) : '';
+    $deleted_count = 0;
+    if ($mode === 'all') {
+        $deleted_count = count($store['history']);
+        $store['history'] = array();
+    } else {
+        $remove_ids = array();
+        if (isset($body['ids']) && is_array($body['ids'])) {
+            foreach ($body['ids'] as $rid) {
+                $s = trim((string)$rid);
+                if ($s !== '') {
+                    $remove_ids[$s] = true;
+                }
+            }
+        } else if (isset($body['id']) && is_string($body['id']) && trim($body['id']) !== '') {
+            $remove_ids[trim($body['id'])] = true;
+        }
+        if (count($remove_ids) === 0) {
+            ce_send_error(400, 'Bad Request', 'กรุณาเลือกรายการประวัติที่ต้องการลบ', false);
+        }
+        $kept = array();
+        foreach ($store['history'] as $h) {
+            $hid = (is_array($h) && isset($h['id'])) ? (string)$h['id'] : '';
+            if ($hid !== '' && isset($remove_ids[$hid])) {
+                $deleted_count++;
+                continue;
+            }
+            $kept[] = $h;
+        }
+        $store['history'] = $kept;
+    }
+    if (!ce_save_resigned_store($store)) {
+        ce_send_error(500, 'Internal Server Error', 'ไม่สามารถบันทึกไฟล์ data/company_resigned.php ได้ กรุณาตรวจสอบสิทธิ์เขียนโฟลเดอร์ data/', false);
+    }
+    ce_send_json(array(
+        'ok' => true,
+        'deletedCount' => $deleted_count,
+        'historyCount' => count($store['history']),
+        'activeLeftCount' => ce_count_active_left($store['history'])
+    ), 200, 'OK');
+}
 
 /* Batch live profile lookup (EN, Name, Group, Position, Supervisor) for syncing Employees, Expire & Dashboard */
 if ($action === 'positions') {
@@ -1408,6 +1791,16 @@ if ($res) {
     }
 }
 
+$resigned_meta = null;
+if ($ce_can_resigned) {
+    $resigned_meta = ce_read_resigned_meta();
+    $now_sec_list = (int)time();
+    if (!$resigned_meta['initialized'] || ($now_sec_list - $resigned_meta['lastCheckedSec']) >= 21600) {
+        $sync_auto = ce_resigned_sync($recertify_map, false);
+        $resigned_meta = ce_read_resigned_meta();
+    }
+}
+
 ce_send_json(array(
     'updatedAt' => date('m-d-Y H:i:s'),
     'totalRows' => $total_rows,
@@ -1430,6 +1823,10 @@ ce_send_json(array(
     'positions' => $positions,
     'certifyTypes' => $certify_types,
     'supervisors' => $supervisors,
-    'employees' => $employees
+    'employees' => $employees,
+    'resignedAccess' => $ce_can_resigned,
+    'resignedCount' => ($ce_can_resigned && is_array($resigned_meta)) ? (int)$resigned_meta['activeLeftCount'] : 0,
+    'resignedHistoryCount' => ($ce_can_resigned && is_array($resigned_meta)) ? (int)$resigned_meta['historyCount'] : 0,
+    'resignedLastChecked' => ($ce_can_resigned && is_array($resigned_meta)) ? $resigned_meta['lastCheckedAt'] : ''
 ), 200, 'OK');
 ?>

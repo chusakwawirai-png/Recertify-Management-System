@@ -1221,6 +1221,217 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             box-shadow: 0 10px 22px rgba(79, 70, 229, 0.34);
         }
 
+        .company-action-btn.resigned-btn {
+            border-color: #fecdd3;
+            background: #fff1f2;
+            color: #be123c;
+        }
+
+        .company-action-btn.resigned-btn:hover:not(:disabled) {
+            border-color: #f43f5e;
+            background: #ffe4e6;
+            color: #9f1239;
+            box-shadow: 0 6px 14px rgba(244, 63, 94, 0.16);
+        }
+
+        .company-resigned-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 20px;
+            height: 20px;
+            padding: 0 6px;
+            border-radius: 999px;
+            background: #e11d48;
+            color: #fff;
+            font-size: 0.72rem;
+            font-weight: 700;
+            line-height: 1;
+        }
+
+        .resigned-modal-content {
+            max-width: 1120px;
+            width: 96%;
+            max-height: 90vh;
+            padding: 0;
+            border-radius: 18px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid rgba(225, 29, 72, 0.18);
+            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+            background: #fff;
+        }
+
+        .resigned-modal-header {
+            background: linear-gradient(135deg, #be123c 0%, #881337 100%);
+            color: #fff;
+            padding: 1rem 1.35rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-shrink: 0;
+        }
+
+        .resigned-modal-header h3 {
+            margin: 0;
+            font-size: 1.08rem;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .resigned-modal-header p {
+            margin: 0.2rem 0 0;
+            font-size: 0.8rem;
+            color: rgba(255, 241, 242, 0.9);
+        }
+
+        .resigned-toolbar {
+            padding: 0.85rem 1.25rem;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            flex-shrink: 0;
+        }
+
+        .resigned-toolbar-left,
+        .resigned-toolbar-right {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .resigned-search-input {
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 0.46rem 0.8rem;
+            font-size: 0.84rem;
+            min-width: 220px;
+            background: #fff;
+            color: #0f172a;
+        }
+
+        .resigned-search-input:focus {
+            outline: none;
+            border-color: #e11d48;
+            box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.12);
+        }
+
+        .resigned-filter-btn {
+            border: 1px solid #cbd5e1;
+            background: #fff;
+            color: #475569;
+            border-radius: 999px;
+            padding: 0.36rem 0.8rem;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .resigned-filter-btn:hover {
+            border-color: #fda4af;
+            color: #be123c;
+        }
+
+        .resigned-filter-btn.active {
+            background: #be123c;
+            border-color: #be123c;
+            color: #fff;
+        }
+
+        .resigned-notice-bar {
+            margin: 0.75rem 1.25rem 0;
+            padding: 0.65rem 0.9rem;
+            border-radius: 10px;
+            font-size: 0.82rem;
+            font-weight: 500;
+            flex-shrink: 0;
+        }
+
+        .resigned-notice-bar.is-info {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1e40af;
+        }
+
+        .resigned-notice-bar.is-warn {
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            color: #92400e;
+        }
+
+        .resigned-body {
+            flex: 1 1 auto;
+            min-height: 180px;
+            overflow: auto;
+            padding: 0.85rem 1.25rem;
+        }
+
+        .resigned-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.82rem;
+        }
+
+        .resigned-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: #f1f5f9;
+            color: #334155;
+            font-weight: 700;
+            text-align: left;
+            padding: 0.65rem 0.65rem;
+            border-bottom: 1px solid #cbd5e1;
+            white-space: nowrap;
+        }
+
+        .resigned-table tbody td {
+            padding: 0.6rem 0.65rem;
+            border-bottom: 1px solid #e2e8f0;
+            vertical-align: middle;
+            color: #1e293b;
+        }
+
+        .resigned-table tbody tr:hover {
+            background: #fff1f2;
+        }
+
+        .resigned-status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.2rem 0.55rem;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .resigned-status-pill.is-left {
+            background: #ffe4e6;
+            color: #be123c;
+        }
+
+        .resigned-status-pill.is-rejoined {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .resigned-empty {
+            text-align: center;
+            padding: 2.5rem 1rem;
+            color: #64748b;
+            font-size: 0.9rem;
+        }
+
         .company-filter-card {
             background: rgba(255, 255, 255, 0.96);
             border: 1px solid rgba(99, 102, 241, 0.15);
@@ -9033,6 +9244,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             </div>
                         </div>
                         <div class="company-header-actions">
+                            <button type="button" id="companyResignedBtn" class="company-action-btn resigned-btn" style="display:none;">🚪 พนักงานออก <span id="companyResignedBadge" class="company-resigned-badge" style="display:none;">0</span></button>
                             <button type="button" id="companyExportCsvBtn" class="company-action-btn" disabled>📥 Export CSV</button>
                             <button type="button" id="companyPrintBtn" class="company-action-btn">🖨️ Print</button>
                         </div>
@@ -10111,6 +10323,60 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 <div class="menu-perm-footer-right">
                     <button type="button" id="bulkRoleCancelBtn" class="btn btn-secondary">ยกเลิก</button>
                     <button type="button" id="bulkRoleSaveBtn" class="btn" style="background:#be185d;">💾 บันทึก Role</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Resigned / Left-Company Employees History Modal -->
+    <div id="companyResignedModal" class="modal">
+        <div class="modal-content resigned-modal-content">
+            <div class="resigned-modal-header">
+                <div>
+                    <h3>🚪 ประวัติพนักงานที่ออกจากบริษัท</h3>
+                    <p id="companyResignedSubtitle">กำลังโหลดข้อมูล...</p>
+                </div>
+                <button type="button" id="companyResignedCloseBtn" class="menu-perm-close" aria-label="Close">&times;</button>
+            </div>
+            <div class="resigned-toolbar">
+                <div class="resigned-toolbar-left">
+                    <input type="text" id="companyResignedSearchInput" class="resigned-search-input" placeholder="ค้นหา E/N, ชื่อ, แผนก, ตำแหน่ง...">
+                    <button type="button" class="resigned-filter-btn active" data-resigned-filter="all">ทั้งหมด</button>
+                    <button type="button" class="resigned-filter-btn" data-resigned-filter="cert">เฉพาะมี Certify</button>
+                    <button type="button" class="resigned-filter-btn" data-resigned-filter="rejoined">กลับมาแล้ว</button>
+                </div>
+                <div class="resigned-toolbar-right">
+                    <button type="button" id="companyResignedRefreshBtn" class="company-action-btn">🔄 ตรวจสอบตอนนี้</button>
+                    <button type="button" id="companyResignedDeleteSelBtn" class="company-action-btn resigned-btn" disabled>🗑️ ลบที่เลือก (0)</button>
+                    <button type="button" id="companyResignedClearAllBtn" class="company-action-btn" disabled>ล้างประวัติทั้งหมด</button>
+                </div>
+            </div>
+            <div id="companyResignedNotice" class="resigned-notice-bar is-info" style="display:none;"></div>
+            <div class="resigned-body">
+                <table class="resigned-table">
+                    <thead>
+                        <tr>
+                            <th style="width:36px;"><input type="checkbox" id="companyResignedSelectAll" aria-label="เลือกทั้งหมด"></th>
+                            <th style="width:52px;">รูป</th>
+                            <th>E/N</th>
+                            <th>ชื่อพนักงาน</th>
+                            <th>Dept / Group</th>
+                            <th>Position / Supervisor</th>
+                            <th>วันเริ่มงาน</th>
+                            <th>Certify</th>
+                            <th>สถานะ / วันที่ตรวจพบ</th>
+                            <th style="width:72px;">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="companyResignedBody">
+                        <tr><td colspan="10" class="resigned-empty">กำลังโหลดประวัติ...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="menu-perm-footer">
+                <span id="companyResignedSummary" style="font-size:0.8rem;color:#64748b;">0 รายการ</span>
+                <div class="menu-perm-footer-right">
+                    <button type="button" id="companyResignedDoneBtn" class="btn btn-secondary">ปิด</button>
                 </div>
             </div>
         </div>

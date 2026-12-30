@@ -503,7 +503,8 @@ function api_default_menu_permissions() {
         'expire_exam' => array('admin', 'editor', 'user', 'viewer'),
         'logs' => array('admin', 'editor', 'user', 'viewer'),
         'users' => array('admin', 'editor'),
-        'company' => array('admin', 'editor', 'user', 'viewer')
+        'company' => array('admin', 'editor', 'user', 'viewer'),
+        'company_resigned' => array('admin')
     );
 }
 
@@ -527,6 +528,9 @@ function api_sanitize_menu_permissions($raw) {
     }
     if (!in_array('admin', $out['users'], true)) {
         array_unshift($out['users'], 'admin');
+    }
+    if (!in_array('admin', $out['company_resigned'], true)) {
+        array_unshift($out['company_resigned'], 'admin');
     }
     return $out;
 }
