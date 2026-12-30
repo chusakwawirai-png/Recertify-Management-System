@@ -205,6 +205,7 @@
         return true;
       case "editor":
         return action !== "delete_logs" && action !== "manage_users";
+      case "user":
       case "viewer":
         return action === "view";
       default:
@@ -229,21 +230,26 @@
     { key: "users", icon: "🔐", label: "User Management", desc: "ดูรายชื่อผู้ใช้งานระบบ" },
     { key: "company", icon: "🏢", label: "Company Employees", desc: "ฐานข้อมูลพนักงานบริษัท" }
   ];
-  var MENU_ROLE_ORDER = ["admin", "editor", "viewer"];
+  var FEATURE_PERM_META = [
+    { key: "expire_exam", icon: "📝", label: "Exam (Expiring Certifications)", desc: "แสดงคอลัมน์และปุ่มเข้าสอบ Exam ในหน้า Expiring Certifications" }
+  ];
+  var ALL_PERM_META = MENU_PAGE_META.concat(FEATURE_PERM_META);
+  var MENU_ROLE_ORDER = ["admin", "editor", "user", "viewer"];
   var DEFAULT_MENU_PERMISSIONS = {
-    dashboard: ["admin", "editor", "viewer"],
-    employees: ["admin", "editor", "viewer"],
-    expire: ["admin", "editor", "viewer"],
-    logs: ["admin", "editor", "viewer"],
+    dashboard: ["admin", "editor", "user", "viewer"],
+    employees: ["admin", "editor", "user", "viewer"],
+    expire: ["admin", "editor", "user", "viewer"],
+    expire_exam: ["admin", "editor", "user", "viewer"],
+    logs: ["admin", "editor", "user", "viewer"],
     users: ["admin"],
-    company: ["admin", "editor", "viewer"]
+    company: ["admin", "editor", "user", "viewer"]
   };
   var menuPermissions = sanitizeMenuPermissions(DEFAULT_MENU_PERMISSIONS);
   var menuPermDraft = null;
   function sanitizeMenuPermissions(raw) {
     const src = raw && typeof raw === "object" ? raw : null;
     const out = {};
-    MENU_PAGE_META.forEach((m) => {
+    ALL_PERM_META.forEach((m) => {
       const page = m.key;
       if (src && Array.isArray(src[page])) {
         out[page] = MENU_ROLE_ORDER.filter((r) => src[page].indexOf(r) >= 0);
@@ -258,6 +264,12 @@
     if (!role) return false;
     if (pageName === "users" && role === "admin") return true;
     const allowed = menuPermissions[pageName];
+    if (!Array.isArray(allowed)) return role === "admin";
+    return allowed.indexOf(role) >= 0;
+  }
+  function isFeatureAllowedForRole(permKey, role) {
+    if (!role) return false;
+    const allowed = menuPermissions[permKey];
     if (!Array.isArray(allowed)) return role === "admin";
     return allowed.indexOf(role) >= 0;
   }
@@ -306,32 +318,41 @@
       }
     }
     updateTableActionButtons();
+    const canSeeExpireExam = isFeatureAllowedForRole("expire_exam", currentUserRole);
+    document.querySelectorAll("#expire th.expire-exam-col").forEach((th) => {
+      th.style.display = canSeeExpireExam ? "" : "none";
+    });
     window.requestAnimationFrame(() => updateNavTabIndicator(true));
   }
-  function renderMenuPermissionsTable() {
-    const tbody = optEl("menuPermTableBody");
-    if (!tbody || !menuPermDraft) return;
-    tbody.innerHTML = MENU_PAGE_META.map((m) => {
-      const rolesForPage = menuPermDraft[m.key] || [];
-      const cells = MENU_ROLE_ORDER.map((r) => {
-        const checked = rolesForPage.indexOf(r) >= 0;
-        const locked = m.key === "users" && r === "admin";
-        return `<td>
+  function renderMenuPermRow(m) {
+    const rolesForPage = menuPermDraft[m.key] || [];
+    const cells = MENU_ROLE_ORDER.map((r) => {
+      const checked = rolesForPage.indexOf(r) >= 0;
+      const locked = m.key === "users" && r === "admin";
+      return `<td>
           <label class="menu-perm-switch" title="${escapeHtml(m.label)} - ${escapeHtml(r)}${locked ? " (ล็อกไว้เพื่อความปลอดภัย)" : ""}">
             <input type="checkbox" data-menu-perm-page="${escapeHtml(m.key)}" data-menu-perm-role="${escapeHtml(r)}"${checked ? " checked" : ""}${locked ? " disabled" : ""}>
             <span class="menu-perm-slider"></span>
           </label>
         </td>`;
-      }).join("");
-      const lockBadge = m.key === "users" ? `<span class="menu-perm-lock-hint">Admin ล็อกไว้</span>` : "";
-      return `<tr>
+    }).join("");
+    const lockBadge = m.key === "users" ? `<span class="menu-perm-lock-hint">Admin ล็อกไว้</span>` : "";
+    return `<tr>
         <td class="menu-perm-page-cell">
           <div class="menu-perm-page-name"><span>${m.icon}</span><span>${escapeHtml(m.label)}</span>${lockBadge}</div>
           <div class="menu-perm-page-desc">${escapeHtml(m.desc)}</div>
         </td>
         ${cells}
       </tr>`;
-    }).join("");
+  }
+  function renderMenuPermissionsTable() {
+    const tbody = optEl("menuPermTableBody");
+    if (!tbody || !menuPermDraft) return;
+    const menuRows = MENU_PAGE_META.map(renderMenuPermRow).join("");
+    const featureSection = FEATURE_PERM_META.length > 0
+      ? `<tr class="menu-perm-section-row"><td colspan="${MENU_ROLE_ORDER.length + 1}">สิทธิ์ปุ่ม / คอลัมน์ในหน้าจอ</td></tr>` + FEATURE_PERM_META.map(renderMenuPermRow).join("")
+      : "";
+    tbody.innerHTML = menuRows + featureSection;
     tbody.querySelectorAll("input[data-menu-perm-page]").forEach((inp) => {
       inp.addEventListener("change", () => {
         const page = inp.getAttribute("data-menu-perm-page");
@@ -379,8 +400,9 @@
       menuPermissions = sanitizeMenuPermissions(res.menuPermissions || payload);
       if (typeof res.version === "number") lastKnownVersion = res.version;
       updateUIBasedOnRole();
+      updateExpireTable();
       closeMenuPermissionsModal();
-      showNotification("บันทึกสิทธิ์การมองเห็นเมนูเรียบร้อยแล้ว", "success");
+      showNotification("บันทึกสิทธิ์เมนูและปุ่ม Exam เรียบร้อยแล้ว", "success");
       await fetchSections(["logs"]);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "ไม่สามารถบันทึกสิทธิ์เมนูได้";
@@ -637,6 +659,7 @@
     const roleDisplayNames = {
       admin: "\u0E1C\u0E39\u0E49\u0E14\u0E39\u0E41\u0E25\u0E23\u0E30\u0E1A\u0E1A",
       editor: "\u0E1C\u0E39\u0E49\u0E41\u0E01\u0E49\u0E44\u0E02\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25",
+      user: "\u0E1C\u0E39\u0E49\u0E43\u0E0A\u0E49\u0E07\u0E32\u0E19",
       viewer: "\u0E1C\u0E39\u0E49\u0E14\u0E39\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25"
     };
     const roleDisplay = roleDisplayNames[userData.role] || userData.role;
@@ -2574,6 +2597,10 @@
     const totalPages = Math.ceil(filteredEmployees.length / expireItemsPerPage);
     const startIndex = (expirePage - 1) * expireItemsPerPage;
     const paginatedEmployees = filteredEmployees.slice(startIndex, startIndex + expireItemsPerPage);
+    const canSeeExpireExam = isFeatureAllowedForRole("expire_exam", currentUserRole);
+    document.querySelectorAll("#expire th.expire-exam-col").forEach((th) => {
+      th.style.display = canSeeExpireExam ? "" : "none";
+    });
     tbody.innerHTML = paginatedEmployees.map(([, emp]) => {
       const daysLeft = calculateDaysLeft(emp.expire);
       const status = getStatus(daysLeft);
@@ -2617,7 +2644,7 @@
           <td>${escapeHtml(formatDate(emp.expire))}</td>
           <td>${daysLeft}</td>
           <td><span class="status-badge status-${statusClass}">${escapeHtml(status)}</span></td>
-          <td class="expire-exam-cell">
+          ${canSeeExpireExam ? `<td class="expire-exam-cell">
             <a class="expire-exam-btn"
                href="${escapeHtml(moodleHref)}"
                target="utl_moodle_window"
@@ -2629,7 +2656,7 @@
                 <path d="m9 14 2 2 4-4"></path>
               </svg>
             </a>
-          </td>
+          </td>` : ""}
         </tr>
       `;
     }).join("");
@@ -2784,10 +2811,10 @@
   function updateUsersTable() {
     const tbody = el("usersTable");
     const allEntries = Object.entries(users || {});
-    const counts = { all: allEntries.length, admin: 0, editor: 0, viewer: 0 };
+    const counts = { all: allEntries.length, admin: 0, editor: 0, user: 0, viewer: 0 };
     allEntries.forEach(([, userData]) => {
       const r = String((userData && userData.role) || "").trim().toLowerCase();
-      if (r === "admin" || r === "editor" || r === "viewer") counts[r]++;
+      if (r === "admin" || r === "editor" || r === "user" || r === "viewer") counts[r]++;
     });
     Object.keys(counts).forEach((key) => {
       const badge = document.querySelector(`[data-role-count="${key}"]`);

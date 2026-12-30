@@ -226,7 +226,7 @@ function api_is_safe_username($username) {
 }
 
 function api_is_valid_role($role) {
-    return ($role === 'admin' || $role === 'editor' || $role === 'viewer');
+    return ($role === 'admin' || $role === 'editor' || $role === 'user' || $role === 'viewer');
 }
 
 function api_sanitize_url($url) {
@@ -497,18 +497,19 @@ function api_filter_employees_for_role($employees, $role) {
 
 function api_default_menu_permissions() {
     return array(
-        'dashboard' => array('admin', 'editor', 'viewer'),
-        'employees' => array('admin', 'editor', 'viewer'),
-        'expire' => array('admin', 'editor', 'viewer'),
-        'logs' => array('admin', 'editor', 'viewer'),
+        'dashboard' => array('admin', 'editor', 'user', 'viewer'),
+        'employees' => array('admin', 'editor', 'user', 'viewer'),
+        'expire' => array('admin', 'editor', 'user', 'viewer'),
+        'expire_exam' => array('admin', 'editor', 'user', 'viewer'),
+        'logs' => array('admin', 'editor', 'user', 'viewer'),
         'users' => array('admin'),
-        'company' => array('admin', 'editor', 'viewer')
+        'company' => array('admin', 'editor', 'user', 'viewer')
     );
 }
 
 function api_sanitize_menu_permissions($raw) {
     $defaults = api_default_menu_permissions();
-    $valid_roles = array('admin', 'editor', 'viewer');
+    $valid_roles = array('admin', 'editor', 'user', 'viewer');
     $out = array();
     foreach ($defaults as $page => $def_roles) {
         if (is_array($raw) && isset($raw[$page]) && is_array($raw[$page])) {

@@ -3885,8 +3885,8 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         /* Menu Visibility Permissions Modal */
         .menu-perm-modal-content {
-            max-width: 640px;
-            width: 94%;
+            max-width: 720px;
+            width: 95%;
             border-radius: 18px;
             overflow: hidden;
         }
@@ -3979,7 +3979,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         .menu-perm-table {
             width: 100%;
             border-collapse: collapse;
-            min-width: 440px;
+            min-width: 520px;
         }
 
         .menu-perm-table thead th {
@@ -4011,6 +4011,18 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         .menu-perm-table tbody tr:hover td {
             background: #fffafc;
+        }
+
+        .menu-perm-section-row td {
+            background: #fdf2f8;
+            color: #9d174d;
+            font-size: 0.74rem;
+            font-weight: 700;
+            text-align: left !important;
+            padding: 0.45rem 1rem !important;
+            border-top: 1px solid #fbcfe8;
+            border-bottom: 1px solid #fbcfe8;
+            letter-spacing: 0.02em;
         }
 
         .menu-perm-page-cell {
@@ -8832,6 +8844,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                                 <button type="button" class="user-role-btn active" data-user-role-filter="all">All <span class="user-role-count" data-role-count="all">0</span></button>
                                 <button type="button" class="user-role-btn" data-user-role-filter="admin">👑 Admin <span class="user-role-count" data-role-count="admin">0</span></button>
                                 <button type="button" class="user-role-btn" data-user-role-filter="editor">✏️ Editor <span class="user-role-count" data-role-count="editor">0</span></button>
+                                <button type="button" class="user-role-btn" data-user-role-filter="user">👤 User <span class="user-role-count" data-role-count="user">0</span></button>
                                 <button type="button" class="user-role-btn" data-user-role-filter="viewer">👁️ Viewer <span class="user-role-count" data-role-count="viewer">0</span></button>
                             </div>
                         </div>
@@ -9491,6 +9504,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                                 <select id="newRole" required>
                                     <option value="">Select role</option>
                                     <option value="viewer">👁️ Viewer - View only access</option>
+                                    <option value="user">👤 User - Standard user access</option>
                                     <option value="editor">✏️ Editor - Can add/edit data</option>
                                     <option value="admin">👑 Admin - Full access</option>
                                 </select>
@@ -9890,23 +9904,24 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 <div class="menu-perm-header-title">
                     <div class="menu-perm-header-icon">🔐</div>
                     <div>
-                        <h3>กำหนดสิทธิ์การมองเห็นเมนูตาม Level</h3>
-                        <p class="menu-perm-subtitle">เลือกว่าแต่ละระดับผู้ใช้จะเห็นและเข้าเมนูด้านบนใดได้บ้าง</p>
+                        <h3>กำหนดสิทธิ์เมนูและปุ่ม Exam ตาม Level</h3>
+                        <p class="menu-perm-subtitle">เลือกว่าแต่ละระดับผู้ใช้จะเห็นเมนูด้านบนและปุ่ม Exam ในหน้า Expiring Certifications ได้หรือไม่</p>
                     </div>
                 </div>
                 <button type="button" id="menuPermCloseBtn" class="menu-perm-close" aria-label="Close">&times;</button>
             </div>
             <div class="menu-perm-body">
                 <div class="menu-perm-note">
-                    💡 การตั้งค่านี้จะมีผลทันทีกับทุกบัญชีที่ล็อกอินอยู่ ส่วนสิทธิ์การแก้ไข/ลบข้อมูลและจัดการผู้ใช้ยังคงจำกัดตามบทบาทเพื่อความปลอดภัย (ล็อกเมนู <b>User Management</b> ไว้ให้ Admin เสมอเพื่อป้องกันการเข้าหน้าตั้งค่าไม่ได้)
+                    💡 การตั้งค่านี้จะมีผลทันทีกับทุกบัญชีที่ล็อกอินอยู่ (รวมถึงการแสดง/ซ่อนคอลัมน์ <b>Exam</b> ในหน้า <b>Expiring Certifications</b>) ส่วนสิทธิ์การแก้ไข/ลบข้อมูลและจัดการผู้ใช้ยังคงจำกัดตามบทบาทเพื่อความปลอดภัย (ล็อกเมนู <b>User Management</b> ไว้ให้ Admin เสมอ)
                 </div>
                 <div class="menu-perm-table-wrap">
                     <table class="menu-perm-table">
                         <thead>
                             <tr>
-                                <th>เมนู (Navigation Tab)</th>
+                                <th>เมนู / สิทธิ์การใช้งาน</th>
                                 <th>👑 Admin</th>
                                 <th>✏️ Editor</th>
+                                <th>👤 User</th>
                                 <th>👁️ Viewer</th>
                             </tr>
                         </thead>
