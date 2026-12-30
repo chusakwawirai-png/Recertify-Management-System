@@ -3887,18 +3887,22 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         .menu-perm-modal-content {
             max-width: 720px;
             width: 95%;
+            max-height: 90vh;
             border-radius: 18px;
             overflow: hidden;
+            display: flex;
+            flex-direction: column;
         }
 
         .menu-perm-modal-header {
             background: linear-gradient(135deg, #be185d 0%, #9d174d 100%);
             color: #ffffff;
-            padding: 1.15rem 1.4rem;
+            padding: 0.95rem 1.35rem;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 1rem;
+            flex-shrink: 0;
         }
 
         .menu-perm-header-title {
@@ -3954,20 +3958,23 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         }
 
         .menu-perm-body {
-            padding: 1.25rem 1.4rem;
+            padding: 0.95rem 1.35rem;
             background: #ffffff;
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
         }
 
         .menu-perm-note {
-            font-size: 0.8rem;
+            font-size: 0.78rem;
             color: #831843;
             background: #fdf2f8;
             border: 1px solid #fbcfe8;
             border-left: 4px solid #be185d;
             border-radius: 10px;
-            padding: 0.65rem 0.9rem;
-            margin-bottom: 1rem;
-            line-height: 1.45;
+            padding: 0.55rem 0.85rem;
+            margin-bottom: 0.75rem;
+            line-height: 1.4;
         }
 
         .menu-perm-table-wrap {
@@ -3987,7 +3994,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             color: #9d174d;
             font-size: 0.8rem;
             font-weight: 700;
-            padding: 0.72rem 0.75rem;
+            padding: 0.6rem 0.7rem;
             border-bottom: 1px solid #fbcfe8;
             text-align: center;
             white-space: nowrap;
@@ -3999,7 +4006,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         }
 
         .menu-perm-table tbody td {
-            padding: 0.72rem 0.75rem;
+            padding: 0.56rem 0.7rem;
             border-bottom: 1px solid #f1f5f9;
             text-align: center;
             vertical-align: middle;
@@ -4113,11 +4120,12 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         }
 
         .menu-perm-footer {
-            padding: 0.95rem 1.4rem;
+            padding: 0.85rem 1.35rem;
             border-top: 1px solid #e2e8f0;
             background: #f8fafc;
             display: flex;
             align-items: center;
+            flex-shrink: 0;
             justify-content: space-between;
             gap: 0.75rem;
             flex-wrap: wrap;
