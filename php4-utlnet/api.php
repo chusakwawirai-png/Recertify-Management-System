@@ -1723,6 +1723,9 @@ if ($action === 'exam_plan_archive_round' && $method === 'POST') {
         api_send_error(400, 'Bad Request', 'ยังไม่มีรายวิชาในรอบนี้สำหรับบันทึกเป็นประวัติ');
     }
 
+    $auto_saved = !empty($body['autoSaved']);
+    $signature = api_clean_exam_str(isset($body['signature']) ? $body['signature'] : '', 80);
+
     $passed = 0;
     $failed = 0;
     $not_taken = 0;
@@ -1759,6 +1762,63 @@ if ($action === 'exam_plan_archive_round' && $method === 'POST') {
         $rec['user'] = api_clean_exam_str($user, 160);
     }
 
+    $now_ms = api_get_now_ms();
+    $today_ymd = date('Y-m-d', (int)floor($now_ms / 1000));
+    $summary_obj = array(
+        'total' => count($snap_courses),
+        'passed' => $passed,
+        'failed' => $failed,
+        'notTaken' => $not_taken
+    );
+
+    if ($auto_saved) {
+        $same_day_idx = -1;
+        $h_count = count($rec['history']);
+        for ($hi = 0; $hi < $h_count; $hi++) {
+            $h = $rec['history'][$hi];
+            if (!is_array($h)) {
+                continue;
+            }
+            $h_cycle = isset($h['cycle']) ? (string)$h['cycle'] : '';
+            if ($h_cycle !== $cycle) {
+                continue;
+            }
+            $h_sig = isset($h['signature']) ? (string)$h['signature'] : '';
+            if ($signature !== '' && $h_sig === $signature) {
+                api_send_json(array('ok' => true, 'skipped' => true, 'entry' => $h, 'plan' => api_normalize_exam_plan_out($rec)), 200, 'OK');
+            }
+            if ($same_day_idx === -1 && !empty($h['autoSaved'])) {
+                $h_saved_at = isset($h['savedAt']) ? (float)$h['savedAt'] : 0;
+                $h_ymd = $h_saved_at > 0 ? date('Y-m-d', (int)floor($h_saved_at / 1000)) : '';
+                if ($h_ymd === $today_ymd) {
+                    $same_day_idx = $hi;
+                }
+            }
+        }
+        if ($same_day_idx >= 0) {
+            $existing_entry = $rec['history'][$same_day_idx];
+            $existing_entry['cycleLabel'] = $cycle_label;
+            $existing_entry['roundLabel'] = $round_label;
+            if ($note !== '') {
+                $existing_entry['note'] = $note;
+            }
+            $existing_entry['signature'] = $signature;
+            $existing_entry['savedBy'] = $session['username'];
+            $existing_entry['savedAt'] = $now_ms;
+            $existing_entry['autoSaved'] = true;
+            $existing_entry['summary'] = $summary_obj;
+            $existing_entry['courses'] = $snap_courses;
+            $rec['history'][$same_day_idx] = $existing_entry;
+            $rec['updatedBy'] = $session['username'];
+            $rec['updatedAt'] = $now_ms;
+            $plans['byEmployee'][$emp_key] = $rec;
+            if (!api_save_exam_plans($plans)) {
+                api_send_error(500, 'Internal Server Error', 'ไม่สามารถบันทึกไฟล์ data/exam_plans.php ได้ กรุณาตรวจสอบสิทธิ์เขียนโฟลเดอร์ data/');
+            }
+            api_send_json(array('ok' => true, 'updated' => true, 'entry' => $existing_entry, 'plan' => api_normalize_exam_plan_out($rec)), 200, 'OK');
+        }
+    }
+
     $entry = array(
         'id' => api_generate_id('rnd'),
         'cycle' => $cycle,
@@ -1766,13 +1826,10 @@ if ($action === 'exam_plan_archive_round' && $method === 'POST') {
         'roundLabel' => $round_label,
         'note' => $note,
         'savedBy' => $session['username'],
-        'savedAt' => api_get_now_ms(),
-        'summary' => array(
-            'total' => count($snap_courses),
-            'passed' => $passed,
-            'failed' => $failed,
-            'notTaken' => $not_taken
-        ),
+        'savedAt' => $now_ms,
+        'autoSaved' => $auto_saved ? true : false,
+        'signature' => $signature,
+        'summary' => $summary_obj,
         'courses' => $snap_courses
     );
 
@@ -1781,19 +1838,117 @@ if ($action === 'exam_plan_archive_round' && $method === 'POST') {
         $rec['history'] = array_slice($rec['history'], 0, 50);
     }
     $rec['updatedBy'] = $session['username'];
-    $rec['updatedAt'] = api_get_now_ms();
+    $rec['updatedAt'] = $now_ms;
     $plans['byEmployee'][$emp_key] = $rec;
 
     if (!api_save_exam_plans($plans)) {
         api_send_error(500, 'Internal Server Error', 'ไม่สามารถบันทึกไฟล์ data/exam_plans.php ได้ กรุณาตรวจสอบสิทธิ์เขียนโฟลเดอร์ data/');
     }
 
-    $log = api_add_log($db, 'EXAM_PLAN_ROUND_SAVE', $session['username'], array(
+    $log = api_add_log($db, $auto_saved ? 'EXAM_PLAN_ROUND_AUTO_SAVE' : 'EXAM_PLAN_ROUND_SAVE', $session['username'], array(
         'employee' => $rec['en'] !== '' ? $rec['en'] : $rec['uid'],
         'name' => $rec['user'],
         'cycle' => $cycle_label,
         'roundLabel' => $round_label,
         'courseCount' => count($snap_courses)
+    ), null);
+    api_save_db($db);
+
+    api_send_json(array('ok' => true, 'entry' => $entry, 'plan' => api_normalize_exam_plan_out($rec), 'log' => $log), 200, 'OK');
+}
+
+if ($action === 'exam_plan_history_update' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin', 'editor', 'user'));
+    $body = api_read_json_body();
+    $en = isset($body['en']) ? $body['en'] : '';
+    $uid = isset($body['uid']) ? $body['uid'] : '';
+    $history_id = api_clean_exam_str(isset($body['historyId']) ? $body['historyId'] : '', 80);
+    if ($history_id === '') {
+        api_send_error(400, 'Bad Request', 'ไม่พบรหัสประวัติรอบการสอบที่ต้องการแก้ไข');
+    }
+    $round_label = api_clean_exam_str(isset($body['roundLabel']) ? $body['roundLabel'] : '', 160);
+    if ($round_label === '') {
+        api_send_error(400, 'Bad Request', 'กรุณาระบุชื่อรอบการสอบ');
+    }
+    $note = api_clean_exam_str(isset($body['note']) ? $body['note'] : '', 500);
+    $raw_courses = isset($body['courses']) && is_array($body['courses']) ? $body['courses'] : null;
+
+    $plans = api_load_exam_plans();
+    $blocks = api_get_exam_blocks_from_store($plans);
+    $found_key = api_find_exam_plan_key($plans, $en, $uid);
+    if ($found_key === '' || !isset($plans['byEmployee'][$found_key])) {
+        api_send_error(404, 'Not Found', 'ไม่พบข้อมูลแผนการสอบของพนักงานนี้');
+    }
+
+    $rec = api_normalize_exam_plan_out($plans['byEmployee'][$found_key]);
+    $found_idx = -1;
+    $h_count = count($rec['history']);
+    for ($hi = 0; $hi < $h_count; $hi++) {
+        $h = $rec['history'][$hi];
+        if (is_array($h) && isset($h['id']) && (string)$h['id'] === $history_id) {
+            $found_idx = $hi;
+            break;
+        }
+    }
+    if ($found_idx === -1) {
+        api_send_error(404, 'Not Found', 'ไม่พบประวัติรอบการสอบที่ต้องการแก้ไข');
+    }
+
+    $entry = $rec['history'][$found_idx];
+    if (isset($body['cycle'])) {
+        $new_cycle = trim((string)$body['cycle']);
+        if (api_is_valid_exam_block_id($new_cycle)) {
+            $entry['cycle'] = $new_cycle;
+            $entry['cycleLabel'] = api_exam_cycle_label($new_cycle, isset($body['cycleLabel']) ? $body['cycleLabel'] : '', $blocks);
+        }
+    }
+    $entry['roundLabel'] = $round_label;
+    $entry['note'] = $note;
+
+    if ($raw_courses !== null) {
+        $snap_courses = api_sanitize_exam_snapshot_courses($raw_courses);
+        if (count($snap_courses) === 0) {
+            api_send_error(400, 'Bad Request', 'ต้องมีรายวิชาอย่างน้อย 1 วิชาในประวัติรอบการสอบ');
+        }
+        $passed = 0;
+        $failed = 0;
+        $not_taken = 0;
+        foreach ($snap_courses as $sc) {
+            if ($sc['status'] === 'passed') {
+                $passed++;
+            } else if ($sc['status'] === 'failed') {
+                $failed++;
+            } else {
+                $not_taken++;
+            }
+        }
+        $entry['courses'] = $snap_courses;
+        $entry['summary'] = array(
+            'total' => count($snap_courses),
+            'passed' => $passed,
+            'failed' => $failed,
+            'notTaken' => $not_taken
+        );
+    }
+
+    $now_ms = api_get_now_ms();
+    $entry['autoSaved'] = false;
+    $entry['editedBy'] = $session['username'];
+    $entry['editedAt'] = $now_ms;
+    $rec['history'][$found_idx] = $entry;
+    $rec['updatedBy'] = $session['username'];
+    $rec['updatedAt'] = $now_ms;
+    $plans['byEmployee'][$found_key] = $rec;
+
+    if (!api_save_exam_plans($plans)) {
+        api_send_error(500, 'Internal Server Error', 'ไม่สามารถบันทึกไฟล์ data/exam_plans.php ได้ กรุณาตรวจสอบสิทธิ์เขียนโฟลเดอร์ data/');
+    }
+
+    $log = api_add_log($db, 'EXAM_PLAN_ROUND_UPDATE', $session['username'], array(
+        'employee' => $rec['en'] !== '' ? $rec['en'] : $rec['uid'],
+        'roundLabel' => $round_label,
+        'courseCount' => isset($entry['summary']['total']) ? $entry['summary']['total'] : 0
     ), null);
     api_save_db($db);
 
