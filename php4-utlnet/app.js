@@ -205,8 +205,14 @@
       case "admin":
         return true;
       case "editor":
-        return action !== "delete_logs" && action !== "manage_users";
+        return action !== "delete_logs";
       case "user":
+        return action === "view"
+          || action === "add_employee"
+          || action === "edit_employee"
+          || action === "delete_employee"
+          || action === "restore_employee"
+          || action === "update_data";
       case "viewer":
         return action === "view";
       default:
@@ -242,7 +248,7 @@
     expire: ["admin", "editor", "user", "viewer"],
     expire_exam: ["admin", "editor", "user", "viewer"],
     logs: ["admin", "editor", "user", "viewer"],
-    users: ["admin"],
+    users: ["admin", "editor"],
     company: ["admin", "editor", "user", "viewer"]
   };
   var menuPermissions = sanitizeMenuPermissions(DEFAULT_MENU_PERMISSIONS);
@@ -418,15 +424,13 @@
   }
   function updateTableActionButtons() {
     window.setTimeout(() => {
+      const canEditEmp = hasPermission("edit_employee");
       document.querySelectorAll("#employeesTable .action-buttons").forEach((buttonGroup) => {
-        if (!hasPermission("edit_employee")) {
-          buttonGroup.style.display = "none";
-        }
+        buttonGroup.style.display = canEditEmp ? "" : "none";
       });
+      const canManageUsers = hasPermission("manage_users");
       document.querySelectorAll("#usersTable .action-buttons").forEach((buttonGroup) => {
-        if (!hasPermission("manage_users")) {
-          buttonGroup.style.display = "none";
-        }
+        buttonGroup.style.display = canManageUsers ? "" : "none";
       });
     }, 50);
   }

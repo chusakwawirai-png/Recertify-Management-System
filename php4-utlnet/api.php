@@ -483,7 +483,7 @@ function api_clean_employee($body) {
 }
 
 function api_filter_employees_for_role($employees, $role) {
-    if ($role === 'admin' || $role === 'editor') {
+    if ($role === 'admin' || $role === 'editor' || $role === 'user') {
         return $employees;
     }
     $out = array();
@@ -502,7 +502,7 @@ function api_default_menu_permissions() {
         'expire' => array('admin', 'editor', 'user', 'viewer'),
         'expire_exam' => array('admin', 'editor', 'user', 'viewer'),
         'logs' => array('admin', 'editor', 'user', 'viewer'),
-        'users' => array('admin'),
+        'users' => array('admin', 'editor'),
         'company' => array('admin', 'editor', 'user', 'viewer')
     );
 }
@@ -745,7 +745,7 @@ if ($action === 'data') {
 
 if ($action === 'refresh_log' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin', 'editor'));
+    api_require_role($session, array('admin', 'editor', 'user'));
     api_add_log($db, 'DATA_UPDATE', $session['username'], array('action' => 'Manual data refresh'), null);
     api_save_db($db);
     api_output_full_data($db, $session['role']);
@@ -753,7 +753,7 @@ if ($action === 'refresh_log' && $method === 'POST') {
 
 if ($action === 'employee_add' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin', 'editor'));
+    api_require_role($session, array('admin', 'editor', 'user'));
     $body = api_read_json_body();
     $emp = api_clean_employee($body);
     if ($emp === null) {
@@ -768,7 +768,7 @@ if ($action === 'employee_add' && $method === 'POST') {
 
 if ($action === 'employee_edit' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin', 'editor'));
+    api_require_role($session, array('admin', 'editor', 'user'));
     $body = api_read_json_body();
     $id = isset($body['id']) && is_string($body['id']) ? $body['id'] : '';
     if (!api_is_safe_key($id) || !isset($db['employees'][$id])) {
@@ -799,7 +799,7 @@ if ($action === 'employee_edit' && $method === 'POST') {
 
 if ($action === 'employee_hide' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin', 'editor'));
+    api_require_role($session, array('admin', 'editor', 'user'));
     $body = api_read_json_body();
     $id = isset($body['id']) && is_string($body['id']) ? $body['id'] : '';
     if (!api_is_safe_key($id) || !isset($db['employees'][$id])) {
@@ -817,7 +817,7 @@ if ($action === 'employee_hide' && $method === 'POST') {
 
 if ($action === 'employee_delete' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin', 'editor'));
+    api_require_role($session, array('admin', 'editor', 'user'));
     $body = api_read_json_body();
     $id = isset($body['id']) && is_string($body['id']) ? $body['id'] : '';
     if (!api_is_safe_key($id) || !isset($db['employees'][$id])) {
@@ -833,7 +833,7 @@ if ($action === 'employee_delete' && $method === 'POST') {
 
 if ($action === 'employee_restore' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin', 'editor'));
+    api_require_role($session, array('admin', 'editor', 'user'));
     $body = api_read_json_body();
     $id = isset($body['id']) && is_string($body['id']) ? $body['id'] : '';
     if (!api_is_safe_key($id) || !isset($db['employees'][$id])) {
@@ -849,7 +849,7 @@ if ($action === 'employee_restore' && $method === 'POST') {
 
 if ($action === 'employee_perm_delete' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin', 'editor'));
+    api_require_role($session, array('admin', 'editor', 'user'));
     $body = api_read_json_body();
     $id = isset($body['id']) && is_string($body['id']) ? $body['id'] : '';
     if (!api_is_safe_key($id) || !isset($db['employees'][$id])) {
@@ -955,7 +955,7 @@ if ($action === 'logs_delete_month' && $method === 'POST') {
 
 if ($action === 'user_add' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin'));
+    api_require_role($session, array('admin', 'editor'));
     $body = api_read_json_body();
     $username = isset($body['username']) && is_string($body['username']) ? trim($body['username']) : '';
     $password = isset($body['password']) && is_string($body['password']) ? $body['password'] : '';
@@ -991,7 +991,7 @@ if ($action === 'user_add' && $method === 'POST') {
 
 if ($action === 'user_edit' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin'));
+    api_require_role($session, array('admin', 'editor'));
     $body = api_read_json_body();
     $username = isset($body['username']) && is_string($body['username']) ? trim($body['username']) : '';
     if (!api_is_safe_username($username) || !isset($db['users'][$username])) {
@@ -1023,7 +1023,7 @@ if ($action === 'user_edit' && $method === 'POST') {
 
 if ($action === 'user_bulk_role' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin'));
+    api_require_role($session, array('admin', 'editor'));
     $body = api_read_json_body();
     $role = isset($body['role']) && is_string($body['role']) ? trim($body['role']) : '';
     $usernames = isset($body['usernames']) && is_array($body['usernames']) ? $body['usernames'] : null;
@@ -1085,7 +1085,7 @@ if ($action === 'user_bulk_role' && $method === 'POST') {
 
 if ($action === 'user_delete' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin'));
+    api_require_role($session, array('admin', 'editor'));
     $body = api_read_json_body();
     $username = isset($body['username']) && is_string($body['username']) ? trim($body['username']) : '';
     if (!api_is_safe_username($username) || !isset($db['users'][$username])) {
@@ -1122,7 +1122,7 @@ if ($action === 'export') {
 
 if ($action === 'logo_upload' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin'));
+    api_require_role($session, array('admin', 'editor'));
     $body = api_read_json_body();
     $data_url = isset($body['dataUrl']) && is_string($body['dataUrl']) ? trim($body['dataUrl']) : '';
     if (!preg_match('/^data:image\/(png|jpeg|jpg|gif|webp);base64,(.+)$/is', $data_url, $matches)) {
@@ -1167,7 +1167,7 @@ if ($action === 'logo_upload' && $method === 'POST') {
 
 if ($action === 'logo_reset' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin'));
+    api_require_role($session, array('admin', 'editor'));
     if (file_exists(LOGO_FILE)) {
         @unlink(LOGO_FILE);
     }
@@ -1178,7 +1178,7 @@ if ($action === 'logo_reset' && $method === 'POST') {
 
 if ($action === 'menu_permissions_save' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin'));
+    api_require_role($session, array('admin', 'editor'));
     $body = api_read_json_body();
     $raw = isset($body['menuPermissions']) && is_array($body['menuPermissions']) ? $body['menuPermissions'] : null;
     if ($raw === null) {
