@@ -205,7 +205,11 @@
       case "admin":
         return true;
       case "editor":
-        return action !== "delete_logs";
+        return action !== "delete_logs"
+          && action !== "bulk_role"
+          && action !== "menu_permissions"
+          && action !== "upload_logo"
+          && action !== "manage_admins";
       case "user":
         return action === "view"
           || action === "add_employee"
@@ -299,9 +303,9 @@
       { id: "updateDataBtn", permission: "update_data" },
       { id: "showHiddenGroup", permission: "edit_employee" },
       { id: "addUserBtn", permission: "manage_users" },
-      { id: "bulkRoleBtn", permission: "manage_users" },
-      { id: "uploadLogoBtn", permission: "manage_users" },
-      { id: "menuPermissionsBtn", permission: "manage_users" },
+      { id: "bulkRoleBtn", permission: "bulk_role" },
+      { id: "uploadLogoBtn", permission: "upload_logo" },
+      { id: "menuPermissionsBtn", permission: "menu_permissions" },
       { id: "deleteLogsBtn", permission: "delete_logs" }
     ];
     elementsToCheck.forEach(({ id, selector, permission }) => {
@@ -310,6 +314,21 @@
         element.style.display = hasPermission(permission) ? "" : "none";
       }
     });
+    const canManageAdmins = hasPermission("manage_admins");
+    const canBulkRole = hasPermission("bulk_role");
+    document.querySelectorAll('[data-user-role-filter="all"], [data-user-role-filter="admin"]').forEach((btn) => {
+      btn.style.display = canManageAdmins ? "" : "none";
+    });
+    document.querySelectorAll("#users th.user-check-col").forEach((th) => {
+      th.style.display = canBulkRole ? "" : "none";
+    });
+    if (!canBulkRole) {
+      selectedUsernames.clear();
+    }
+    if (!canManageAdmins && (userRoleFilter === "all" || userRoleFilter === "admin")) {
+      userRoleFilter = "editor";
+    }
+    syncUserRoleSelectOptions();
     if (!hasPermission("edit_employee")) {
       const showHiddenCb = optEl("showHidden");
       if (showHiddenCb) showHiddenCb.checked = false;
@@ -376,7 +395,7 @@
     });
   }
   function openMenuPermissionsModal() {
-    if (!checkPermissionAndShow("manage_users")) return;
+    if (!checkPermissionAndShow("menu_permissions")) return;
     menuPermDraft = sanitizeMenuPermissions(menuPermissions);
     renderMenuPermissionsTable();
     const modal = optEl("menuPermissionsModal");
@@ -392,7 +411,7 @@
     renderMenuPermissionsTable();
   }
   async function saveMenuPermissions() {
-    if (!checkPermissionAndShow("manage_users")) return;
+    if (!checkPermissionAndShow("menu_permissions")) return;
     if (!menuPermDraft) return;
     const saveBtn = optEl("menuPermSaveBtn");
     if (saveBtn) {
@@ -2808,7 +2827,7 @@
   var userRoleFilter = "all";
   var userSearchQuery = "";
   function resetUsersFilters() {
-    userRoleFilter = "all";
+    userRoleFilter = hasPermission("manage_admins") ? "all" : "editor";
     userSearchQuery = "";
     const input = optEl("userSearchInput");
     if (input) input.value = "";
@@ -2871,7 +2890,7 @@
     if (countEl) countEl.textContent = "เลือกแล้ว " + bulkRoleDraftSet.size + " คน";
   }
   function openBulkRoleModal() {
-    if (!checkPermissionAndShow("manage_users")) return;
+    if (!checkPermissionAndShow("bulk_role")) return;
     bulkRoleDraftSet = new Set();
     const preselected = Array.from(selectedUsernames).filter((u) => u !== "admin" && users[u]);
     if (preselected.length > 0) {
@@ -2890,7 +2909,7 @@
     if (modal) modal.classList.remove("active");
   }
   async function saveBulkRole() {
-    if (!checkPermissionAndShow("manage_users")) return;
+    if (!checkPermissionAndShow("bulk_role")) return;
     const targets = Array.from(bulkRoleDraftSet).filter((u) => u !== "admin" && users[u]);
     const roleSel = optEl("bulkRoleSelect");
     const targetRole = roleSel ? roleSel.value : "";
@@ -2929,10 +2948,31 @@
   }
   function updateUsersTable() {
     const tbody = el("usersTable");
-    const allEntries = Object.entries(users || {});
-    Array.from(selectedUsernames).forEach((u) => {
-      if (!users[u] || u === "admin") selectedUsernames.delete(u);
+    const canManageAdmins = hasPermission("manage_admins");
+    const canBulkRole = hasPermission("bulk_role");
+    document.querySelectorAll('[data-user-role-filter="all"], [data-user-role-filter="admin"]').forEach((btn) => {
+      btn.style.display = canManageAdmins ? "" : "none";
     });
+    document.querySelectorAll("#users th.user-check-col").forEach((th) => {
+      th.style.display = canBulkRole ? "" : "none";
+    });
+    if (!canManageAdmins && (userRoleFilter === "all" || userRoleFilter === "admin")) {
+      userRoleFilter = "editor";
+    }
+    const rawEntries = Object.entries(users || {});
+    const allEntries = canManageAdmins
+      ? rawEntries
+      : rawEntries.filter(([username, userData]) => {
+          const r = String((userData && userData.role) || "").trim().toLowerCase();
+          return username.toLowerCase() !== "admin" && r !== "admin";
+        });
+    if (!canBulkRole) {
+      selectedUsernames.clear();
+    } else {
+      Array.from(selectedUsernames).forEach((u) => {
+        if (!users[u] || u === "admin") selectedUsernames.delete(u);
+      });
+    }
     const counts = { all: allEntries.length, admin: 0, editor: 0, user: 0, viewer: 0 };
     allEntries.forEach(([, userData]) => {
       const r = String((userData && userData.role) || "").trim().toLowerCase();
@@ -2968,7 +3008,7 @@
         : `ทั้งหมด ${allEntries.length} คน`;
     }
     if (filtered.length === 0) {
-      tbody.innerHTML = `<tr class="users-empty-row"><td colspan="7"><div>ไม่พบผู้ใช้ที่ตรงกับเงื่อนไขการค้นหา</div><button type="button" class="users-reset-inline-btn" id="usersEmptyResetBtn">ล้างตัวกรอง</button></td></tr>`;
+      tbody.innerHTML = `<tr class="users-empty-row"><td colspan="${canBulkRole ? 7 : 6}"><div>ไม่พบผู้ใช้ที่ตรงกับเงื่อนไขการค้นหา</div><button type="button" class="users-reset-inline-btn" id="usersEmptyResetBtn">ล้างตัวกรอง</button></td></tr>`;
       const resetBtn = optEl("usersEmptyResetBtn");
       if (resetBtn) resetBtn.addEventListener("click", resetUsersFilters);
       updateBulkRoleButton();
@@ -2981,11 +3021,14 @@
       const isLocked = username === "admin";
       const isChecked = !isLocked && selectedUsernames.has(username);
       const roleLower = String(userData.role || "viewer").toLowerCase();
+      const checkCol = canBulkRole
+        ? `<td class="user-check-col">
+            <input type="checkbox" class="user-row-check" data-select-user="${escapeHtml(username)}"${isChecked ? " checked" : ""}${isLocked ? " disabled title=\"ไม่สามารถเปลี่ยน Role ของบัญชี admin\"" : ""}>
+          </td>`
+        : "";
       return `
         <tr>
-          <td class="user-check-col">
-            <input type="checkbox" class="user-row-check" data-select-user="${escapeHtml(username)}"${isChecked ? " checked" : ""}${isLocked ? " disabled title=\"ไม่สามารถเปลี่ยน Role ของบัญชี admin\"" : ""}>
-          </td>
+          ${checkCol}
           <td>
             <img src="${escapeHtml(photoUrl)}"
                  alt="${escapeHtml(displayName)}"
@@ -3029,8 +3072,34 @@
     updateBulkRoleButton();
     updateTableActionButtons();
   }
+  function syncUserRoleSelectOptions() {
+    const roleSel = optEl("newRole");
+    if (!roleSel) return;
+    const canManageAdmins = hasPermission("manage_admins");
+    Array.from(roleSel.options).forEach((opt) => {
+      if (String(opt.value || "").trim().toLowerCase() === "admin") {
+        opt.hidden = !canManageAdmins;
+        opt.disabled = !canManageAdmins;
+        opt.style.display = canManageAdmins ? "" : "none";
+      }
+    });
+    if (!canManageAdmins && String(roleSel.value || "").trim().toLowerCase() === "admin") {
+      roleSel.value = "";
+    }
+  }
   async function saveUser(userData) {
     if (!checkPermissionAndShow("manage_users")) return;
+    if (!hasPermission("manage_admins")) {
+      const reqRole = String(userData.role || "").trim().toLowerCase();
+      const targetName = String(editingUser || userData.username || "").trim().toLowerCase();
+      const existingRole = editingUser && users[editingUser]
+        ? String(users[editingUser].role || "").trim().toLowerCase()
+        : "";
+      if (targetName === "admin" || existingRole === "admin" || reqRole === "admin") {
+        showNotification("Editor ไม่สามารถเพิ่ม แก้ไข หรือกำหนดสิทธิ์ระดับ Admin ได้", "error");
+        return;
+      }
+    }
     const action = editingUser ? "\u0E41\u0E01\u0E49\u0E44\u0E02" : "\u0E40\u0E1E\u0E34\u0E48\u0E21";
     if (!await showModernConfirm(`\u0E04\u0E38\u0E13\u0E41\u0E19\u0E48\u0E43\u0E08\u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48\u0E17\u0E35\u0E48\u0E08\u0E30${action}\u0E1C\u0E39\u0E49\u0E43\u0E0A\u0E49 ${userData.username}?`, action === "\u0E40\u0E1E\u0E34\u0E48\u0E21" ? "\u0E40\u0E1E\u0E34\u0E48\u0E21\u0E1C\u0E39\u0E49\u0E43\u0E0A\u0E49" : "\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E01\u0E32\u0E23\u0E41\u0E01\u0E49\u0E44\u0E02", "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01")) {
       return;
@@ -3057,6 +3126,13 @@
   }
   async function deleteUser(username) {
     if (!checkPermissionAndShow("manage_users")) return;
+    if (!hasPermission("manage_admins")) {
+      const targetRole = users[username] ? String(users[username].role || "").trim().toLowerCase() : "";
+      if (String(username || "").toLowerCase() === "admin" || targetRole === "admin") {
+        showNotification("Editor ไม่สามารถลบผู้ใช้ระดับ Admin ได้", "error");
+        return;
+      }
+    }
     if (!await showModernConfirm(`\u0E04\u0E38\u0E13\u0E41\u0E19\u0E48\u0E43\u0E08\u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48\u0E17\u0E35\u0E48\u0E08\u0E30\u0E25\u0E1A\u0E1C\u0E39\u0E49\u0E43\u0E0A\u0E49 ${username}?`, "\u0E25\u0E1A\u0E1C\u0E39\u0E49\u0E43\u0E0A\u0E49", "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01", "danger")) return;
     try {
       await apiRequest(`/api/users/${encodeURIComponent(username)}`, { method: "DELETE" });
@@ -3071,6 +3147,10 @@
     if (!checkPermissionAndShow("manage_users")) return;
     const userData = users[username];
     if (!userData) return;
+    if (!hasPermission("manage_admins") && (String(username || "").toLowerCase() === "admin" || String(userData.role || "").trim().toLowerCase() === "admin")) {
+      showNotification("Editor ไม่สามารถแก้ไขผู้ใช้ระดับ Admin ได้", "error");
+      return;
+    }
     editingUser = username;
     el("userModalTitle").textContent = "Edit User";
     const usernameInput = el("newUsername");
@@ -3086,6 +3166,7 @@
     confirmInput.placeholder = "Confirm new password";
     el("fullName").value = userData.fullName || "";
     el("profilePicture").value = userData.profilePicture || "";
+    syncUserRoleSelectOptions();
     el("newRole").value = userData.role;
     const preview = el("profilePreview");
     const previewImage = el("previewProfileImage");
@@ -3112,6 +3193,7 @@
     editingUser = null;
     el("userModalTitle").textContent = "Add User";
     el("userForm").reset();
+    syncUserRoleSelectOptions();
     el("newUsername").disabled = false;
     const passwordInput = el("newPassword");
     const confirmInput = el("confirmPassword");
@@ -3506,7 +3588,7 @@
     }
   }
   function openLogoModal() {
-    if (!checkPermissionAndShow("manage_users")) return;
+    if (!checkPermissionAndShow("upload_logo")) return;
     pendingLogoDataUrl = "";
     const input = optEl("logoFileInput");
     if (input) input.value = "";
@@ -3576,7 +3658,7 @@
     reader.readAsDataURL(file);
   }
   async function saveUploadedLogo() {
-    if (!checkPermissionAndShow("manage_users")) return;
+    if (!checkPermissionAndShow("upload_logo")) return;
     if (!pendingLogoDataUrl) return;
     const saveBtn = optEl("saveLogoBtn");
     if (saveBtn) saveBtn.disabled = true;
@@ -3602,7 +3684,7 @@
     }
   }
   async function resetDefaultLogo() {
-    if (!checkPermissionAndShow("manage_users")) return;
+    if (!checkPermissionAndShow("upload_logo")) return;
     if (!await showModernConfirm("\u0E15\u0E49\u0E2D\u0E07\u0E01\u0E32\u0E23\u0E23\u0E35\u0E40\u0E0B\u0E47\u0E15\u0E42\u0E25\u0E42\u0E01\u0E49\u0E01\u0E25\u0E31\u0E1A\u0E40\u0E1B\u0E47\u0E19\u0E04\u0E48\u0E32\u0E40\u0E23\u0E34\u0E48\u0E21\u0E15\u0E49\u0E19\u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48?", "\u0E23\u0E35\u0E40\u0E0B\u0E47\u0E15\u0E42\u0E25\u0E42\u0E01\u0E49", "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01", "warning")) return;
     try {
       const res = await apiRequest("/api/logo/reset", { method: "POST" });
@@ -4492,7 +4574,12 @@
     }
     document.querySelectorAll("[data-user-role-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        userRoleFilter = btn.getAttribute("data-user-role-filter") || "all";
+        const chosen = btn.getAttribute("data-user-role-filter") || "all";
+        if (!hasPermission("manage_admins") && (chosen === "all" || chosen === "admin")) {
+          userRoleFilter = "editor";
+        } else {
+          userRoleFilter = chosen;
+        }
         updateUsersTable();
       });
     });
@@ -4517,6 +4604,7 @@
     const selectAllUsersCb = optEl("selectAllUsersCheckbox");
     if (selectAllUsersCb) {
       selectAllUsersCb.addEventListener("change", () => {
+        if (!hasPermission("bulk_role")) return;
         const selectable = lastFilteredUsernames.filter((u) => u !== "admin");
         if (selectAllUsersCb.checked) selectable.forEach((u) => selectedUsernames.add(u));
         else selectable.forEach((u) => selectedUsernames.delete(u));

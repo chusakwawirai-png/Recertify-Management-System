@@ -211,12 +211,54 @@ main {
 .banner-close:hover { opacity: 1; background: rgba(16, 185, 129, 0.14); }
 
 /* Top 2-Column Hero Grid */
+.hero-wrap {
+  position: relative;
+  flex-shrink: 0;
+  margin-bottom: 4px;
+}
 .hero-grid {
   display: grid; gap: 12px; grid-template-columns: 1fr; flex-shrink: 0;
   align-items: stretch;
 }
 @media (min-width: 1080px) {
   .hero-grid { grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr); }
+}
+.hero-compact-btn {
+  position: absolute;
+  right: 14px;
+  bottom: -11px;
+  z-index: 25;
+  height: 20px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+  transition: background 0.15s var(--ease), color 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.15s var(--ease);
+}
+.hero-compact-btn:hover {
+  background: var(--indigo-soft);
+  color: var(--indigo-text);
+  border-color: var(--indigo-border);
+  transform: translateY(-1px);
+}
+.hero-compact-btn:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
+.hero-compact-btn svg {
+  width: 11px; height: 11px; flex-shrink: 0;
+  transition: transform 0.2s var(--ease);
+}
+.hero-wrap:not(.is-compact) .hero-compact-btn svg { transform: rotate(180deg); }
+@media print {
+  .hero-compact-btn { display: none !important; }
 }
 .panel {
   position: relative;
@@ -325,15 +367,70 @@ main {
 .emp-compact-meta .st-ok { color: var(--emerald-text); font-weight: 700; }
 .emp-compact-meta .st-warn { color: var(--amber-text); font-weight: 700; }
 .emp-compact-meta .st-bad { color: var(--rose-text); font-weight: 700; }
-.emp-panel.is-compact { padding: 12px 16px; }
-.emp-panel.is-compact .emp-layout { align-items: center; gap: 12px; }
-.emp-panel.is-compact .emp-photo-frame { width: 48px; height: 58px; border-radius: 10px; font-size: 16px; }
-.emp-panel.is-compact .emp-info { gap: 4px; }
-.emp-panel.is-compact .emp-name { font-size: 15.5px; }
-.emp-panel.is-compact .emp-thainame,
-.emp-panel.is-compact .emp-details-grid,
-.emp-panel.is-compact .emp-note-line { display: none !important; }
-.emp-panel.is-compact .emp-compact-meta { display: flex; }
+.emp-panel.is-compact,
+.hero-wrap.is-compact .emp-panel { padding: 9px 14px; }
+.hero-wrap.is-compact .hero-grid { gap: 10px; }
+.hero-wrap.is-compact .emp-layout { align-items: center; gap: 11px; }
+.hero-wrap.is-compact .emp-photo-frame { width: 42px; height: 48px; border-radius: 9px; font-size: 14px; }
+.hero-wrap.is-compact .emp-info { gap: 2px; }
+.hero-wrap.is-compact .emp-head { align-items: center; gap: 8px; flex-wrap: nowrap; }
+.hero-wrap.is-compact .emp-name { font-size: 14.5px; line-height: 1.2; }
+.hero-wrap.is-compact .emp-meta-line { font-size: 10.5px; gap: 5px; margin-top: 1px; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+.hero-wrap.is-compact .emp-sync-time { font-size: 10px; }
+.hero-wrap.is-compact .emp-thainame,
+.hero-wrap.is-compact .emp-details-grid,
+.hero-wrap.is-compact .emp-note-line { display: none !important; }
+.hero-wrap.is-compact .emp-compact-meta {
+  display: flex; font-size: 10.5px; gap: 5px; flex-wrap: nowrap; overflow: hidden; white-space: nowrap;
+}
+.hero-wrap.is-compact .sum-panel {
+  padding: 9px 14px;
+  gap: 8px;
+  justify-content: center;
+}
+@media (min-width: 1080px) {
+  .hero-wrap.is-compact .sum-panel {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+}
+.hero-wrap.is-compact .sum-top {
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.hero-wrap.is-compact .ring-wrap { width: 46px; height: 46px; }
+.hero-wrap.is-compact .ring-pct { font-size: 12px; }
+.hero-wrap.is-compact .ring-sub { font-size: 8.5px; margin-top: 0; }
+.hero-wrap.is-compact .bars-col { gap: 4px; }
+.hero-wrap.is-compact #sumBarsList { gap: 4px; }
+.hero-wrap.is-compact #sumBarsList > div:not(:first-child) { display: none; }
+.hero-wrap.is-compact .bar-head { font-size: 10.5px; margin-bottom: 3px; }
+.hero-wrap.is-compact .bar-track { height: 5px; }
+.hero-wrap.is-compact .sum-rule { display: none; }
+.hero-wrap.is-compact .kpi-strip {
+  padding-top: 0;
+  border-top: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+.hero-wrap.is-compact .kpi-strip::-webkit-scrollbar { display: none; }
+.hero-wrap.is-compact .kpi-tile {
+  padding: 5px 8px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.hero-wrap.is-compact .kpi-num { font-size: 13px; line-height: 1; }
+.hero-wrap.is-compact .kpi-lbl { font-size: 10px; margin-top: 0; }
 .login-err {
   display: none; padding: 8px 11px; border-radius: 8px; margin-bottom: 12px;
   font-size: 12.5px; font-weight: 600;
@@ -345,6 +442,7 @@ main {
 .sum-panel { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
 .sum-top { display: flex; align-items: center; gap: 16px; }
 .ring-wrap { position: relative; width: 82px; height: 82px; flex-shrink: 0; }
+.ring-wrap svg { width: 100%; height: 100%; display: block; }
 .ring-center {
   position: absolute; inset: 0; display: flex; flex-direction: column;
   align-items: center; justify-content: center; line-height: 1.08;
@@ -909,71 +1007,73 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     <button id="bannerClose" class="banner-close" type="button" aria-label="ปิด">&times;</button>
   </div>
 
-  <div class="hero-grid">
-    <section class="panel emp-panel" id="empPanel" aria-label="ข้อมูลพนักงานจาก Current Employee">
-      <div class="emp-layout">
-        <div class="emp-photo-frame" id="empPhotoFrame">
-          <span class="emp-photo-initials" id="avatar">U</span>
-          <img id="empPhotoImg" alt="รูปพนักงาน" referrerpolicy="no-referrer" style="display:none;">
-        </div>
-        <div class="emp-info">
-          <div class="emp-head">
-            <div class="emp-name-wrap">
-              <div class="emp-name" id="empName">-</div>
-              <div class="emp-thainame" id="empThaiName" style="display:none;"></div>
-              <div class="emp-meta-line">
-                <span>EN <b class="mono" id="empEn">ไม่ระบุ</b></span>
-                <span aria-hidden="true">·</span>
-                <span>UID <b class="mono" id="empUid">-</b></span>
-                <span aria-hidden="true">·</span>
-                <span id="empCount">รวม 0 วิชา</span>
+  <div class="hero-wrap is-compact" id="heroWrap">
+    <div class="hero-grid" id="heroGrid">
+      <section class="panel emp-panel" id="empPanel" aria-label="ข้อมูลพนักงานจาก Current Employee">
+        <div class="emp-layout">
+          <div class="emp-photo-frame" id="empPhotoFrame">
+            <span class="emp-photo-initials" id="avatar">U</span>
+            <img id="empPhotoImg" alt="รูปพนักงาน" referrerpolicy="no-referrer" style="display:none;">
+          </div>
+          <div class="emp-info">
+            <div class="emp-head">
+              <div class="emp-name-wrap">
+                <div class="emp-name" id="empName">-</div>
+                <div class="emp-thainame" id="empThaiName" style="display:none;"></div>
+                <div class="emp-meta-line">
+                  <span>EN <b class="mono" id="empEn">ไม่ระบุ</b></span>
+                  <span aria-hidden="true">·</span>
+                  <span>UID <b class="mono" id="empUid">-</b></span>
+                  <span aria-hidden="true">·</span>
+                  <span id="empCount">รวม 0 วิชา</span>
+                </div>
+              </div>
+              <div class="emp-head-right">
+                <div class="emp-sync-time mono" id="syncTime">-</div>
               </div>
             </div>
-            <div class="emp-head-right">
-              <div class="emp-sync-time mono" id="syncTime">-</div>
-              <div class="emp-view-toggle" id="empViewToggle" role="group" aria-label="รูปแบบการแสดงข้อมูลพนักงาน">
-                <button type="button" class="emp-view-btn" data-emp-view="compact">กระชับ</button>
-                <button type="button" class="emp-view-btn active" data-emp-view="full">เต็ม</button>
-              </div>
+            <div id="empCompactMeta" class="emp-compact-meta"></div>
+            <div id="empDetailsGrid" class="emp-details-grid"></div>
+            <div id="empNoteLine" class="emp-note-line" style="display:none;"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel sum-panel" aria-label="สรุปผลการสอบ">
+        <div class="sum-top">
+          <div class="ring-wrap">
+            <svg width="82" height="82" viewBox="0 0 82 82" style="transform:rotate(-90deg)">
+              <defs>
+                <linearGradient id="ringGradOk" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#10b981"/>
+                  <stop offset="100%" stop-color="#0ea5e9"/>
+                </linearGradient>
+                <linearGradient id="ringGradFail" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#f43f5e"/>
+                  <stop offset="100%" stop-color="#fb923c"/>
+                </linearGradient>
+              </defs>
+              <circle cx="41" cy="41" r="33" fill="none" stroke="var(--surface-3)" stroke-width="8"></circle>
+              <circle id="donutArc" class="ring-arc" cx="41" cy="41" r="33" fill="none" stroke="url(#ringGradOk)" stroke-width="8" stroke-linecap="round" stroke-dasharray="207.35" stroke-dashoffset="207.35"></circle>
+            </svg>
+            <div class="ring-center">
+              <div class="ring-pct mono" id="donutPct">0%</div>
+              <div class="ring-sub mono" id="donutSub">0/0</div>
             </div>
           </div>
-          <div id="empCompactMeta" class="emp-compact-meta"></div>
-          <div id="empDetailsGrid" class="emp-details-grid"></div>
-          <div id="empNoteLine" class="emp-note-line" style="display:none;"></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="panel sum-panel" aria-label="สรุปผลการสอบ">
-      <div class="sum-top">
-        <div class="ring-wrap">
-          <svg width="82" height="82" viewBox="0 0 82 82" style="transform:rotate(-90deg)">
-            <defs>
-              <linearGradient id="ringGradOk" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#10b981"/>
-                <stop offset="100%" stop-color="#0ea5e9"/>
-              </linearGradient>
-              <linearGradient id="ringGradFail" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#f43f5e"/>
-                <stop offset="100%" stop-color="#fb923c"/>
-              </linearGradient>
-            </defs>
-            <circle cx="41" cy="41" r="33" fill="none" stroke="var(--surface-3)" stroke-width="8"></circle>
-            <circle id="donutArc" class="ring-arc" cx="41" cy="41" r="33" fill="none" stroke="url(#ringGradOk)" stroke-width="8" stroke-linecap="round" stroke-dasharray="207.35" stroke-dashoffset="207.35"></circle>
-          </svg>
-          <div class="ring-center">
-            <div class="ring-pct mono" id="donutPct">0%</div>
-            <div class="ring-sub mono" id="donutSub">0/0</div>
+          <div class="bars-col" id="barsCol">
+            <div id="sumBarsList"></div>
+            <div class="sum-rule" id="sumRule">ตัดสินจากผลสอบครั้งล่าสุด · เกณฑ์ผ่าน 100%</div>
           </div>
         </div>
-        <div class="bars-col" id="barsCol">
-          <div id="sumBarsList"></div>
-          <div class="sum-rule" id="sumRule">ตัดสินจากผลสอบครั้งล่าสุด · เกณฑ์ผ่าน 100%</div>
-        </div>
-      </div>
 
-      <div class="kpi-strip" id="kpiStrip"></div>
-    </section>
+        <div class="kpi-strip" id="kpiStrip"></div>
+      </section>
+    </div>
+    <button type="button" id="heroCompactBtn" class="hero-compact-btn" aria-expanded="false" aria-controls="heroGrid" title="สลับแสดงข้อมูลส่วนบนแบบกระชับ / เต็ม">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      <span id="heroCompactBtnLabel">ขยาย</span>
+    </button>
   </div>
 
   <section class="workspace">
@@ -1053,7 +1153,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     <div class="modal-head">
       <div>
         <div class="modal-title">จัดรายวิชาสำหรับรอบสอบ (เลือกจากวิชาที่มีอยู่ของพนักงาน)</div>
-        <div class="c-muted" id="pickerSub">สิทธิ์ระดับ Admin / Editor</div>
+        <div class="c-muted" id="pickerSub">สิทธิ์ระดับ Admin / Editor / User</div>
       </div>
       <button id="pickerClose" class="btn" type="button">ปิด</button>
     </div>
@@ -1196,7 +1296,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     <div class="modal-head">
       <div>
         <div class="modal-title">เข้าสู่ระบบเพื่อแก้ไขข้อมูล</div>
-        <div class="c-muted">ใช้บัญชีเดียวกับ Certification System 2.0 (Admin / Editor)</div>
+        <div class="c-muted">ใช้บัญชีเดียวกับ Certification System 2.0 (Admin / Editor / User)</div>
       </div>
       <button id="loginClose" class="btn" type="button">ปิด</button>
     </div>
@@ -1242,7 +1342,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   const K_PROFILES = 'utl_cached_profiles_v1';
   const K_CE_CACHE = 'utl_company_emp_cache_v1';
   const K_BLOCKS_CACHE = 'utl_exam_blocks_cache_v1';
-  const K_EMP_VIEW = 'utl_emp_card_view_v1';
+  const K_EMP_VIEW = 'utl_hero_view_v2';
   const K_AUTH = 'cs2_auth_token';
 
   const CATALOG = {
@@ -1562,7 +1662,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   let state = {
     payload: hydrate(parseParams()) || { en:'ไม่ระบุ', user:'ยังไม่มีข้อมูลจาก Moodle', uid:'-', codes:[], titles:{}, urls:{}, exams:[], syncedAt:new Date().toISOString(), source:'empty' },
     dark: localStorage.getItem(K_THEME) === 'dark',
-    empView: localStorage.getItem(K_EMP_VIEW) === 'compact' ? 'compact' : 'full',
+    empView: localStorage.getItem(K_EMP_VIEW) === 'full' ? 'full' : 'compact',
     cats: loadJson(K_CAT, {}),
     catFilter: 'all',
     statusFilter: 'all',
@@ -1836,11 +1936,20 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     document.getElementById('empCount').textContent = 'รวม ' + total + ' วิชา (ประจำรอบ ' + reqLen + ' · ทั่วไป ' + genLen + ')';
     document.getElementById('syncTime').textContent = fmtTime(p.syncedAt);
 
+    const isCompact = state.empView === 'compact';
+    const heroWrapEl = document.getElementById('heroWrap');
+    if (heroWrapEl) heroWrapEl.classList.toggle('is-compact', isCompact);
     const empPanelEl = document.getElementById('empPanel');
-    if (empPanelEl) empPanelEl.classList.toggle('is-compact', state.empView === 'compact');
-    document.querySelectorAll('#empViewToggle [data-emp-view]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.empView === state.empView);
-    });
+    if (empPanelEl) empPanelEl.classList.toggle('is-compact', isCompact);
+    const heroBtnEl = document.getElementById('heroCompactBtn');
+    const heroBtnLblEl = document.getElementById('heroCompactBtnLabel');
+    if (heroBtnEl) {
+      heroBtnEl.setAttribute('aria-expanded', isCompact ? 'false' : 'true');
+      heroBtnEl.title = isCompact ? 'ขยายดูข้อมูลพนักงานและสรุปผลแบบเต็ม' : 'ย่อข้อมูลพนักงานและสรุปผลให้กระชับ';
+    }
+    if (heroBtnLblEl) {
+      heroBtnLblEl.textContent = isCompact ? 'ขยาย' : 'ย่อ';
+    }
     const compactMetaEl = document.getElementById('empCompactMeta');
     if (compactMetaEl) {
       if (ce) {
@@ -2027,8 +2136,8 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     let barsHtml = '';
     if (assignVis.length > 0) {
       let barBlocks = assignVis.slice(0, 3);
-      if (isCycleTab && activeBlock && !barBlocks.some((b) => b.id === activeBlock.id)) {
-        barBlocks = assignVis.slice(0, 2).concat([activeBlock]);
+      if (isCycleTab && activeBlock) {
+        barBlocks = [activeBlock].concat(barBlocks.filter((b) => b.id !== activeBlock.id)).slice(0, 3);
       }
       barBlocks.forEach((b) => {
         const bSet = setsByBlockId[b.id] || new Set();
@@ -2112,13 +2221,14 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     if (state.canEdit && state.currentUser) {
       const r = state.currentUser.role;
       roleChip.className = 'role-label ' + (r === 'admin' ? 'is-admin' : 'can-edit');
-      roleChip.textContent = (r === 'admin' ? 'Admin' : 'Editor') + ': ' + (state.currentUser.username || '') + ' · แก้ไขได้';
+      const roleLbl = r === 'admin' ? 'Admin' : (r === 'editor' ? 'Editor' : 'User');
+      roleChip.textContent = roleLbl + ': ' + (state.currentUser.username || '') + ' · แก้ไขได้';
     } else if (state.currentUser) {
       roleChip.className = 'role-label';
       roleChip.textContent = (state.currentUser.role || 'viewer') + ': ดูอย่างเดียว';
     } else {
       roleChip.className = 'role-label';
-      roleChip.textContent = 'ดูอย่างเดียว (เฉพาะ Admin/Editor)';
+      roleChip.textContent = 'ดูอย่างเดียว (เฉพาะ Admin/Editor/User)';
     }
     const authBtn = document.getElementById('authBtn');
     if (authBtn) {
@@ -2129,7 +2239,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       } else {
         authBtn.className = 'hdr-btn auth-in';
         authBtn.textContent = 'เข้าสู่ระบบ';
-        authBtn.title = 'เข้าสู่ระบบเพื่อแก้ไขข้อมูล (Admin / Editor)';
+        authBtn.title = 'เข้าสู่ระบบเพื่อแก้ไขข้อมูล (Admin / Editor / User)';
       }
     }
     const manageBtn = document.getElementById('manageBlocksBtn');
@@ -2201,7 +2311,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
           document.getElementById('cycleDelBtn').onclick = () => { state.confirmBarDelete = true; render(); };
         }
       } else {
-        actEl.innerHTML = '<span class="c-muted">จัดการบล็อคและรายวิชาได้เฉพาะผู้ใช้ระดับ Admin หรือ Editor</span>';
+        actEl.innerHTML = '<span class="c-muted">จัดการบล็อคและรายวิชาได้เฉพาะผู้ใช้ระดับ Admin, Editor หรือ User</span>';
       }
     } else {
       cycleBar.className = 'cycle-bar';
@@ -2228,7 +2338,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       if (isCycleTab && byCat.length === 0) {
         msg = state.canEdit
           ? 'ยังไม่มีรายวิชาในบล็อค "' + activeBlock.label + '" — กดปุ่ม "+ เพิ่ม / จัดรายวิชา" ด้านบนเพื่อเลือกวิชาที่มีอยู่ของพนักงาน'
-          : 'ยังไม่มีรายวิชาในบล็อค "' + activeBlock.label + '" (เฉพาะระดับ Admin หรือ Editor ที่เพิ่มรายวิชาได้)';
+          : 'ยังไม่มีรายวิชาในบล็อค "' + activeBlock.label + '" (เฉพาะระดับ Admin, Editor หรือ User ที่เพิ่มรายวิชาได้)';
       } else if (byCat.length > 0) {
         msg = 'ไม่พบรายวิชาที่ตรงกับเงื่อนไขการค้นหา';
       }
@@ -2314,7 +2424,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       const data = await apiCall('me');
       const u = data && data.user ? data.user : null;
       state.currentUser = u;
-      state.canEdit = !!(u && (u.role === 'editor' || u.role === 'admin'));
+      state.canEdit = !!(u && (u.role === 'editor' || u.role === 'admin' || u.role === 'user'));
     } catch {
       state.currentUser = null;
       state.canEdit = false;
@@ -2398,7 +2508,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   }
 
   async function saveBlocksConfig(nextBlocks, successMsg) {
-    if (!state.canEdit) { showToast('เฉพาะผู้ใช้ระดับ Admin หรือ Editor เท่านั้น'); return; }
+    if (!state.canEdit) { showToast('เฉพาะผู้ใช้ระดับ Admin, Editor หรือ User เท่านั้น'); return; }
     const data = await apiCall('exam_blocks_save', {
       method: 'POST',
       body: { blocks: nextBlocks }
@@ -2504,7 +2614,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   }
 
   function openBlocksManager() {
-    if (!state.canEdit) { showToast('เฉพาะผู้ใช้ระดับ Admin หรือ Editor เท่านั้น'); return; }
+    if (!state.canEdit) { showToast('เฉพาะผู้ใช้ระดับ Admin, Editor หรือ User เท่านั้น'); return; }
     state.confirmBlockDeleteId = '';
     document.getElementById('bmCustomInput').value = '';
     renderBlocksManager();
@@ -2569,7 +2679,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   }
 
   function openPicker(cycle) {
-    if (!state.canEdit) { showToast('เฉพาะผู้ใช้ระดับ Admin หรือ Editor ที่เพิ่มรายวิชาได้'); return; }
+    if (!state.canEdit) { showToast('เฉพาะผู้ใช้ระดับ Admin, Editor หรือ User ที่เพิ่มรายวิชาได้'); return; }
     const id = empIdentity();
     if (!id.en && !id.uid) { showToast('กรุณาเปิดข้อมูลพนักงานจาก Moodle ก่อน'); return; }
     const all = assignableBlocks();
@@ -2615,7 +2725,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   }
 
   function openArchive(cycle) {
-    if (!state.canEdit) { showToast('เฉพาะผู้ใช้ระดับ Admin หรือ Editor ที่บันทึกประวัติได้'); return; }
+    if (!state.canEdit) { showToast('เฉพาะผู้ใช้ระดับ Admin, Editor หรือ User ที่บันทึกประวัติได้'); return; }
     const set = blockCourseSet(cycle);
     const snapRows = state.rows.filter((r) => set.has(r.code));
     if (!snapRows.length) { showToast('ยังไม่มีรายวิชาในบล็อคนี้'); return; }
@@ -2749,11 +2859,9 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   };
   document.getElementById('printBtn').onclick = () => window.print();
 
-  // Employee card compact/full view toggle
-  document.getElementById('empViewToggle').onclick = (e) => {
-    const b = e.target.closest('[data-emp-view]');
-    if (!b) return;
-    const mode = b.dataset.empView === 'compact' ? 'compact' : 'full';
+  // Unified hero section compact/full toggle (bottom-right small button)
+  document.getElementById('heroCompactBtn').onclick = () => {
+    const mode = state.empView === 'compact' ? 'full' : 'compact';
     state.empView = mode;
     try { localStorage.setItem(K_EMP_VIEW, mode); } catch {}
     render();
@@ -2915,7 +3023,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     catPopover.classList.remove('open');
   }
   function openCertPopover(anchorEl, code) {
-    if (!state.canEdit) { showToast('เฉพาะผู้ใช้ระดับ Admin หรือ Editor เท่านั้น'); return; }
+    if (!state.canEdit) { showToast('เฉพาะผู้ใช้ระดับ Admin, Editor หรือ User เท่านั้น'); return; }
     if (popOpenCode === code && catPopover.classList.contains('open')) { closeCertPopover(); return; }
     popOpenCode = code;
     const row = state.rows.find((x) => x.code === code);
@@ -3054,7 +3162,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     }
     const rmBtn = e.target.closest('[data-cycle-rm]');
     if (rmBtn) {
-      if (!state.canEdit) { showToast('เฉพาะผู้ใช้ระดับ Admin หรือ Editor เท่านั้น'); return; }
+      if (!state.canEdit) { showToast('เฉพาะผู้ใช้ระดับ Admin, Editor หรือ User เท่านั้น'); return; }
       const code = rmBtn.dataset.cycleRm;
       const cycle = rmBtn.dataset.cycle;
       const cur = ((state.plan && state.plan.active && state.plan.active[cycle]) || []).map((x) => normCode(x && x.code)).filter((c) => c && c !== normCode(code));

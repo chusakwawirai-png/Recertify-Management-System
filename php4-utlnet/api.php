@@ -531,14 +531,33 @@ function api_sanitize_menu_permissions($raw) {
     return $out;
 }
 
+function api_filter_users_for_role($users, $role) {
+    if ($role === 'admin' || !is_array($users)) {
+        return $users;
+    }
+    $out = array();
+    foreach ($users as $uname => $u) {
+        if ($uname === 'admin') {
+            continue;
+        }
+        $u_role = (is_array($u) && isset($u['role']) && is_string($u['role'])) ? strtolower(trim($u['role'])) : '';
+        if ($u_role === 'admin') {
+            continue;
+        }
+        $out[$uname] = $u;
+    }
+    return $out;
+}
+
 function api_output_full_data(&$db, $role) {
     $visible_employees = api_filter_employees_for_role($db['employees'], $role);
+    $visible_users = api_filter_users_for_role($db['users'], $role);
     $menu_perms = api_sanitize_menu_permissions(isset($db['menuPermissions']) ? $db['menuPermissions'] : null);
     echo '{"version":' . php4_json_encode($db['version'])
         . ',"employees":' . php4_json_encode_object($visible_employees)
         . ',"lists":' . php4_json_encode($db['lists'])
         . ',"logs":' . php4_json_encode_object($db['logs'])
-        . ',"users":' . php4_json_encode_object(api_sanitize_users_map($db['users']))
+        . ',"users":' . php4_json_encode_object(api_sanitize_users_map($visible_users))
         . ',"menuPermissions":' . php4_json_encode_object($menu_perms)
         . '}';
     exit;
@@ -965,6 +984,9 @@ if ($action === 'user_add' && $method === 'POST') {
     if (!api_is_safe_username($username)) {
         api_send_error(400, 'Bad Request', 'Invalid username');
     }
+    if ($session['role'] !== 'admin' && strtolower($username) === 'admin') {
+        api_send_error(403, 'Forbidden', 'Editor ไม่สามารถเพิ่มหรือแก้ไขบัญชี Admin ได้');
+    }
     if (isset($db['users'][$username])) {
         api_send_error(409, 'Conflict', 'Username already exists');
     }
@@ -973,6 +995,9 @@ if ($action === 'user_add' && $method === 'POST') {
     }
     if (!api_is_valid_role($role)) {
         api_send_error(400, 'Bad Request', 'Invalid role');
+    }
+    if ($session['role'] !== 'admin' && strtolower(trim($role)) === 'admin') {
+        api_send_error(403, 'Forbidden', 'Editor ไม่สามารถเพิ่มผู้ใช้ระดับ Admin ได้');
     }
     $salt = php4_random_hex(1);
     $db['users'][$username] = array(
@@ -997,12 +1022,19 @@ if ($action === 'user_edit' && $method === 'POST') {
     if (!api_is_safe_username($username) || !isset($db['users'][$username])) {
         api_send_error(404, 'Not Found', 'User not found');
     }
+    $target_role = isset($db['users'][$username]['role']) ? strtolower(trim($db['users'][$username]['role'])) : '';
+    if ($session['role'] !== 'admin' && ($username === 'admin' || $target_role === 'admin')) {
+        api_send_error(403, 'Forbidden', 'Editor ไม่สามารถแก้ไขผู้ใช้ระดับ Admin ได้');
+    }
     $password = isset($body['password']) && is_string($body['password']) ? $body['password'] : '';
     $role = isset($body['role']) && is_string($body['role']) ? $body['role'] : $db['users'][$username]['role'];
     $fullName = isset($body['fullName']) && is_string($body['fullName']) ? trim($body['fullName']) : (isset($db['users'][$username]['fullName']) ? $db['users'][$username]['fullName'] : '');
     $profilePicture = isset($body['profilePicture']) ? api_sanitize_url($body['profilePicture']) : (isset($db['users'][$username]['profilePicture']) ? $db['users'][$username]['profilePicture'] : '');
     if (!api_is_valid_role($role)) {
         api_send_error(400, 'Bad Request', 'Invalid role');
+    }
+    if ($session['role'] !== 'admin' && strtolower(trim($role)) === 'admin') {
+        api_send_error(403, 'Forbidden', 'Editor ไม่สามารถกำหนดสิทธิ์ระดับ Admin ได้');
     }
     if ($password !== '') {
         if (strlen($password) < 4) {
@@ -1023,7 +1055,7 @@ if ($action === 'user_edit' && $method === 'POST') {
 
 if ($action === 'user_bulk_role' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin', 'editor'));
+    api_require_role($session, array('admin'));
     $body = api_read_json_body();
     $role = isset($body['role']) && is_string($body['role']) ? trim($body['role']) : '';
     $usernames = isset($body['usernames']) && is_array($body['usernames']) ? $body['usernames'] : null;
@@ -1094,6 +1126,10 @@ if ($action === 'user_delete' && $method === 'POST') {
     if ($username === 'admin') {
         api_send_error(400, 'Bad Request', 'Cannot delete admin user');
     }
+    $target_role = isset($db['users'][$username]['role']) ? strtolower(trim($db['users'][$username]['role'])) : '';
+    if ($session['role'] !== 'admin' && $target_role === 'admin') {
+        api_send_error(403, 'Forbidden', 'Editor ไม่สามารถลบผู้ใช้ระดับ Admin ได้');
+    }
     unset($db['users'][$username]);
     $sessions = api_load_sessions();
     foreach ($sessions as $tok => $s) {
@@ -1122,7 +1158,7 @@ if ($action === 'export') {
 
 if ($action === 'logo_upload' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin', 'editor'));
+    api_require_role($session, array('admin'));
     $body = api_read_json_body();
     $data_url = isset($body['dataUrl']) && is_string($body['dataUrl']) ? trim($body['dataUrl']) : '';
     if (!preg_match('/^data:image\/(png|jpeg|jpg|gif|webp);base64,(.+)$/is', $data_url, $matches)) {
@@ -1167,7 +1203,7 @@ if ($action === 'logo_upload' && $method === 'POST') {
 
 if ($action === 'logo_reset' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin', 'editor'));
+    api_require_role($session, array('admin'));
     if (file_exists(LOGO_FILE)) {
         @unlink(LOGO_FILE);
     }
@@ -1178,7 +1214,7 @@ if ($action === 'logo_reset' && $method === 'POST') {
 
 if ($action === 'menu_permissions_save' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin', 'editor'));
+    api_require_role($session, array('admin'));
     $body = api_read_json_body();
     $raw = isset($body['menuPermissions']) && is_array($body['menuPermissions']) ? $body['menuPermissions'] : null;
     if ($raw === null) {
@@ -1541,7 +1577,7 @@ if ($action === 'exam_plans_get') {
 
 if ($action === 'exam_blocks_save' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin', 'editor'));
+    api_require_role($session, array('admin', 'editor', 'user'));
     $body = api_read_json_body();
     if (!isset($body['blocks']) || !is_array($body['blocks'])) {
         api_send_error(400, 'Bad Request', 'ข้อมูลรายการบล็อคไม่ถูกต้อง');
@@ -1566,7 +1602,7 @@ if ($action === 'exam_blocks_save' && $method === 'POST') {
 
 if ($action === 'exam_plan_save' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin', 'editor'));
+    api_require_role($session, array('admin', 'editor', 'user'));
     $body = api_read_json_body();
     $en = isset($body['en']) ? $body['en'] : '';
     $uid = isset($body['uid']) ? $body['uid'] : '';
@@ -1626,7 +1662,7 @@ if ($action === 'exam_plan_save' && $method === 'POST') {
 
 if ($action === 'exam_plan_archive_round' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin', 'editor'));
+    api_require_role($session, array('admin', 'editor', 'user'));
     $body = api_read_json_body();
     $en = isset($body['en']) ? $body['en'] : '';
     $uid = isset($body['uid']) ? $body['uid'] : '';
@@ -1729,7 +1765,7 @@ if ($action === 'exam_plan_archive_round' && $method === 'POST') {
 
 if ($action === 'exam_plan_history_delete' && $method === 'POST') {
     $session = api_require_auth($db);
-    api_require_role($session, array('admin', 'editor'));
+    api_require_role($session, array('admin', 'editor', 'user'));
     $body = api_read_json_body();
     $en = isset($body['en']) ? $body['en'] : '';
     $uid = isset($body['uid']) ? $body['uid'] : '';
