@@ -172,10 +172,10 @@
       }
     }
     if (!response.ok) {
-      if (response.status === 401 && authToken) {
-        handleForceLogout();
-      }
       const message = typeof data.error === "string" ? data.error : `Request failed (${response.status})`;
+      if (response.status === 401 && authToken) {
+        handleForceLogout(message);
+      }
       throw new Error(message);
     }
     if (parseFailed || !text) {
@@ -474,13 +474,22 @@
       });
     }, 50);
   }
+  var loginErrorTimer = null;
   function showError(message, elementId = "loginError") {
     const errorEl = el(elementId);
     errorEl.textContent = message;
     errorEl.style.display = "block";
-    window.setTimeout(() => {
-      errorEl.style.display = "none";
-    }, 5e3);
+    if (elementId === "loginError") {
+      if (loginErrorTimer !== null) window.clearTimeout(loginErrorTimer);
+      loginErrorTimer = window.setTimeout(() => {
+        errorEl.style.display = "none";
+        loginErrorTimer = null;
+      }, 15e3);
+    } else {
+      window.setTimeout(() => {
+        errorEl.style.display = "none";
+      }, 5e3);
+    }
   }
   function showNotification(message, type = "success") {
     document.querySelectorAll(".notification").forEach((n) => n.remove());
@@ -722,9 +731,14 @@
       if (firstAllowed) switchPage(firstAllowed, true);
     }
     updateUIBasedOnRole();
-    void fetchAllData().then(() => startEventStream());
+    void fetchAllData().then(() => startEventStream()).catch((err) => {
+      const msg = err instanceof Error ? err.message : "โหลดข้อมูลหลังเข้าสู่ระบบไม่สำเร็จ";
+      if (authToken) {
+        showNotification(msg, "error");
+      }
+    });
   }
-  function handleForceLogout() {
+  function handleForceLogout(reason) {
     stopEventStream();
     clearStoredSession();
     authToken = null;
@@ -733,6 +747,9 @@
     el("loginContainer").style.display = "flex";
     el("appContainer").style.display = "none";
     el("loginForm").reset();
+    if (reason && typeof reason === "string") {
+      showError(`ไม่สามารถเข้าใช้งานต่อได้: ${reason}`);
+    }
     void checkAuthStatus(true);
   }
   async function logout() {
