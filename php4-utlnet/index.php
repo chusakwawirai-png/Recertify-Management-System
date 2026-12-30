@@ -7377,6 +7377,35 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         #expire .card-header,
         #employees .card-header {
             border-radius: 12px 12px 0 0;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+        .expire-bat-download-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.52rem 0.95rem;
+            border-radius: 9px;
+            border: 1px solid #fdba74;
+            background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+            color: #c2410c;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            box-shadow: 0 2px 6px rgba(234, 88, 12, 0.14);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+        }
+        .expire-bat-download-btn:hover {
+            background: linear-gradient(135deg, #ffedd5 0%, #fed7aa 100%);
+            border-color: #fb923c;
+            box-shadow: 0 4px 10px rgba(234, 88, 12, 0.22);
+            transform: translateY(-1px);
+        }
+        .expire-bat-download-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
         }
         #expire .filters,
         #employees .filters {
@@ -8901,6 +8930,10 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 <div class="card">
                     <div class="card-header">
                         <h2 class="card-title">Expiring Certifications</h2>
+                        <button type="button" id="downloadMoodleBatBtn" class="expire-bat-download-btn" style="display: none;" title="ดาวน์โหลดไฟล์ Install_UTL_Moodle_Redirect.bat สำหรับติดตั้งตัวดึงผลสอบแบบออฟไลน์ (ไม่ต้องใช้เน็ต / Tampermonkey)">
+                            <span>⬇️</span>
+                            <span>ดาวน์โหลด Install_UTL_Moodle_Redirect.bat</span>
+                        </button>
                     </div>
                     <div class="card-content">
                         <div class="filters">

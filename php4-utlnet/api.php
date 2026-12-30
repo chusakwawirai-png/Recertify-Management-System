@@ -501,6 +501,7 @@ function api_default_menu_permissions() {
         'employees' => array('admin', 'editor', 'user', 'viewer'),
         'expire' => array('admin', 'editor', 'user', 'viewer'),
         'expire_exam' => array('admin', 'editor', 'user', 'viewer'),
+        'expire_moodle_bat' => array('admin'),
         'logs' => array('admin', 'editor', 'user', 'viewer'),
         'users' => array('admin', 'editor'),
         'company' => array('admin', 'editor', 'user', 'viewer'),
@@ -531,6 +532,9 @@ function api_sanitize_menu_permissions($raw) {
     }
     if (!in_array('admin', $out['company_resigned'], true)) {
         array_unshift($out['company_resigned'], 'admin');
+    }
+    if (!in_array('admin', $out['expire_moodle_bat'], true)) {
+        array_unshift($out['expire_moodle_bat'], 'admin');
     }
     return $out;
 }
@@ -612,6 +616,35 @@ if ($action === 'version') {
 }
 
 $db = api_load_db();
+
+if ($action === 'download_moodle_bat') {
+    $session = api_require_auth($db);
+    $menu_perms = api_sanitize_menu_permissions(isset($db['menuPermissions']) ? $db['menuPermissions'] : null);
+    $allowed_roles = isset($menu_perms['expire_moodle_bat']) && is_array($menu_perms['expire_moodle_bat']) ? $menu_perms['expire_moodle_bat'] : array('admin');
+    if (!in_array($session['role'], $allowed_roles, true)) {
+        api_send_error(403, 'Forbidden', 'คุณไม่มีสิทธิ์ดาวน์โหลดไฟล์ติดตั้ง Install_UTL_Moodle_Redirect.bat');
+    }
+    $bat_file = dirname(__FILE__) . '/Install_UTL_Moodle_Redirect.bat';
+    if (!file_exists($bat_file) || !is_readable($bat_file)) {
+        api_send_error(404, 'Not Found', 'ไม่พบไฟล์ Install_UTL_Moodle_Redirect.bat บนเซิร์ฟเวอร์ กรุณาอัปโหลดไฟล์ไว้ในโฟลเดอร์เดียวกับ api.php');
+    }
+    $fp = @fopen($bat_file, 'rb');
+    if (!$fp) {
+        api_send_error(500, 'Internal Server Error', 'ไม่สามารถอ่านไฟล์ Install_UTL_Moodle_Redirect.bat ได้');
+    }
+    $size = @filesize($bat_file);
+    header('Content-Type: application/octet-stream');
+    header('Content-Disposition: attachment; filename="Install_UTL_Moodle_Redirect.bat"');
+    header('X-Content-Type-Options: nosniff');
+    if ($size !== false && $size >= 0) {
+        header('Content-Length: ' . $size);
+    }
+    while (!feof($fp)) {
+        echo fread($fp, 8192);
+    }
+    fclose($fp);
+    exit;
+}
 
 if ($action === 'auth_status') {
     $db_exists = file_exists(DB_FILE);

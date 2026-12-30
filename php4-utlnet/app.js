@@ -86,6 +86,7 @@
     if (url === "/api/logo/upload" && method === "POST") return postWith("logo_upload");
     if (url === "/api/logo/reset" && method === "POST") return postWith("logo_reset");
     if (url === "/api/settings/menu-permissions" && method === "POST") return postWith("menu_permissions_save");
+    if (url === "/api/expire/download-moodle-bat" && method === "GET") return { url: "api.php?action=download_moodle_bat", options: { ...options, method: "GET" } };
     let m = url.match(/^\/api\/employees\/([^/]+)\/delete$/);
     if (m) return postWith("employee_delete", { id: decodeURIComponent(m[1]) });
     m = url.match(/^\/api\/employees\/([^/]+)\/hide$/);
@@ -256,6 +257,7 @@
   ];
   var FEATURE_PERM_META = [
     { key: "expire_exam", icon: "📝", label: "Exam (Expiring Certifications)", desc: "แสดงคอลัมน์และปุ่มเข้าสอบ Exam ในหน้า Expiring Certifications" },
+    { key: "expire_moodle_bat", icon: "⬇️", label: "ดาวน์โหลด .BAT (Expiring Certifications)", desc: "แสดงปุ่มและอนุญาตให้ดาวน์โหลดไฟล์ Install_UTL_Moodle_Redirect.bat ในหน้า Expiring Certifications" },
     { key: "company_resigned", icon: "🚪", label: "พนักงานออก (Current Employee)", desc: "แสดงปุ่มตรวจสอบและลบประวัติพนักงานที่ออกจากบริษัทในหน้า Current Employee" }
   ];
   var ALL_PERM_META = MENU_PAGE_META.concat(FEATURE_PERM_META);
@@ -265,6 +267,7 @@
     employees: ["admin", "editor", "user", "viewer"],
     expire: ["admin", "editor", "user", "viewer"],
     expire_exam: ["admin", "editor", "user", "viewer"],
+    expire_moodle_bat: ["admin"],
     logs: ["admin", "editor", "user", "viewer"],
     users: ["admin", "editor"],
     company: ["admin", "editor", "user", "viewer"],
@@ -285,6 +288,7 @@
     });
     if (out.users.indexOf("admin") < 0) out.users.unshift("admin");
     if (out.company_resigned.indexOf("admin") < 0) out.company_resigned.unshift("admin");
+    if (out.expire_moodle_bat.indexOf("admin") < 0) out.expire_moodle_bat.unshift("admin");
     return out;
   }
   function isPageAllowedForRole(pageName, role) {
@@ -365,6 +369,11 @@
     document.querySelectorAll("#expire th.expire-exam-col").forEach((th) => {
       th.style.display = canSeeExpireExam ? "" : "none";
     });
+    const canSeeMoodleBat = isFeatureAllowedForRole("expire_moodle_bat", currentUserRole);
+    const moodleBatBtn = optEl("downloadMoodleBatBtn");
+    if (moodleBatBtn) {
+      moodleBatBtn.style.display = canSeeMoodleBat ? "inline-flex" : "none";
+    }
     const canSeeCompanyResigned = isFeatureAllowedForRole("company_resigned", currentUserRole);
     const resignedBtn = optEl("companyResignedBtn");
     if (resignedBtn) {
@@ -376,7 +385,7 @@
     const rolesForPage = menuPermDraft[m.key] || [];
     const cells = MENU_ROLE_ORDER.map((r) => {
       const checked = rolesForPage.indexOf(r) >= 0;
-      const locked = (m.key === "users" || m.key === "company_resigned") && r === "admin";
+      const locked = (m.key === "users" || m.key === "company_resigned" || m.key === "expire_moodle_bat") && r === "admin";
       return `<td>
           <label class="menu-perm-switch" title="${escapeHtml(m.label)} - ${escapeHtml(r)}${locked ? " (ล็อกไว้เพื่อความปลอดภัย)" : ""}">
             <input type="checkbox" data-menu-perm-page="${escapeHtml(m.key)}" data-menu-perm-role="${escapeHtml(r)}"${checked ? " checked" : ""}${locked ? " disabled" : ""}>
@@ -384,7 +393,7 @@
           </label>
         </td>`;
     }).join("");
-    const lockBadge = (m.key === "users" || m.key === "company_resigned") ? `<span class="menu-perm-lock-hint">Admin ล็อกไว้</span>` : "";
+    const lockBadge = (m.key === "users" || m.key === "company_resigned" || m.key === "expire_moodle_bat") ? `<span class="menu-perm-lock-hint">Admin ล็อกไว้</span>` : "";
     return `<tr>
         <td class="menu-perm-page-cell">
           <div class="menu-perm-page-name"><span>${m.icon}</span><span>${escapeHtml(m.label)}</span>${lockBadge}</div>
@@ -410,7 +419,7 @@
         const idx = list.indexOf(role);
         if (inp.checked && idx < 0) list.push(role);
         else if (!inp.checked && idx >= 0) list.splice(idx, 1);
-        if ((page === "users" || page === "company_resigned") && list.indexOf("admin") < 0) list.unshift("admin");
+        if ((page === "users" || page === "company_resigned" || page === "expire_moodle_bat") && list.indexOf("admin") < 0) list.unshift("admin");
         menuPermDraft[page] = MENU_ROLE_ORDER.filter((rk) => list.indexOf(rk) >= 0);
       });
     });
@@ -4434,6 +4443,12 @@
       });
     }
     initCompanyEmployeesUI();
+    const downloadMoodleBatBtnEl = optEl("downloadMoodleBatBtn");
+    if (downloadMoodleBatBtnEl) {
+      downloadMoodleBatBtnEl.addEventListener("click", () => {
+        void downloadMoodleBat();
+      });
+    }
     void checkAuthStatus();
     const setupForm = optEl("setupForm");
     setupForm == null ? void 0 : setupForm.addEventListener("submit", async (e) => {
@@ -6311,6 +6326,50 @@
       showNotification("เกิดข้อผิดพลาดระหว่างส่งออก CSV", "error");
     } finally {
       if (btn) btn.disabled = companyTotalRows <= 0;
+    }
+  }
+  async function downloadMoodleBat() {
+    if (!isFeatureAllowedForRole("expire_moodle_bat", currentUserRole)) {
+      showNotification("คุณไม่มีสิทธิ์ดาวน์โหลดไฟล์ Install_UTL_Moodle_Redirect.bat", "error");
+      return;
+    }
+    const btn = optEl("downloadMoodleBatBtn");
+    if (btn) btn.disabled = true;
+    try {
+      const mapped = mapPhp4Request("/api/expire/download-moodle-bat", { method: "GET" });
+      const headers = new Headers();
+      if (authToken) {
+        headers.set("Authorization", `Bearer ${authToken}`);
+        headers.set("X-Auth-Token", authToken);
+      }
+      const res = await fetch(mapped.url, { method: "GET", headers });
+      if (!res.ok) {
+        let errMsg = "ดาวน์โหลดไฟล์ Install_UTL_Moodle_Redirect.bat ไม่สำเร็จ";
+        try {
+          const j = await res.json();
+          if (j && j.error) errMsg = j.error;
+        } catch (e) {}
+        if (res.status === 401 && authToken) {
+          handleForceLogout(errMsg);
+          return;
+        }
+        showNotification(errMsg, "error");
+        return;
+      }
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = "Install_UTL_Moodle_Redirect.bat";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+      showNotification("ดาวน์โหลดไฟล์ Install_UTL_Moodle_Redirect.bat เรียบร้อยแล้ว", "success");
+    } catch (err) {
+      showNotification("เกิดข้อผิดพลาดระหว่างดาวน์โหลดไฟล์ .BAT", "error");
+    } finally {
+      if (btn) btn.disabled = false;
     }
   }
   var ceModalBackStack = [];

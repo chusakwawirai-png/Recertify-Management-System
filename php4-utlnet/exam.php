@@ -973,9 +973,10 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   .workspace, .panel { box-shadow: none; border-color: #cbd5e1; overflow: visible; }
   .table-wrap { overflow: visible; }
 }
+body.is-viewer .viewer-hidden { display: none !important; }
 </style>
 </head>
-<body>
+<body class="is-viewer">
 <header>
   <div class="header-inner">
     <div class="brand">
@@ -985,17 +986,17 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       <div class="brand-title">UTL e-Learning · ระบบตรวจสอบสถานะการสอบพนักงาน</div>
     </div>
     <div class="header-actions">
-      <span id="connLabel" class="conn-text">รอข้อมูลจาก Moodle</span>
-      <button id="openBookmarkletBtn" class="hdr-btn" type="button" title="ติดตั้งปุ่มดึงผลสอบแบบ Bookmarklet (ไม่ต้องใช้ Tampermonkey)">
+      <span id="connLabel" class="conn-text viewer-hidden">รอข้อมูลจาก Moodle</span>
+      <button id="openBookmarkletBtn" class="hdr-btn viewer-hidden" type="button" title="ติดตั้งปุ่มดึงผลสอบแบบ Bookmarklet (ไม่ต้องใช้ Tampermonkey)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
         Bookmarklet
       </button>
-      <button id="printBtn" class="hdr-btn" type="button" title="พิมพ์รายงาน">
+      <button id="printBtn" class="hdr-btn viewer-hidden" type="button" title="พิมพ์รายงาน">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
         พิมพ์
       </button>
-      <a class="hdr-btn primary" href="http://th1srelearning/moodle/login/index.php#utl_exam_flow=1" target="utl_moodle_window" title="เปิดหน้าเข้าสู่ระบบ Moodle (ใช้แท็บเดิมซ้ำ)">ไปที่ Moodle ↗</a>
-      <button id="themeBtn" class="hdr-btn" type="button" title="สลับโหมดสี">โหมดมืด</button>
+      <a id="goMoodleBtn" class="hdr-btn primary viewer-hidden" href="http://th1srelearning/moodle/login/index.php#utl_exam_flow=1" target="utl_moodle_window" title="เปิดหน้าเข้าสู่ระบบ Moodle (ใช้แท็บเดิมซ้ำ)">ไปที่ Moodle ↗</a>
+      <button id="themeBtn" class="hdr-btn viewer-hidden" type="button" title="สลับโหมดสี">โหมดมืด</button>
       <button id="authBtn" class="hdr-btn auth-in" type="button" title="เข้าสู่ระบบเพื่อแก้ไขข้อมูล">เข้าสู่ระบบ</button>
     </div>
   </div>
@@ -1080,7 +1081,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     <div class="tabs-row">
       <div class="tabs" id="tabsList"></div>
       <div class="right-controls">
-        <span id="roleChip" class="role-label">ดูอย่างเดียว</span>
+        <span id="roleChip" class="role-label viewer-hidden">ดูอย่างเดียว</span>
         <button id="manageBlocksBtn" class="btn" type="button" style="display:none;">จัดการบล็อค</button>
         <button id="openPickerBtn" class="btn btn-primary" type="button" style="display:none;">+ จัดรายวิชา Certify</button>
         <button id="openHistoryBtn" class="btn" type="button">ประวัติรอบสอบ <span class="mono" id="histCount">0</span></button>
@@ -1109,7 +1110,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
         <button class="btn" data-status="failed" type="button" id="stFail">ไม่ผ่าน (0)</button>
         <button class="btn" data-status="not_taken" type="button" id="stWait">ยังไม่สอบ (0)</button>
       </div>
-      <div class="toolbar-group">
+      <div id="exportActionsGroup" class="toolbar-group viewer-hidden">
         <button id="csvBtn" class="btn" type="button">Export CSV</button>
         <button id="jsonBtn" class="btn" type="button">คัดลอก JSON</button>
       </div>
@@ -2039,6 +2040,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   }
 
   function render() {
+    document.body.classList.toggle('is-viewer', !state.canEdit);
     document.documentElement.classList.toggle('dark', state.dark);
     document.getElementById('themeBtn').textContent = state.dark ? 'โหมดสว่าง' : 'โหมดมืด';
 
