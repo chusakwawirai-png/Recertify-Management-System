@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         UTL Moodle Login -> Exam Dashboard Redirect
 // @namespace    http://utlnet/
-// @version      2.3.0
-// @description  เร็วและครบถ้วน: ดึงวันที่สอบล่าสุดได้ทั้งหน้า review.php (ไทย/อังกฤษ) และตารางประวัติการสอบ พร้อมไม่ให้ช่องวันที่ว่าง
+// @version      2.4.0
+// @description  เร็วและครบถ้วน: ดึงประวัติการสอบล่าสุดได้ทุกวิชา (รวมสอบซ้ำคะแนนเท่าเดิม/คะแนนเต็มจากข้อความคะแนนสูงสุด/ไทย-อังกฤษ) ไม่ตกหล่นวิชา
 // @match        http://th1srelearning/moodle/*
 // @run-at       document-idle
 // @grant        none
@@ -25,9 +25,11 @@
   const LAST_USER_PREFIX = 'utl_exam_last_user_';
   const OVERVIEW_CACHE_PREFIX = 'utl_moodle_ov_v3_';
   const SYNCED_UID_PREFIX = 'utl_moodle_synced_v3_';
-  const MAX_HASH_LENGTH = 120000;
+  const MAX_HASH_LENGTH = 180000;
   const MAX_CONCURRENCY = 10;
-  const MAX_QUIZZES_PER_COURSE = 4;
+  const MAX_QUIZZES_PER_COURSE = 6;
+  const MAX_COURSES_FULL_FETCH = 80;
+  const MAX_ATTEMPTS_PER_COURSE_ON_TRIM = 3;
   const SUBMIT_WINDOW_MS = 3 * 60 * 1000;
 
   const path = location.pathname || '';
@@ -278,19 +280,130 @@
     return '';
   }
 
+  function stripStatusPrefixes(txt) {
+    let s = cleanText(txt);
+    const re = /^(?:finished|submitted|completed|graded|in\s*progress|เสร็จสมบูรณ์|เสร็จสิ้น|แล้วเสร็จ|ทำเสร็จแล้ว|ทำเสร็จ|เสร็จเมื่อ|เสร็จ|ส่งแล้ว|ส่งเมื่อ|ให้คะแนนแล้ว|กำลังดำเนินการ)\s*[:\-–—]?\s*/i;
+    for (let i = 0; i < 6; i++) {
+      const next = s.replace(re, '').trim();
+      if (next === s) break;
+      s = next;
+    }
+    return s;
+  }
+
+  function extractMaxScoreFromQuizDoc(doc, thTexts) {
+    if (Array.isArray(thTexts)) {
+      for (let i = 0; i < thTexts.length; i++) {
+        const m = thTexts[i].match(/\/\s*(\d+(?:\.\d+)?)/);
+        if (m) {
+          const d = parseFloat(m[1]);
+          if (isFinite(d) && d > 0) return m[1];
+        }
+      }
+    }
+    if (!doc) return '';
+    const feedbackEls = doc.querySelectorAll('#feedback, .quizinfo, [role="main"] h3, [role="main"] h2, [role="main"]');
+    for (let i = 0; i < feedbackEls.length; i++) {
+      const txt = cleanText(feedbackEls[i].textContent);
+      if (!txt) continue;
+      let m = txt.match(/(?:คะแนนสูงสุด|คะแนนสุดท้าย|คะแนนที่ได้|เกรดสูงสุด|highest\s*grade|final\s*grade|grade\s*reported)\s*[:：]?\s*-?\d+(?:\.\d+)?\s*\/\s*(\d+(?:\.\d+)?)/i);
+      if (m) {
+        const d = parseFloat(m[1]);
+        if (isFinite(d) && d > 0) return m[1];
+      }
+      if (i < feedbackEls.length - 1) {
+        m = txt.match(/\b\d+(?:\.\d+)?\s*\/\s*(\d+(?:\.\d+)?)\b/);
+        if (m) {
+          const d = parseFloat(m[1]);
+          if (isFinite(d) && d > 0) return m[1];
+        }
+      }
+    }
+    return '';
+  }
+
+  function parseAttemptDateTs(str) {
+    if (!str) return 0;
+    const s = stripStatusPrefixes(str).replace(/(\d{1,2}:\d{2})(am|pm)\b/gi, '$1 $2');
+    const direct = Date.parse(s);
+    if (!isNaN(direct)) {
+      const d = new Date(direct);
+      if (d.getFullYear() >= 2500) d.setFullYear(d.getFullYear() - 543);
+      return d.getTime();
+    }
+    const tm = s.match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);
+    let h = tm ? parseInt(tm[1], 10) : 0;
+    const min = tm ? parseInt(tm[2], 10) : 0;
+    const ap = tm && tm[3] ? tm[3].toLowerCase() : '';
+    if (ap === 'pm' && h < 12) h += 12;
+    if (ap === 'am' && h === 12) h = 0;
+    const thMonths = { 'ม.ค.':0,'มกราคม':0,'ก.พ.':1,'กุมภาพันธ์':1,'มี.ค.':2,'มีนาคม':2,'เม.ย.':3,'เมษายน':3,'พ.ค.':4,'พฤษภาคม':4,'มิ.ย.':5,'มิถุนายน':5,'ก.ค.':6,'กรกฎาคม':6,'ส.ค.':7,'สิงหาคม':7,'ก.ย.':8,'กันยายน':8,'ต.ค.':9,'ตุลาคม':9,'พ.ย.':10,'พฤศจิกายน':10,'ธ.ค.':11,'ธันวาคม':11 };
+    for (const label in thMonths) {
+      if (s.indexOf(label) !== -1) {
+        const m = s.match(new RegExp('(\\d{1,2})\\s*' + label.replace('.', '\\.') + '\\s*(\\d{4})'));
+        if (m) {
+          let y = parseInt(m[2], 10);
+          if (y >= 2500) y -= 543;
+          return new Date(y, thMonths[label], parseInt(m[1], 10), h, min).getTime();
+        }
+      }
+    }
+    const enMonths = { jan:0,january:0,feb:1,february:1,mar:2,march:2,apr:3,april:3,may:4,jun:5,june:5,jul:6,july:6,aug:7,august:7,sep:8,sept:8,september:8,oct:9,october:9,nov:10,november:10,dec:11,december:11 };
+    const low = s.toLowerCase();
+    for (const label in enMonths) {
+      const m = low.match(new RegExp('(\\d{1,2})\\s+' + label + '[a-z]*\\s+(\\d{4})'));
+      if (m) {
+        let y = parseInt(m[2], 10);
+        if (y >= 2500) y -= 543;
+        return new Date(y, enMonths[label], parseInt(m[1], 10), h, min).getTime();
+      }
+    }
+    const num = s.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+    if (num) {
+      let y = parseInt(num[3], 10);
+      if (y >= 2400) y -= 543;
+      const mo = parseInt(num[2], 10) - 1;
+      const da = parseInt(num[1], 10);
+      if (mo >= 0 && mo <= 11 && da >= 1 && da <= 31) {
+        return new Date(y, mo, da, h, min).getTime();
+      }
+    }
+    return 0;
+  }
+
   function parseQuizAttemptsFromDoc(doc, code, fallbackQuizTitle) {
     const out = [];
     if (!doc) return out;
     const heading = doc.querySelector('#page-header h1, .page-header-headings h1, [role="main"] h2, [role="main"] h1');
     const quizTitle = cleanText(heading ? heading.textContent : '') || fallbackQuizTitle || code;
 
-    const rows = doc.querySelectorAll('table.quizattemptsummary tbody tr');
+    let attemptTable = doc.querySelector('table.quizattemptsummary');
+    let rows = attemptTable ? attemptTable.querySelectorAll('tbody tr') : [];
+    if (rows.length === 0) {
+      const tables = doc.querySelectorAll('table.generaltable');
+      for (let t = 0; t < tables.length; t++) {
+        const candidateRows = tables[t].querySelectorAll('tbody tr');
+        let hit = false;
+        for (let r = 0; r < candidateRows.length; r++) {
+          const rowTxt = cleanText(candidateRows[r].textContent);
+          if (/(เสร็จสิ้น|finished|submitted)/i.test(rowTxt) && /\d{4}/.test(rowTxt)) {
+            hit = true;
+            break;
+          }
+        }
+        if (hit) {
+          attemptTable = tables[t];
+          rows = candidateRows;
+          break;
+        }
+      }
+    }
     if (rows.length === 0) return out;
 
     // หา index ของคอลัมน์จาก thead เพื่อรองรับทั้ง Moodle ภาษาไทยและอังกฤษ
-    const ths = Array.from(doc.querySelectorAll('table.quizattemptsummary thead th')).map((th) =>
-      cleanText(th.textContent).toLowerCase()
-    );
+    const ths = attemptTable
+      ? Array.from(attemptTable.querySelectorAll('thead th')).map((th) => cleanText(th.textContent).toLowerCase())
+      : [];
     let stateIdx = -1;
     let gradeIdx = -1;
     ths.forEach((h, i) => {
@@ -298,32 +411,29 @@
       if (gradeIdx === -1 && /(grade|mark|score|คะแนน|เกรด)/i.test(h)) gradeIdx = i;
     });
 
-    rows.forEach((tr) => {
+    const maxScore = extractMaxScoreFromQuizDoc(doc, ths);
+
+    Array.from(rows).forEach((tr) => {
       const cells = Array.from(tr.querySelectorAll('td, th'));
       if (cells.length < 2) return;
       const texts = cells.map((c) => cleanText(c.textContent));
 
-      // หาวันที่ส่งข้อสอบจากข้อความในคอลัมน์สถานะ
-      const stripStatusPrefix = (txt) =>
-        cleanText(txt)
-          .replace(/^(Finished|Submitted|Completed|เสร็จสมบูรณ์|เสร็จสิ้น|แล้วเสร็จ|ทำเสร็จแล้ว|ทำเสร็จ|เสร็จเมื่อ|เสร็จ|ส่งแล้ว|ส่งเมื่อ)\s*/i, '')
-          .trim();
-
+      // หาวันที่ส่งข้อสอบจากข้อความในคอลัมน์สถานะ (ตัดคำนำหน้าซ้อนเช่น "เสร็จสิ้น Submitted ")
       let dateText = '';
       if (stateIdx >= 0 && texts[stateIdx]) {
-        const candidate = stripStatusPrefix(texts[stateIdx]);
+        const candidate = stripStatusPrefixes(texts[stateIdx]);
         if (/\d{4}/.test(candidate)) dateText = candidate;
       }
       if (!dateText) {
         for (let i = 0; i < texts.length; i++) {
           if (/\d{4}/.test(texts[i]) && /(\d{1,2}:\d{2}|am|pm|ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(texts[i])) {
-            dateText = stripStatusPrefix(texts[i]);
+            dateText = stripStatusPrefixes(texts[i]);
             break;
           }
         }
       }
 
-      // หาคะแนน (เช่น 8.00 / 20.00 หรือ 100.00 หรือ 100%)
+      // หาคะแนน (เช่น 8.00 / 20.00, 100%, หรือเลขเดี่ยว 20.00 แล้วเติม / คะแนนเต็มจากหัวตารางหรือข้อความ "คะแนนสูงสุด")
       let gradeText = '';
       if (gradeIdx >= 0 && texts[gradeIdx] && /\d/.test(texts[gradeIdx])) {
         gradeText = texts[gradeIdx];
@@ -333,6 +443,25 @@
           if (/^\d+(?:\.\d+)?\s*(?:\/\s*\d+(?:\.\d+)?|%)$/.test(texts[i])) {
             gradeText = texts[i];
             break;
+          }
+        }
+      }
+      if (!gradeText && maxScore) {
+        for (let i = texts.length - 1; i >= 0; i--) {
+          if (/^\d+\.\d+$/.test(texts[i])) {
+            gradeText = texts[i];
+            break;
+          }
+        }
+      }
+
+      if (gradeText) {
+        gradeText = normalizeGradeText(gradeText);
+        if (/^-?\d+(?:\.\d+)?$/.test(gradeText) && maxScore) {
+          const n = parseFloat(gradeText);
+          const d = parseFloat(maxScore);
+          if (isFinite(n) && isFinite(d) && d > 0 && n <= d * 1.05) {
+            gradeText = gradeText + ' / ' + maxScore;
           }
         }
       }
@@ -361,29 +490,39 @@
     return out;
   }
 
+  function collectQuizLinksFromDoc(doc, courseTitle, seenQuizIds, quizLinks) {
+    if (!doc) return;
+    doc.querySelectorAll('a[href*="mod/quiz/view.php?id="]').forEach((a) => {
+      const href = a.getAttribute('href') || '';
+      const m = href.match(/id=(\d+)/);
+      if (!m || seenQuizIds.has(m[1])) return;
+      seenQuizIds.add(m[1]);
+      quizLinks.push({
+        url: MOODLE_BASE + '/mod/quiz/view.php?id=' + m[1],
+        title: cleanText(a.textContent) || courseTitle,
+      });
+    });
+  }
+
   async function fetchCourseExams(course, overviewGrades) {
     const results = [];
-    const quizIndexDoc = await fetchDoc(MOODLE_BASE + '/mod/quiz/index.php?id=' + encodeURIComponent(course.id));
-    if (quizIndexDoc) {
-      const seenQuizIds = new Set();
-      const quizLinks = [];
-      quizIndexDoc.querySelectorAll('a[href*="mod/quiz/view.php?id="]').forEach((a) => {
-        const href = a.getAttribute('href') || '';
-        const m = href.match(/id=(\d+)/);
-        if (!m || seenQuizIds.has(m[1])) return;
-        seenQuizIds.add(m[1]);
-        quizLinks.push({
-          url: MOODLE_BASE + '/mod/quiz/view.php?id=' + m[1],
-          title: cleanText(a.textContent) || course.title,
-        });
-      });
+    const seenQuizIds = new Set();
+    const quizLinks = [];
 
-      const limited = quizLinks.slice(0, MAX_QUIZZES_PER_COURSE);
-      for (let i = 0; i < limited.length; i++) {
-        const qDoc = await fetchDoc(limited[i].url);
-        const attempts = parseQuizAttemptsFromDoc(qDoc, course.code, limited[i].title);
-        attempts.forEach((att) => results.push(att));
-      }
+    const quizIndexDoc = await fetchDoc(MOODLE_BASE + '/mod/quiz/index.php?id=' + encodeURIComponent(course.id));
+    collectQuizLinksFromDoc(quizIndexDoc, course.title, seenQuizIds, quizLinks);
+
+    // Fallback: บางธีม Moodle ปิดหรือไม่มีหน้า mod/quiz/index.php ให้ไปอ่านลิงก์ quiz จากหน้า course/view.php
+    if (quizLinks.length === 0) {
+      const courseDoc = await fetchDoc(MOODLE_BASE + '/course/view.php?id=' + encodeURIComponent(course.id));
+      collectQuizLinksFromDoc(courseDoc, course.title, seenQuizIds, quizLinks);
+    }
+
+    const limited = quizLinks.slice(0, MAX_QUIZZES_PER_COURSE);
+    for (let i = 0; i < limited.length; i++) {
+      const qDoc = await fetchDoc(limited[i].url);
+      const attempts = parseQuizAttemptsFromDoc(qDoc, course.code, limited[i].title);
+      attempts.forEach((att) => results.push(att));
     }
 
     // ถ้าไม่มี attempt จากหน้า quiz เลย แต่มีคะแนนรวมในหน้า overview ให้ใช้คะแนนนั้นแทน
@@ -423,7 +562,7 @@
       params.set('courses', JSON.stringify(compactCourses));
     }
 
-    // Deduplicate exams
+    // Deduplicate exams and keep newest attempts per course so latest results are never truncated out
     const seen = new Set();
     const dedupExams = [];
     exams.forEach((ex) => {
@@ -433,15 +572,35 @@
       dedupExams.push(ex);
     });
 
+    const sortByNewest = (list) =>
+      list.slice().sort((a, b) => parseAttemptDateTs(b.date) - parseAttemptDateTs(a.date));
+
+    const keepLatestPerCourse = (list, limitPerCourse) => {
+      const counts = {};
+      const out = [];
+      sortByNewest(list).forEach((ex) => {
+        const c = normCode(ex.code);
+        counts[c] = (counts[c] || 0) + 1;
+        if (counts[c] <= limitPerCourse) out.push(ex);
+      });
+      return out;
+    };
+
     if (dedupExams.length > 0) {
-      let slice = dedupExams.slice();
-      let encoded = JSON.stringify(slice);
-      params.set('exams', encoded);
-      // กันกรณี hash ยาวเกินขีดจำกัดของเบราว์เซอร์
-      while (params.toString().length > MAX_HASH_LENGTH && slice.length > 10) {
-        slice = slice.slice(0, Math.floor(slice.length * 0.8));
-        encoded = JSON.stringify(slice);
-        params.set('exams', encoded);
+      let chosen = sortByNewest(dedupExams);
+      params.set('exams', JSON.stringify(chosen));
+      if (params.toString().length > MAX_HASH_LENGTH) {
+        chosen = keepLatestPerCourse(chosen, MAX_ATTEMPTS_PER_COURSE_ON_TRIM);
+        params.set('exams', JSON.stringify(chosen));
+      }
+      if (params.toString().length > MAX_HASH_LENGTH) {
+        chosen = keepLatestPerCourse(chosen, 1);
+        params.set('exams', JSON.stringify(chosen));
+      }
+      // กันกรณี hash ยังยาวเกินขีดจำกัดของเบราว์เซอร์ (เรียงใหม่ล่าสุดไว้หน้าสุดก่อนตัด)
+      while (params.toString().length > MAX_HASH_LENGTH && chosen.length > 10) {
+        chosen = chosen.slice(0, Math.floor(chosen.length * 0.85));
+        params.set('exams', JSON.stringify(chosen));
       }
     }
 
@@ -777,32 +936,38 @@
       });
 
       const courses = Array.from(courseMap.values());
-      const prevOverview = loadOverviewCache(info.uid);
 
-      // ซิงก์แบบเร็ว: ดึงรายละเอียด attempt เฉพาะวิชาที่ "มีคะแนนใน overview" และ (เป็นครั้งแรก หรือคะแนนเปลี่ยนจากรอบก่อน) หรือเป็นวิชาที่เพิ่งส่ง
+      // ซิงก์ให้ครบถ้วน: ดึงประวัติ attempt จริงจากทุกวิชา (หากมี <= 80 วิชา) เพื่อไม่พลาดการสอบซ้ำที่ได้คะแนนเท่าเดิม
+      // และไม่พลาดวิชาที่หน้า overview ไม่แสดงคะแนน; หากเกิน 80 วิชา ให้ดึงทุกวิชาที่มีคะแนนใน overview หรือวิชาที่เพิ่งส่ง
       const coursesToFetch = courses.filter((c) => {
         if (opts.priorityCourseId && c.id === opts.priorityCourseId) return true;
-        const ov = overviewGrades.get(c.code);
-        if (!ov) return false;
-        if (!prevOverview) return true;
-        return cleanText(prevOverview[c.code] || '') !== cleanText(ov.grade);
+        if (courses.length <= MAX_COURSES_FULL_FETCH) return true;
+        return overviewGrades.has(c.code);
       });
 
       const allExams = [];
-      // กรณีไม่มีคะแนนที่เปลี่ยนเลย ให้ส่งข้อมูล overview กลับไปพร้อมรายวิชาทันที (เร็ว ~0.5 วินาที!)
+      const fetchedCodesWithExams = new Set();
       if (coursesToFetch.length > 0) {
         let doneCount = 0;
         overlay.update('พบ ' + courses.length + ' วิชา (กำลังดึงผลสอบ ' + coursesToFetch.length + ' วิชา)...', 40);
         await runPool(coursesToFetch, MAX_CONCURRENCY, async (course) => {
           const exList = await fetchCourseExams(course, overviewGrades);
-          exList.forEach((x) => allExams.push(x));
+          if (exList.length > 0) {
+            fetchedCodesWithExams.add(normCode(course.code));
+            exList.forEach((x) => allExams.push(x));
+          }
           doneCount++;
           const pct = 40 + (doneCount / coursesToFetch.length) * 55;
           overlay.update('กำลังดึงผลสอบ... (' + doneCount + '/' + coursesToFetch.length + ' วิชา)', pct);
         });
-      } else {
-        overviewGrades.forEach((v) => allExams.push(v));
       }
+
+      // เติมคะแนนจากหน้า overview เผื่อมีวิชาใดไม่ได้ถูกดึงหรือยังไม่มี attempt ใน allExams
+      overviewGrades.forEach((v, k) => {
+        if (!fetchedCodesWithExams.has(normCode(k))) {
+          allExams.push(v);
+        }
+      });
 
       saveOverviewCache(info.uid, overviewGrades);
 

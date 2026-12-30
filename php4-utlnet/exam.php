@@ -1467,7 +1467,14 @@ html.dark .hist-recent-tag {
 
   function parseDateTs(str) {
     if (!str) return 0;
-    const s = String(str).trim();
+    let s = String(str).replace(/\s+/g, ' ').trim();
+    const prefixRe = /^(?:finished|submitted|completed|graded|in\s*progress|เสร็จสมบูรณ์|เสร็จสิ้น|แล้วเสร็จ|ทำเสร็จแล้ว|ทำเสร็จ|เสร็จเมื่อ|เสร็จ|ส่งแล้ว|ส่งเมื่อ|ให้คะแนนแล้ว|กำลังดำเนินการ)\s*[:\-–—]?\s*/i;
+    for (let i = 0; i < 6; i++) {
+      const next = s.replace(prefixRe, '').trim();
+      if (next === s) break;
+      s = next;
+    }
+    s = s.replace(/(\d{1,2}:\d{2})(am|pm)\b/gi, '$1 $2');
     const direct = Date.parse(s);
     if (!isNaN(direct)) {
       const d = new Date(direct);

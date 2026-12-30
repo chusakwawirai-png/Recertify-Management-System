@@ -12,9 +12,11 @@
   var LAST_EN_PREFIX = 'utl_exam_last_en_';
   var LAST_USER_PREFIX = 'utl_exam_last_user_';
   var OVERVIEW_CACHE_PREFIX = 'utl_moodle_ov_v3_';
-  var MAX_HASH_LENGTH = 120000;
+  var MAX_HASH_LENGTH = 180000;
   var MAX_CONCURRENCY = 10;
-  var MAX_QUIZZES_PER_COURSE = 4;
+  var MAX_QUIZZES_PER_COURSE = 6;
+  var MAX_COURSES_FULL_FETCH = 80;
+  var MAX_ATTEMPTS_PER_COURSE_ON_TRIM = 3;
 
   // Guard against double-click while syncing
   if (window.__utlBmRunning) return;
@@ -325,9 +327,96 @@
   }
 
   function stripStatusPrefix(txt) {
-    return cleanText(txt)
-      .replace(/^(Finished|Submitted|Completed|เสร็จสมบูรณ์|เสร็จสิ้น|แล้วเสร็จ|ทำเสร็จแล้ว|ทำเสร็จ|เสร็จเมื่อ|เสร็จ|ส่งแล้ว|ส่งเมื่อ)\s*/i, '')
-      .trim();
+    var s = cleanText(txt);
+    var re = /^(?:finished|submitted|completed|graded|in\s*progress|เสร็จสมบูรณ์|เสร็จสิ้น|แล้วเสร็จ|ทำเสร็จแล้ว|ทำเสร็จ|เสร็จเมื่อ|เสร็จ|ส่งแล้ว|ส่งเมื่อ|ให้คะแนนแล้ว|กำลังดำเนินการ)\s*[:\-–—]?\s*/i;
+    for (var i = 0; i < 6; i++) {
+      var next = s.replace(re, '').trim();
+      if (next === s) break;
+      s = next;
+    }
+    return s;
+  }
+
+  function extractMaxScoreFromQuizDoc(doc, thTexts) {
+    if (thTexts && thTexts.length) {
+      for (var i = 0; i < thTexts.length; i++) {
+        var hm = thTexts[i].match(/\/\s*(\d+(?:\.\d+)?)/);
+        if (hm) {
+          var hd = parseFloat(hm[1]);
+          if (isFinite(hd) && hd > 0) return hm[1];
+        }
+      }
+    }
+    if (!doc) return '';
+    var feedbackEls = doc.querySelectorAll('#feedback, .quizinfo, [role="main"] h3, [role="main"] h2, [role="main"]');
+    for (var j = 0; j < feedbackEls.length; j++) {
+      var txt = cleanText(feedbackEls[j].textContent);
+      if (!txt) continue;
+      var m = txt.match(/(?:คะแนนสูงสุด|คะแนนสุดท้าย|คะแนนที่ได้|เกรดสูงสุด|highest\s*grade|final\s*grade|grade\s*reported)\s*[:：]?\s*-?\d+(?:\.\d+)?\s*\/\s*(\d+(?:\.\d+)?)/i);
+      if (m) {
+        var d = parseFloat(m[1]);
+        if (isFinite(d) && d > 0) return m[1];
+      }
+      if (j < feedbackEls.length - 1) {
+        m = txt.match(/\b\d+(?:\.\d+)?\s*\/\s*(\d+(?:\.\d+)?)\b/);
+        if (m) {
+          var d2 = parseFloat(m[1]);
+          if (isFinite(d2) && d2 > 0) return m[1];
+        }
+      }
+    }
+    return '';
+  }
+
+  function parseAttemptDateTs(str) {
+    if (!str) return 0;
+    var s = stripStatusPrefix(str).replace(/(\d{1,2}:\d{2})(am|pm)\b/gi, '$1 $2');
+    var direct = Date.parse(s);
+    if (!isNaN(direct)) {
+      var d = new Date(direct);
+      if (d.getFullYear() >= 2500) d.setFullYear(d.getFullYear() - 543);
+      return d.getTime();
+    }
+    var tm = s.match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);
+    var h = tm ? parseInt(tm[1], 10) : 0;
+    var min = tm ? parseInt(tm[2], 10) : 0;
+    var ap = tm && tm[3] ? tm[3].toLowerCase() : '';
+    if (ap === 'pm' && h < 12) h += 12;
+    if (ap === 'am' && h === 12) h = 0;
+    var thMonths = { 'ม.ค.':0,'มกราคม':0,'ก.พ.':1,'กุมภาพันธ์':1,'มี.ค.':2,'มีนาคม':2,'เม.ย.':3,'เมษายน':3,'พ.ค.':4,'พฤษภาคม':4,'มิ.ย.':5,'มิถุนายน':5,'ก.ค.':6,'กรกฎาคม':6,'ส.ค.':7,'สิงหาคม':7,'ก.ย.':8,'กันยายน':8,'ต.ค.':9,'ตุลาคม':9,'พ.ย.':10,'พฤศจิกายน':10,'ธ.ค.':11,'ธันวาคม':11 };
+    for (var tl in thMonths) {
+      if (Object.prototype.hasOwnProperty.call(thMonths, tl) && s.indexOf(tl) !== -1) {
+        var mt = s.match(new RegExp('(\\d{1,2})\\s*' + tl.replace('.', '\\.') + '\\s*(\\d{4})'));
+        if (mt) {
+          var yt = parseInt(mt[2], 10);
+          if (yt >= 2500) yt -= 543;
+          return new Date(yt, thMonths[tl], parseInt(mt[1], 10), h, min).getTime();
+        }
+      }
+    }
+    var enMonths = { jan:0,january:0,feb:1,february:1,mar:2,march:2,apr:3,april:3,may:4,jun:5,june:5,jul:6,july:6,aug:7,august:7,sep:8,sept:8,september:8,oct:9,october:9,nov:10,november:10,dec:11,december:11 };
+    var low = s.toLowerCase();
+    for (var el in enMonths) {
+      if (Object.prototype.hasOwnProperty.call(enMonths, el)) {
+        var me = low.match(new RegExp('(\\d{1,2})\\s+' + el + '[a-z]*\\s+(\\d{4})'));
+        if (me) {
+          var ye = parseInt(me[2], 10);
+          if (ye >= 2500) ye -= 543;
+          return new Date(ye, enMonths[el], parseInt(me[1], 10), h, min).getTime();
+        }
+      }
+    }
+    var num = s.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+    if (num) {
+      var yn = parseInt(num[3], 10);
+      if (yn >= 2400) yn -= 543;
+      var mo = parseInt(num[2], 10) - 1;
+      var da = parseInt(num[1], 10);
+      if (mo >= 0 && mo <= 11 && da >= 1 && da <= 31) {
+        return new Date(yn, mo, da, h, min).getTime();
+      }
+    }
+    return 0;
   }
 
   function looksLikeDateText(val) {
@@ -351,17 +440,41 @@
     if (!doc) return out;
     var heading = doc.querySelector('#page-header h1, .page-header-headings h1, [role="main"] h2, [role="main"] h1');
     var quizTitle = cleanText(heading ? heading.textContent : '') || fallbackQuizTitle || code;
-    var rows = doc.querySelectorAll('table.quizattemptsummary tbody tr');
+    var attemptTable = doc.querySelector('table.quizattemptsummary');
+    var rows = attemptTable ? attemptTable.querySelectorAll('tbody tr') : [];
+    if (rows.length === 0) {
+      var tables = doc.querySelectorAll('table.generaltable');
+      for (var t = 0; t < tables.length; t++) {
+        var candRows = tables[t].querySelectorAll('tbody tr');
+        var hit = false;
+        for (var r = 0; r < candRows.length; r++) {
+          var rowTxt = cleanText(candRows[r].textContent);
+          if (/(เสร็จสิ้น|finished|submitted)/i.test(rowTxt) && /\d{4}/.test(rowTxt)) {
+            hit = true;
+            break;
+          }
+        }
+        if (hit) {
+          attemptTable = tables[t];
+          rows = candRows;
+          break;
+        }
+      }
+    }
     if (rows.length === 0) return out;
 
-    var thEls = doc.querySelectorAll('table.quizattemptsummary thead th');
+    var thEls = attemptTable ? attemptTable.querySelectorAll('thead th') : [];
+    var thTexts = [];
     var stateIdx = -1;
     var gradeIdx = -1;
     for (var ti = 0; ti < thEls.length; ti++) {
       var h = cleanText(thEls[ti].textContent).toLowerCase();
+      thTexts.push(h);
       if (stateIdx === -1 && /(state|status|สถานะ|submitted|เสร็จ)/i.test(h)) stateIdx = ti;
       if (gradeIdx === -1 && /(grade|mark|score|คะแนน|เกรด)/i.test(h)) gradeIdx = ti;
     }
+
+    var maxScore = extractMaxScoreFromQuizDoc(doc, thTexts);
 
     for (var ri = 0; ri < rows.length; ri++) {
       var cells = rows[ri].querySelectorAll('td, th');
@@ -392,6 +505,25 @@
           if (/^\d+(?:\.\d+)?\s*(?:\/\s*\d+(?:\.\d+)?|%)$/.test(texts[k])) {
             gradeText = texts[k];
             break;
+          }
+        }
+      }
+      if (!gradeText && maxScore) {
+        for (var mIdx = texts.length - 1; mIdx >= 0; mIdx--) {
+          if (/^\d+\.\d+$/.test(texts[mIdx])) {
+            gradeText = texts[mIdx];
+            break;
+          }
+        }
+      }
+
+      if (gradeText) {
+        gradeText = normalizeGradeText(gradeText);
+        if (/^-?\d+(?:\.\d+)?$/.test(gradeText) && maxScore) {
+          var nv = parseFloat(gradeText);
+          var dv = parseFloat(maxScore);
+          if (isFinite(nv) && isFinite(dv) && dv > 0 && nv <= dv * 1.05) {
+            gradeText = gradeText + ' / ' + maxScore;
           }
         }
       }
@@ -469,26 +601,32 @@
     };
   }
 
+  function collectQuizLinksFromDoc(doc, courseTitle, seenIds, quizLinks) {
+    if (!doc) return;
+    var anchors = doc.querySelectorAll('a[href*="mod/quiz/view.php?id="]');
+    for (var i = 0; i < anchors.length; i++) {
+      var href = anchors[i].getAttribute('href') || '';
+      var m = href.match(/id=(\d+)/);
+      if (!m || seenIds[m[1]]) continue;
+      seenIds[m[1]] = true;
+      quizLinks.push({
+        url: MOODLE_BASE + '/mod/quiz/view.php?id=' + m[1],
+        title: cleanText(anchors[i].textContent) || courseTitle
+      });
+    }
+  }
+
   function fetchCourseExams(course, overviewGrades) {
     var results = [];
+    var seenIds = {};
+    var quizLinks = [];
     return fetchDoc(MOODLE_BASE + '/mod/quiz/index.php?id=' + encodeURIComponent(course.id)).then(function (qIdxDoc) {
-      if (!qIdxDoc) {
-        if (overviewGrades[course.code]) results.push(overviewGrades[course.code]);
-        return results;
-      }
-      var seenIds = {};
-      var quizLinks = [];
-      var anchors = qIdxDoc.querySelectorAll('a[href*="mod/quiz/view.php?id="]');
-      for (var i = 0; i < anchors.length; i++) {
-        var href = anchors[i].getAttribute('href') || '';
-        var m = href.match(/id=(\d+)/);
-        if (!m || seenIds[m[1]]) continue;
-        seenIds[m[1]] = true;
-        quizLinks.push({
-          url: MOODLE_BASE + '/mod/quiz/view.php?id=' + m[1],
-          title: cleanText(anchors[i].textContent) || course.title
-        });
-      }
+      collectQuizLinksFromDoc(qIdxDoc, course.title, seenIds, quizLinks);
+      if (quizLinks.length > 0) return null;
+      return fetchDoc(MOODLE_BASE + '/course/view.php?id=' + encodeURIComponent(course.id)).then(function (courseDoc) {
+        collectQuizLinksFromDoc(courseDoc, course.title, seenIds, quizLinks);
+      });
+    }).then(function () {
       var limited = quizLinks.slice(0, MAX_QUIZZES_PER_COURSE);
       return limited.reduce(function (p, q) {
         return p.then(function () {
@@ -539,11 +677,35 @@
       dedup.push(ex);
     }
     if (dedup.length > 0) {
-      var slice = dedup.slice();
-      params.set('exams', JSON.stringify(slice));
-      while (params.toString().length > MAX_HASH_LENGTH && slice.length > 10) {
-        slice = slice.slice(0, Math.floor(slice.length * 0.8));
-        params.set('exams', JSON.stringify(slice));
+      var sortByNewest = function (list) {
+        return list.slice().sort(function (a, b) {
+          return parseAttemptDateTs(b.date) - parseAttemptDateTs(a.date);
+        });
+      };
+      var keepLatestPerCourse = function (list, limitPerCourse) {
+        var counts = {};
+        var out = [];
+        var sorted = sortByNewest(list);
+        for (var j = 0; j < sorted.length; j++) {
+          var codeKey = normCode(sorted[j].code);
+          counts[codeKey] = (counts[codeKey] || 0) + 1;
+          if (counts[codeKey] <= limitPerCourse) out.push(sorted[j]);
+        }
+        return out;
+      };
+      var chosen = sortByNewest(dedup);
+      params.set('exams', JSON.stringify(chosen));
+      if (params.toString().length > MAX_HASH_LENGTH) {
+        chosen = keepLatestPerCourse(chosen, MAX_ATTEMPTS_PER_COURSE_ON_TRIM);
+        params.set('exams', JSON.stringify(chosen));
+      }
+      if (params.toString().length > MAX_HASH_LENGTH) {
+        chosen = keepLatestPerCourse(chosen, 1);
+        params.set('exams', JSON.stringify(chosen));
+      }
+      while (params.toString().length > MAX_HASH_LENGTH && chosen.length > 10) {
+        chosen = chosen.slice(0, Math.floor(chosen.length * 0.85));
+        params.set('exams', JSON.stringify(chosen));
       }
     }
     return EXAM_DASHBOARD_URL + '#' + params.toString();
@@ -619,16 +781,19 @@
     }
 
     var courses = Object.keys(courseMap).map(function (k) { return courseMap[k]; });
-    var prevOv = loadOverviewCache(info.uid);
     var toFetch = courses.filter(function (c) {
-      var ov = overviewGrades[c.code];
-      if (!ov) return false;
-      if (!prevOv) return true;
-      return cleanText(prevOv[c.code] || '') !== cleanText(ov.grade);
+      if (courses.length <= MAX_COURSES_FULL_FETCH) return true;
+      return Boolean(overviewGrades[c.code]);
     });
 
     var allExams = [];
+    var fetchedCodesWithExams = {};
     var finishRedirect = function () {
+      Object.keys(overviewGrades).forEach(function (k) {
+        if (!fetchedCodesWithExams[normCode(k)]) {
+          allExams.push(overviewGrades[k]);
+        }
+      });
       saveOverviewCache(info.uid, overviewGrades);
       var finalEn = profileEn || savedEn;
       try {
@@ -642,7 +807,6 @@
     };
 
     if (toFetch.length === 0) {
-      Object.keys(overviewGrades).forEach(function (k) { allExams.push(overviewGrades[k]); });
       finishRedirect();
       return;
     }
@@ -651,7 +815,10 @@
     overlay.update('พบ ' + courses.length + ' วิชา (กำลังดึงผลสอบ ' + toFetch.length + ' วิชา)...', 40);
     runPool(toFetch, MAX_CONCURRENCY, function (course) {
       return fetchCourseExams(course, overviewGrades).then(function (list) {
-        for (var j = 0; j < list.length; j++) allExams.push(list[j]);
+        if (list.length > 0) {
+          fetchedCodesWithExams[normCode(course.code)] = true;
+          for (var j = 0; j < list.length; j++) allExams.push(list[j]);
+        }
         completed++;
         overlay.update('กำลังดึงผลสอบ... (' + completed + '/' + toFetch.length + ' วิชา)', 40 + (completed / toFetch.length) * 55);
       });
