@@ -1021,6 +1021,68 @@ if ($action === 'user_edit' && $method === 'POST') {
     api_send_json(array('ok' => true, 'user' => api_sanitize_user($username, $db['users'][$username])), 200, 'OK');
 }
 
+if ($action === 'user_bulk_role' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin'));
+    $body = api_read_json_body();
+    $role = isset($body['role']) && is_string($body['role']) ? trim($body['role']) : '';
+    $usernames = isset($body['usernames']) && is_array($body['usernames']) ? $body['usernames'] : null;
+    if (!api_is_valid_role($role)) {
+        api_send_error(400, 'Bad Request', 'Invalid role');
+    }
+    if ($usernames === null || count($usernames) === 0) {
+        api_send_error(400, 'Bad Request', 'กรุณาเลือกผู้ใช้อย่างน้อย 1 คน');
+    }
+    $updated = array();
+    $skipped = array();
+    $seen = array();
+    for ($i = 0; $i < count($usernames); $i++) {
+        if (!is_string($usernames[$i])) continue;
+        $u = trim($usernames[$i]);
+        if ($u === '' || isset($seen[$u])) continue;
+        $seen[$u] = true;
+        if ($u === 'admin') {
+            $skipped[] = $u;
+            continue;
+        }
+        if (!api_is_safe_username($u) || !isset($db['users'][$u])) {
+            $skipped[] = $u;
+            continue;
+        }
+        $db['users'][$u]['role'] = $role;
+        $updated[] = $u;
+    }
+    if (count($updated) === 0) {
+        api_send_error(400, 'Bad Request', 'ไม่พบผู้ใช้ที่สามารถเปลี่ยน Role ได้');
+    }
+    $sessions = api_load_sessions();
+    $sessions_changed = false;
+    foreach ($sessions as $tok => $s) {
+        if (isset($s['username']) && in_array($s['username'], $updated, true)) {
+            $sessions[$tok]['role'] = $role;
+            $sessions_changed = true;
+        }
+    }
+    if ($sessions_changed) {
+        api_write_guarded_data(SESSIONS_FILE, $sessions);
+    }
+    $log = api_add_log($db, 'USER_ADD', $session['username'], array(
+        'action' => 'Bulk role update',
+        'role' => $role,
+        'count' => count($updated),
+        'usernames' => implode(', ', $updated)
+    ), null);
+    api_save_db($db);
+    api_send_json(array(
+        'ok' => true,
+        'role' => $role,
+        'updated' => $updated,
+        'skipped' => $skipped,
+        'version' => $db['version'],
+        'log' => $log
+    ), 200, 'OK');
+}
+
 if ($action === 'user_delete' && $method === 'POST') {
     $session = api_require_auth($db);
     api_require_role($session, array('admin'));

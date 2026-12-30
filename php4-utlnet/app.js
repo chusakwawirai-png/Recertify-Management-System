@@ -82,6 +82,7 @@
     if (url === "/api/logs/delete-by-month") return postWith("logs_delete_month");
     if (url === "/api/employees" && method === "POST") return postWith("employee_add");
     if (url === "/api/users" && method === "POST") return postWith("user_add");
+    if (url === "/api/users/bulk-role" && method === "POST") return postWith("user_bulk_role");
     if (url === "/api/logo/upload" && method === "POST") return postWith("logo_upload");
     if (url === "/api/logo/reset" && method === "POST") return postWith("logo_reset");
     if (url === "/api/settings/menu-permissions" && method === "POST") return postWith("menu_permissions_save");
@@ -292,6 +293,7 @@
       { id: "updateDataBtn", permission: "update_data" },
       { id: "showHiddenGroup", permission: "edit_employee" },
       { id: "addUserBtn", permission: "manage_users" },
+      { id: "bulkRoleBtn", permission: "manage_users" },
       { id: "uploadLogoBtn", permission: "manage_users" },
       { id: "menuPermissionsBtn", permission: "manage_users" },
       { id: "deleteLogsBtn", permission: "delete_logs" }
@@ -2808,9 +2810,125 @@
     if (input) input.value = "";
     updateUsersTable();
   }
+  var selectedUsernames = new Set();
+  var lastFilteredUsernames = [];
+  var bulkRoleDraftSet = new Set();
+  function updateBulkRoleButton() {
+    const btn = optEl("bulkRoleBtn");
+    if (!btn) return;
+    const count = selectedUsernames.size;
+    if (count > 0) {
+      btn.textContent = "🔄 เปลี่ยน Role (" + count + ")";
+      btn.classList.add("has-selection");
+    } else {
+      btn.textContent = "🔄 เปลี่ยน Role";
+      btn.classList.remove("has-selection");
+    }
+    const selAll = optEl("selectAllUsersCheckbox");
+    if (selAll) {
+      const selectable = lastFilteredUsernames.filter((u) => u !== "admin");
+      const checkedCount = selectable.filter((u) => selectedUsernames.has(u)).length;
+      selAll.checked = selectable.length > 0 && checkedCount === selectable.length;
+      selAll.indeterminate = checkedCount > 0 && checkedCount < selectable.length;
+    }
+  }
+  function renderBulkRoleList() {
+    const listEl = optEl("bulkRoleList");
+    const countEl = optEl("bulkRoleSelectedCount");
+    if (!listEl) return;
+    const names = lastFilteredUsernames.slice();
+    if (names.length === 0) {
+      listEl.innerHTML = `<div style="padding:1.25rem;text-align:center;color:#64748b;font-size:0.84rem;">ไม่มีผู้ใช้ในตัวกรองปัจจุบัน</div>`;
+    } else {
+      listEl.innerHTML = names.map((uname) => {
+        const uData = users[uname] || {};
+        const r = String(uData.role || "viewer").toLowerCase();
+        const isLocked = uname === "admin";
+        const checked = !isLocked && bulkRoleDraftSet.has(uname);
+        return `<label class="bulk-role-item"${isLocked ? ' style="opacity:0.55;cursor:not-allowed;"' : ""}>
+          <input type="checkbox" class="user-row-check" data-bulk-user="${escapeHtml(uname)}"${checked ? " checked" : ""}${isLocked ? " disabled" : ""}>
+          <div class="bulk-role-item-info">
+            <div class="bulk-role-item-name">${escapeHtml(uname)}${isLocked ? " (ล็อก)" : ""}</div>
+            <div class="bulk-role-item-sub">${escapeHtml(uData.fullName || "-")}</div>
+          </div>
+          <span class="bulk-role-badge r-${escapeHtml(r)}">${escapeHtml(r)}</span>
+        </label>`;
+      }).join("");
+      listEl.querySelectorAll("input[data-bulk-user]").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          const uname = cb.getAttribute("data-bulk-user") || "";
+          if (!uname || uname === "admin") return;
+          if (cb.checked) bulkRoleDraftSet.add(uname);
+          else bulkRoleDraftSet.delete(uname);
+          if (countEl) countEl.textContent = "เลือกแล้ว " + bulkRoleDraftSet.size + " คน";
+        });
+      });
+    }
+    if (countEl) countEl.textContent = "เลือกแล้ว " + bulkRoleDraftSet.size + " คน";
+  }
+  function openBulkRoleModal() {
+    if (!checkPermissionAndShow("manage_users")) return;
+    bulkRoleDraftSet = new Set();
+    const preselected = Array.from(selectedUsernames).filter((u) => u !== "admin" && users[u]);
+    if (preselected.length > 0) {
+      preselected.forEach((u) => bulkRoleDraftSet.add(u));
+    } else {
+      lastFilteredUsernames.forEach((u) => {
+        if (u !== "admin") bulkRoleDraftSet.add(u);
+      });
+    }
+    renderBulkRoleList();
+    const modal = optEl("bulkRoleModal");
+    if (modal) modal.classList.add("active");
+  }
+  function closeBulkRoleModal() {
+    const modal = optEl("bulkRoleModal");
+    if (modal) modal.classList.remove("active");
+  }
+  async function saveBulkRole() {
+    if (!checkPermissionAndShow("manage_users")) return;
+    const targets = Array.from(bulkRoleDraftSet).filter((u) => u !== "admin" && users[u]);
+    const roleSel = optEl("bulkRoleSelect");
+    const targetRole = roleSel ? roleSel.value : "";
+    if (targets.length === 0) {
+      showNotification("กรุณาเลือกผู้ใช้อย่างน้อย 1 คน", "error");
+      return;
+    }
+    if (!targetRole) {
+      showNotification("กรุณาเลือก Role ปลายทาง", "error");
+      return;
+    }
+    const saveBtn = optEl("bulkRoleSaveBtn");
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = "กำลังบันทึก...";
+    }
+    try {
+      const res = await apiRequest("/api/users/bulk-role", {
+        method: "POST",
+        body: JSON.stringify({ usernames: targets, role: targetRole })
+      });
+      const updatedCnt = res && Array.isArray(res.updated) ? res.updated.length : targets.length;
+      selectedUsernames.clear();
+      closeBulkRoleModal();
+      await fetchSections(["users", "logs"]);
+      showNotification("เปลี่ยน Role เป็น " + targetRole + " เรียบร้อยแล้ว (" + updatedCnt + " คน)", "success");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "ไม่สามารถเปลี่ยน Role แบบกลุ่มได้";
+      showNotification(msg, "error");
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "💾 บันทึก Role";
+      }
+    }
+  }
   function updateUsersTable() {
     const tbody = el("usersTable");
     const allEntries = Object.entries(users || {});
+    Array.from(selectedUsernames).forEach((u) => {
+      if (!users[u] || u === "admin") selectedUsernames.delete(u);
+    });
     const counts = { all: allEntries.length, admin: 0, editor: 0, user: 0, viewer: 0 };
     allEntries.forEach(([, userData]) => {
       const r = String((userData && userData.role) || "").trim().toLowerCase();
@@ -2838,6 +2956,7 @@
       }
       return true;
     });
+    lastFilteredUsernames = filtered.map(([u]) => u);
     const summaryEl = optEl("usersCountSummary");
     if (summaryEl) {
       summaryEl.textContent = (userRoleFilter !== "all" || q)
@@ -2845,17 +2964,24 @@
         : `ทั้งหมด ${allEntries.length} คน`;
     }
     if (filtered.length === 0) {
-      tbody.innerHTML = `<tr class="users-empty-row"><td colspan="6"><div>ไม่พบผู้ใช้ที่ตรงกับเงื่อนไขการค้นหา</div><button type="button" class="users-reset-inline-btn" id="usersEmptyResetBtn">ล้างตัวกรอง</button></td></tr>`;
+      tbody.innerHTML = `<tr class="users-empty-row"><td colspan="7"><div>ไม่พบผู้ใช้ที่ตรงกับเงื่อนไขการค้นหา</div><button type="button" class="users-reset-inline-btn" id="usersEmptyResetBtn">ล้างตัวกรอง</button></td></tr>`;
       const resetBtn = optEl("usersEmptyResetBtn");
       if (resetBtn) resetBtn.addEventListener("click", resetUsersFilters);
+      updateBulkRoleButton();
       return;
     }
     tbody.innerHTML = filtered.map(([username, userData]) => {
       const photoUrl = sanitizeImageUrl(userData.profilePicture, DEFAULT_AVATAR_SM);
       const displayName = userData.fullName || username;
       const details = `Username: ${username} | Role: ${userData.role}`;
+      const isLocked = username === "admin";
+      const isChecked = !isLocked && selectedUsernames.has(username);
+      const roleLower = String(userData.role || "viewer").toLowerCase();
       return `
         <tr>
+          <td class="user-check-col">
+            <input type="checkbox" class="user-row-check" data-select-user="${escapeHtml(username)}"${isChecked ? " checked" : ""}${isLocked ? " disabled title=\"ไม่สามารถเปลี่ยน Role ของบัญชี admin\"" : ""}>
+          </td>
           <td>
             <img src="${escapeHtml(photoUrl)}"
                  alt="${escapeHtml(displayName)}"
@@ -2868,7 +2994,7 @@
           </td>
           <td>${escapeHtml(username)}</td>
           <td>${escapeHtml(userData.fullName || "-")}</td>
-          <td>${escapeHtml(userData.role)}</td>
+          <td><span class="bulk-role-badge r-${escapeHtml(roleLower)}">${escapeHtml(userData.role)}</span></td>
           <td>${escapeHtml(formatTimestamp(userData.createdAt))}</td>
           <td>
             <div class="action-buttons">
@@ -2880,6 +3006,15 @@
       `;
     }).join("");
     bindPhotoClicks(tbody);
+    tbody.querySelectorAll("input[data-select-user]").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        const uname = cb.getAttribute("data-select-user") || "";
+        if (!uname || uname === "admin") return;
+        if (cb.checked) selectedUsernames.add(uname);
+        else selectedUsernames.delete(uname);
+        updateBulkRoleButton();
+      });
+    });
     tbody.querySelectorAll("button[data-user-action]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const username = btn.dataset.username || "";
@@ -2887,6 +3022,7 @@
         else if (btn.dataset.userAction === "delete") void deleteUser(username);
       });
     });
+    updateBulkRoleButton();
     updateTableActionButtons();
   }
   async function saveUser(userData) {
@@ -4372,6 +4508,43 @@
     if (menuPermModalEl) {
       menuPermModalEl.addEventListener("click", (e) => {
         if (e.target === menuPermModalEl) closeMenuPermissionsModal();
+      });
+    }
+    const selectAllUsersCb = optEl("selectAllUsersCheckbox");
+    if (selectAllUsersCb) {
+      selectAllUsersCb.addEventListener("change", () => {
+        const selectable = lastFilteredUsernames.filter((u) => u !== "admin");
+        if (selectAllUsersCb.checked) selectable.forEach((u) => selectedUsernames.add(u));
+        else selectable.forEach((u) => selectedUsernames.delete(u));
+        updateUsersTable();
+      });
+    }
+    const bulkRoleBtn = optEl("bulkRoleBtn");
+    if (bulkRoleBtn) bulkRoleBtn.addEventListener("click", openBulkRoleModal);
+    const bulkRoleCloseBtn = optEl("bulkRoleCloseBtn");
+    if (bulkRoleCloseBtn) bulkRoleCloseBtn.addEventListener("click", closeBulkRoleModal);
+    const bulkRoleCancelBtn = optEl("bulkRoleCancelBtn");
+    if (bulkRoleCancelBtn) bulkRoleCancelBtn.addEventListener("click", closeBulkRoleModal);
+    const bulkRoleSaveBtn = optEl("bulkRoleSaveBtn");
+    if (bulkRoleSaveBtn) bulkRoleSaveBtn.addEventListener("click", () => void saveBulkRole());
+    const bulkRoleSelVisBtn = optEl("bulkRoleSelectVisibleBtn");
+    if (bulkRoleSelVisBtn) {
+      bulkRoleSelVisBtn.addEventListener("click", () => {
+        lastFilteredUsernames.forEach((u) => { if (u !== "admin") bulkRoleDraftSet.add(u); });
+        renderBulkRoleList();
+      });
+    }
+    const bulkRoleClearBtn = optEl("bulkRoleClearBtn");
+    if (bulkRoleClearBtn) {
+      bulkRoleClearBtn.addEventListener("click", () => {
+        bulkRoleDraftSet.clear();
+        renderBulkRoleList();
+      });
+    }
+    const bulkRoleModalEl = optEl("bulkRoleModal");
+    if (bulkRoleModalEl) {
+      bulkRoleModalEl.addEventListener("click", (e) => {
+        if (e.target === bulkRoleModalEl) closeBulkRoleModal();
       });
     }
     const logoFileInput = optEl("logoFileInput");

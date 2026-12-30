@@ -4138,6 +4138,131 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             flex-wrap: wrap;
         }
 
+        /* Bulk Role Edit Trigger & Modal */
+        .bulk-role-btn-trigger {
+            border: 1px solid rgba(190, 24, 93, 0.28);
+            background: #fdf2f8;
+            color: #9d174d;
+            border-radius: 10px;
+            padding: 0.6rem 0.95rem;
+            font-size: 0.88rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            transition: background 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+        }
+        .bulk-role-btn-trigger:hover {
+            background: #fce7f3;
+            border-color: rgba(190, 24, 93, 0.48);
+            transform: translateY(-1px);
+        }
+        .bulk-role-btn-trigger.has-selection {
+            background: linear-gradient(135deg, #be185d 0%, #9d174d 100%);
+            color: #ffffff;
+            border-color: transparent;
+            box-shadow: 0 4px 12px rgba(157, 23, 77, 0.26);
+        }
+        .user-check-col {
+            width: 44px;
+            text-align: center !important;
+        }
+        .user-row-check {
+            width: 17px;
+            height: 17px;
+            accent-color: #be185d;
+            cursor: pointer;
+            vertical-align: middle;
+        }
+        .user-row-check:disabled {
+            cursor: not-allowed;
+            opacity: 0.45;
+        }
+        .bulk-role-target-box {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            background: #fdf2f8;
+            border: 1px solid #fbcfe8;
+            border-radius: 10px;
+            padding: 0.75rem 0.95rem;
+            margin-bottom: 0.85rem;
+        }
+        .bulk-role-target-box label {
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: #831843;
+            white-space: nowrap;
+        }
+        .bulk-role-target-box select {
+            flex: 1;
+            min-width: 190px;
+            padding: 0.5rem 0.75rem;
+            border-radius: 8px;
+            border: 1px solid #f9a8d4;
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: #1e293b;
+            background: #ffffff;
+        }
+        .bulk-role-tools {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-bottom: 0.55rem;
+            font-size: 0.8rem;
+            color: #64748b;
+            flex-wrap: wrap;
+        }
+        .bulk-role-list {
+            border: 1px solid #f1d0e0;
+            border-radius: 10px;
+            max-height: 290px;
+            overflow-y: auto;
+            background: #ffffff;
+        }
+        .bulk-role-item {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            padding: 0.52rem 0.85rem;
+            border-bottom: 1px solid #f1f5f9;
+            cursor: pointer;
+            transition: background 0.14s ease;
+        }
+        .bulk-role-item:last-child { border-bottom: none; }
+        .bulk-role-item:hover { background: #fffafc; }
+        .bulk-role-item-info { flex: 1; min-width: 0; }
+        .bulk-role-item-name {
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: #1e293b;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .bulk-role-item-sub {
+            font-size: 0.74rem;
+            color: #64748b;
+        }
+        .bulk-role-badge {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 0.14rem 0.52rem;
+            border-radius: 999px;
+            text-transform: uppercase;
+            background: #f1f5f9;
+            color: #475569;
+            flex-shrink: 0;
+        }
+        .bulk-role-badge.r-admin { background: #fef3c7; color: #92400e; }
+        .bulk-role-badge.r-editor { background: #fce7f3; color: #9d174d; }
+        .bulk-role-badge.r-user { background: #dbeafe; color: #1e40af; }
+        .bulk-role-badge.r-viewer { background: #f1f5f9; color: #475569; }
+
         .menu-perm-btn-trigger {
             background: linear-gradient(135deg, #9d174d 0%, #7c2d7c 100%);
             color: #ffffff;
@@ -8857,6 +8982,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             </div>
                         </div>
                         <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
+                            <button id="bulkRoleBtn" type="button" class="bulk-role-btn-trigger">🔄 เปลี่ยน Role</button>
                             <button id="menuPermissionsBtn" type="button" class="menu-perm-btn-trigger">🔐 สิทธิ์เมนู</button>
                             <button id="uploadLogoBtn" type="button" class="btn btn-secondary">🖼️ Upload Logo</button>
                             <button id="addUserBtn" class="btn">Add User</button>
@@ -8879,6 +9005,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             <table class="table">
                                 <thead>
                                     <tr>
+                                        <th class="user-check-col"><input type="checkbox" id="selectAllUsersCheckbox" class="user-row-check" title="เลือกผู้ใช้ทั้งหมดที่แสดง" aria-label="เลือกผู้ใช้ทั้งหมด"></th>
                                         <th>Profile</th>
                                         <th>Username</th>
                                         <th>Full Name</th>
@@ -9942,6 +10069,48 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 <div class="menu-perm-footer-right">
                     <button type="button" id="menuPermCancelBtn" class="btn btn-secondary">ยกเลิก</button>
                     <button type="button" id="menuPermSaveBtn" class="btn" style="background: #be185d;">💾 บันทึกสิทธิ์</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bulk Role Update Modal -->
+    <div id="bulkRoleModal" class="modal">
+        <div class="modal-content menu-perm-modal-content">
+            <div class="menu-perm-modal-header">
+                <div class="menu-perm-header-title">
+                    <div class="menu-perm-header-icon">🔄</div>
+                    <div>
+                        <h3>เปลี่ยน Role ของผู้ใช้ทีเดียวหลายคน</h3>
+                        <p class="menu-perm-subtitle">เลือกผู้ใช้ที่ต้องการแล้วกำหนด Role ใหม่ครั้งเดียว (บัญชี admin จะถูกล็อกไว้)</p>
+                    </div>
+                </div>
+                <button type="button" id="bulkRoleCloseBtn" class="menu-perm-close" aria-label="Close">&times;</button>
+            </div>
+            <div class="menu-perm-body">
+                <div class="bulk-role-target-box">
+                    <label for="bulkRoleSelect">เปลี่ยนเป็น Role:</label>
+                    <select id="bulkRoleSelect">
+                        <option value="viewer">👁️ Viewer - View only access</option>
+                        <option value="user" selected>👤 User - Standard user access</option>
+                        <option value="editor">✏️ Editor - Can add/edit data</option>
+                        <option value="admin">👑 Admin - Full access</option>
+                    </select>
+                </div>
+                <div class="bulk-role-tools">
+                    <span id="bulkRoleSelectedCount">เลือกแล้ว 0 คน</span>
+                    <div style="display:flex;gap:0.45rem;">
+                        <button type="button" id="bulkRoleSelectVisibleBtn" class="btn btn-secondary btn-sm">เลือกทั้งหมด</button>
+                        <button type="button" id="bulkRoleClearBtn" class="btn btn-secondary btn-sm">ล้างที่เลือก</button>
+                    </div>
+                </div>
+                <div id="bulkRoleList" class="bulk-role-list"></div>
+            </div>
+            <div class="menu-perm-footer">
+                <span style="font-size:0.78rem;color:#64748b;">การเปลี่ยน Role จะมีผลกับบัญชีที่ล็อกอินอยู่ทันที</span>
+                <div class="menu-perm-footer-right">
+                    <button type="button" id="bulkRoleCancelBtn" class="btn btn-secondary">ยกเลิก</button>
+                    <button type="button" id="bulkRoleSaveBtn" class="btn" style="background:#be185d;">💾 บันทึก Role</button>
                 </div>
             </div>
         </div>

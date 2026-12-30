@@ -173,6 +173,10 @@ header::after {
   transition: background 0.16s var(--ease), border-color 0.16s var(--ease), transform 0.16s var(--ease);
 }
 .hdr-btn:hover { background: rgba(255, 255, 255, 0.13); border-color: rgba(255, 255, 255, 0.24); transform: translateY(-1px); }
+.hdr-btn.auth-in { border-color: rgba(99, 102, 241, 0.55); background: rgba(79, 70, 229, 0.28); color: #e0e7ff; }
+.hdr-btn.auth-in:hover { background: rgba(79, 70, 229, 0.45); border-color: rgba(129, 140, 248, 0.8); }
+.hdr-btn.auth-out { border-color: rgba(244, 63, 94, 0.5); background: rgba(225, 29, 72, 0.22); color: #ffe4e6; }
+.hdr-btn.auth-out:hover { background: rgba(225, 29, 72, 0.4); border-color: rgba(251, 113, 133, 0.78); }
 .hdr-btn.primary { background: #4f46e5; border-color: #6366f1; color: #fff; }
 .hdr-btn.primary:hover { background: #4338ca; }
 .hdr-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
@@ -297,6 +301,45 @@ main {
   font-size: 11px; color: var(--muted); padding-top: 8px;
   border-top: 1px solid var(--border);
 }
+.emp-head-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+.emp-view-toggle {
+  display: inline-flex; align-items: center; padding: 2px;
+  border-radius: 8px; background: var(--surface-3); border: 1px solid var(--border);
+}
+.emp-view-btn {
+  appearance: none; border: none; background: transparent; color: var(--muted);
+  font-family: inherit; font-size: 10.5px; font-weight: 700; line-height: 1;
+  padding: 4px 8px; border-radius: 6px; cursor: pointer;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+.emp-view-btn:hover { color: var(--text); }
+.emp-view-btn.active {
+  background: var(--surface); color: var(--indigo);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+}
+.emp-compact-meta {
+  display: none; align-items: center; flex-wrap: wrap; gap: 6px;
+  font-size: 11.5px; color: var(--text-2);
+}
+.emp-compact-meta .c-sep { color: var(--border-strong); }
+.emp-compact-meta .st-ok { color: var(--emerald-text); font-weight: 700; }
+.emp-compact-meta .st-warn { color: var(--amber-text); font-weight: 700; }
+.emp-compact-meta .st-bad { color: var(--rose-text); font-weight: 700; }
+.emp-panel.is-compact { padding: 12px 16px; }
+.emp-panel.is-compact .emp-layout { align-items: center; gap: 12px; }
+.emp-panel.is-compact .emp-photo-frame { width: 48px; height: 58px; border-radius: 10px; font-size: 16px; }
+.emp-panel.is-compact .emp-info { gap: 4px; }
+.emp-panel.is-compact .emp-name { font-size: 15.5px; }
+.emp-panel.is-compact .emp-thainame,
+.emp-panel.is-compact .emp-details-grid,
+.emp-panel.is-compact .emp-note-line { display: none !important; }
+.emp-panel.is-compact .emp-compact-meta { display: flex; }
+.login-err {
+  display: none; padding: 8px 11px; border-radius: 8px; margin-bottom: 12px;
+  font-size: 12.5px; font-weight: 600;
+  background: rgba(244, 63, 94, 0.1); color: var(--rose-text); border: 1px solid rgba(244, 63, 94, 0.28);
+}
+.login-err.open { display: block; }
 
 /* Readiness Summary Panel */
 .sum-panel { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
@@ -855,6 +898,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
       </button>
       <a class="hdr-btn primary" href="http://th1srelearning/moodle/login/index.php#utl_exam_flow=1" target="utl_moodle_window" title="เปิดหน้าเข้าสู่ระบบ Moodle (ใช้แท็บเดิมซ้ำ)">ไปที่ Moodle ↗</a>
       <button id="themeBtn" class="hdr-btn" type="button" title="สลับโหมดสี">โหมดมืด</button>
+      <button id="authBtn" class="hdr-btn auth-in" type="button" title="เข้าสู่ระบบเพื่อแก้ไขข้อมูล">เข้าสู่ระบบ</button>
     </div>
   </div>
 </header>
@@ -866,7 +910,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   </div>
 
   <div class="hero-grid">
-    <section class="panel emp-panel" aria-label="ข้อมูลพนักงานจาก Current Employee">
+    <section class="panel emp-panel" id="empPanel" aria-label="ข้อมูลพนักงานจาก Current Employee">
       <div class="emp-layout">
         <div class="emp-photo-frame" id="empPhotoFrame">
           <span class="emp-photo-initials" id="avatar">U</span>
@@ -885,8 +929,15 @@ tbody tr.data-row:hover { background: var(--surface-2); }
                 <span id="empCount">รวม 0 วิชา</span>
               </div>
             </div>
-            <div class="emp-sync-time mono" id="syncTime">-</div>
+            <div class="emp-head-right">
+              <div class="emp-sync-time mono" id="syncTime">-</div>
+              <div class="emp-view-toggle" id="empViewToggle" role="group" aria-label="รูปแบบการแสดงข้อมูลพนักงาน">
+                <button type="button" class="emp-view-btn" data-emp-view="compact">กระชับ</button>
+                <button type="button" class="emp-view-btn active" data-emp-view="full">เต็ม</button>
+              </div>
+            </div>
           </div>
+          <div id="empCompactMeta" class="emp-compact-meta"></div>
           <div id="empDetailsGrid" class="emp-details-grid"></div>
           <div id="empNoteLine" class="emp-note-line" style="display:none;"></div>
         </div>
@@ -1140,6 +1191,36 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   </div>
 </div>
 
+<div id="loginBg" class="modal-bg" role="dialog" aria-modal="true" aria-label="เข้าสู่ระบบเพื่อแก้ไขข้อมูล">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title">เข้าสู่ระบบเพื่อแก้ไขข้อมูล</div>
+        <div class="c-muted">ใช้บัญชีเดียวกับ Certification System 2.0 (Admin / Editor)</div>
+      </div>
+      <button id="loginClose" class="btn" type="button">ปิด</button>
+    </div>
+    <form id="examLoginForm" autocomplete="on">
+      <div id="loginErrBox" class="login-err"></div>
+      <div class="form-field">
+        <label for="loginUsername">Username</label>
+        <input id="loginUsername" type="text" placeholder="เช่น admin หรือรหัสพนักงาน" required autocomplete="username">
+      </div>
+      <div class="form-field">
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" placeholder="กรอกรหัสผ่าน" required autocomplete="current-password">
+      </div>
+      <div class="modal-foot">
+        <span class="c-muted">เข้าสู่ระบบเพื่อจัดการบล็อคและรายวิชา</span>
+        <div class="toolbar-group">
+          <button id="loginCancelBtn" class="btn" type="button">ยกเลิก</button>
+          <button id="loginSubmitBtn" class="btn btn-primary" type="submit">เข้าสู่ระบบ</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div id="catPopover" class="cat-popover" role="dialog" aria-label="เลือก Certify ของรายวิชา"></div>
 
 <div id="toast" class="toast"></div>
@@ -1161,6 +1242,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   const K_PROFILES = 'utl_cached_profiles_v1';
   const K_CE_CACHE = 'utl_company_emp_cache_v1';
   const K_BLOCKS_CACHE = 'utl_exam_blocks_cache_v1';
+  const K_EMP_VIEW = 'utl_emp_card_view_v1';
   const K_AUTH = 'cs2_auth_token';
 
   const CATALOG = {
@@ -1435,6 +1517,8 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     if (apiMode === 'node') {
       const map = {
         me: '/api/auth/me',
+        login: '/api/auth/login',
+        logout: '/api/auth/logout',
         exam_plans_get: '/api/exam-plans' + (query ? '?' + query : ''),
         exam_blocks_save: '/api/exam-plans/blocks/save',
         exam_plan_save: '/api/exam-plans/save',
@@ -1478,6 +1562,7 @@ tbody tr.data-row:hover { background: var(--surface-2); }
   let state = {
     payload: hydrate(parseParams()) || { en:'ไม่ระบุ', user:'ยังไม่มีข้อมูลจาก Moodle', uid:'-', codes:[], titles:{}, urls:{}, exams:[], syncedAt:new Date().toISOString(), source:'empty' },
     dark: localStorage.getItem(K_THEME) === 'dark',
+    empView: localStorage.getItem(K_EMP_VIEW) === 'compact' ? 'compact' : 'full',
     cats: loadJson(K_CAT, {}),
     catFilter: 'all',
     statusFilter: 'all',
@@ -1751,6 +1836,28 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     document.getElementById('empCount').textContent = 'รวม ' + total + ' วิชา (ประจำรอบ ' + reqLen + ' · ทั่วไป ' + genLen + ')';
     document.getElementById('syncTime').textContent = fmtTime(p.syncedAt);
 
+    const empPanelEl = document.getElementById('empPanel');
+    if (empPanelEl) empPanelEl.classList.toggle('is-compact', state.empView === 'compact');
+    document.querySelectorAll('#empViewToggle [data-emp-view]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.empView === state.empView);
+    });
+    const compactMetaEl = document.getElementById('empCompactMeta');
+    if (compactMetaEl) {
+      if (ce) {
+        const cParts = [];
+        if (ce.dept) cParts.push(esc(ce.dept));
+        if (ce.position) cParts.push(esc(ce.position));
+        if (ce.inRecertify) {
+          const stCls = ce.certStatus === 'Expired' ? 'st-bad' : (ce.certStatus === 'Expiring Soon' ? 'st-warn' : 'st-ok');
+          const certTxt = (ce.certify ? ce.certify + ' · ' : '') + (ce.certStatus || 'Active') + (ce.expireDate ? ' (' + ce.expireDate + ')' : '');
+          cParts.push('<span class="' + stCls + '">' + esc(certTxt) + '</span>');
+        }
+        compactMetaEl.innerHTML = cParts.join('<span class="c-sep">·</span>');
+      } else {
+        compactMetaEl.innerHTML = '';
+      }
+    }
+
     const grid = document.getElementById('empDetailsGrid');
     const noteEl = document.getElementById('empNoteLine');
 
@@ -2012,6 +2119,18 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     } else {
       roleChip.className = 'role-label';
       roleChip.textContent = 'ดูอย่างเดียว (เฉพาะ Admin/Editor)';
+    }
+    const authBtn = document.getElementById('authBtn');
+    if (authBtn) {
+      if (state.currentUser) {
+        authBtn.className = 'hdr-btn auth-out';
+        authBtn.textContent = 'ออกจากระบบ';
+        authBtn.title = 'ออกจากระบบการแก้ไข (' + (state.currentUser.username || '') + ')';
+      } else {
+        authBtn.className = 'hdr-btn auth-in';
+        authBtn.textContent = 'เข้าสู่ระบบ';
+        authBtn.title = 'เข้าสู่ระบบเพื่อแก้ไขข้อมูล (Admin / Editor)';
+      }
     }
     const manageBtn = document.getElementById('manageBlocksBtn');
     manageBtn.style.display = state.canEdit ? '' : 'none';
@@ -2629,6 +2748,82 @@ tbody tr.data-row:hover { background: var(--surface-2); }
     render();
   };
   document.getElementById('printBtn').onclick = () => window.print();
+
+  // Employee card compact/full view toggle
+  document.getElementById('empViewToggle').onclick = (e) => {
+    const b = e.target.closest('[data-emp-view]');
+    if (!b) return;
+    const mode = b.dataset.empView === 'compact' ? 'compact' : 'full';
+    state.empView = mode;
+    try { localStorage.setItem(K_EMP_VIEW, mode); } catch {}
+    render();
+  };
+
+  // Inline Login / Logout directly in exam.php
+  function openExamLoginModal() {
+    const errBox = document.getElementById('loginErrBox');
+    errBox.textContent = '';
+    errBox.classList.remove('open');
+    document.getElementById('loginPassword').value = '';
+    document.getElementById('loginBg').classList.add('open');
+    setTimeout(() => { document.getElementById('loginUsername').focus(); }, 40);
+  }
+  function closeExamLoginModal() {
+    document.getElementById('loginBg').classList.remove('open');
+  }
+  async function handleExamLogout() {
+    const token = getAuthToken();
+    if (token) {
+      try { await apiCall('logout', { method: 'POST', body: {} }); } catch {}
+    }
+    try { localStorage.removeItem(K_AUTH); sessionStorage.removeItem(K_AUTH); } catch {}
+    state.currentUser = null;
+    state.canEdit = false;
+    state.confirmBarDelete = false;
+    closeCertPopover();
+    document.querySelectorAll('.modal-bg.open').forEach((m) => m.classList.remove('open'));
+    render();
+    showToast('ออกจากระบบการแก้ไขแล้ว (โหมดดูอย่างเดียว)');
+  }
+  document.getElementById('authBtn').onclick = () => {
+    if (state.currentUser) {
+      void handleExamLogout();
+    } else {
+      openExamLoginModal();
+    }
+  };
+  document.getElementById('loginClose').onclick = closeExamLoginModal;
+  document.getElementById('loginCancelBtn').onclick = closeExamLoginModal;
+  document.getElementById('loginBg').onclick = (e) => { if (e.target.id === 'loginBg') closeExamLoginModal(); };
+  document.getElementById('examLoginForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const errBox = document.getElementById('loginErrBox');
+    const submitBtn = document.getElementById('loginSubmitBtn');
+    const username = document.getElementById('loginUsername').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    errBox.textContent = '';
+    errBox.classList.remove('open');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'กำลังเข้าสู่ระบบ...';
+    try {
+      const data = await apiCall('login', { method: 'POST', body: { username, password } });
+      if (!data || !data.token) throw new Error('เข้าสู่ระบบไม่สำเร็จ');
+      try { localStorage.setItem(K_AUTH, data.token); } catch {}
+      closeExamLoginModal();
+      await loadCurrentUser();
+      await Promise.all([loadCompanyEmployee(true), loadExamPlan(true)]);
+      const roleTxt = (state.currentUser && state.currentUser.role) ? state.currentUser.role : '';
+      showToast(state.canEdit
+        ? ('เข้าสู่ระบบสำเร็จ (' + username + ' · ' + roleTxt + ') — แก้ไขได้แล้ว')
+        : ('เข้าสู่ระบบสำเร็จ (' + username + ' · ' + roleTxt + ') — ดูอย่างเดียว'));
+    } catch (err) {
+      errBox.textContent = (err && err.message) ? err.message : 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
+      errBox.classList.add('open');
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'เข้าสู่ระบบ';
+    }
+  };
 
   // Bookmarklet installer modal (for computers without Tampermonkey)
   function buildBookmarkletCode() {
