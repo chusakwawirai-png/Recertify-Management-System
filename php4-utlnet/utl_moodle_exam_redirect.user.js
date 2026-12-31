@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         UTL Moodle Login -> Exam Dashboard Redirect
 // @namespace    http://utlnet/
-// @version      2.12.1
-// @description  ดึงผลสอบย้อนหลัง 5 เดือนครบทุกวิชา + ระบบซิงค์ข้อสอบใหม่ไม่ติดแคช + ล็อกอิน Moodle ก่อนเข้าหน้าลบข้อสอบ + สแกนทุกหน้า + เลือกเฉพาะคะแนนไม่เต็มอัตโนมัติ
+// @version      2.13.0
+// @description  ดึงผลสอบย้อนหลัง 5 เดือนครบทุกวิชา + อัปเดตสถานะหลังส่งข้อสอบทันที + ซิงค์ใหม่ไม่ติดแคช + ลบข้อสอบอัตโนมัติ
 // @match        http://th1srelearning/moodle/*
 // @run-at       document-idle
 // @grant        none
@@ -19,6 +19,7 @@
   const AFTER_SUBMIT_KEY = 'utl_exam_after_submit';
   const SUBMIT_COURSE_KEY = 'utl_exam_submit_course_id';
   const SUBMIT_TS_KEY = 'utl_exam_submit_ts';
+  const LAST_AUTO_SENT_SIG_KEY = 'utl_exam_last_autosent_sig_v1';
   const HINT_EN_KEY = 'utl_exam_hint_en';
   const HINT_USER_KEY = 'utl_exam_hint_user';
   const HINT_PRIORITY_KEY = 'utl_exam_hint_priority';
@@ -1105,8 +1106,23 @@
       t.includes('ส่งคำตอบแล้วสิ้นสุด') ||
       t.includes('ส่งคำตอบทั้งหมดและสิ้นสุด') ||
       t.includes('ส่งคำตอบและสิ้นสุด') ||
-      t.includes('submit all and finish')
+      t.includes('ส่งคำตอบทั้งหมดและจบ') ||
+      t.includes('ส่งคำตอบและจบ') ||
+      t.includes('จบการทำแบบทดสอบ') ||
+      t.includes('สิ้นสุดการทำแบบทดสอบ') ||
+      t.includes('ส่งคำตอบทั้งหมด') ||
+      t.includes('ส่งข้อสอบ') ||
+      t.includes('submit all and finish') ||
+      t.includes('submit and finish') ||
+      t.includes('finish attempt')
     );
+  }
+
+  function isDialogConfirmText(text) {
+    const t = cleanText(text).toLowerCase();
+    if (!t) return false;
+    if (isQuizConfirmSubmitText(t)) return true;
+    return /^(ยืนยัน|ตกลง|ใช่|ส่งคำตอบ|ส่ง|ok|yes|confirm|submit|finish)$/i.test(t);
   }
 
   function isCancelText(text) {
@@ -1115,18 +1131,50 @@
     return (
       t === 'ยกเลิก' ||
       t === 'cancel' ||
+      t === 'ไม่' ||
+      t === 'no' ||
       t.includes('return to attempt') ||
       t.includes('กลับไปทำแบบทดสอบ')
     );
   }
 
   function markAfterSubmit() {
+    const nowStr = String(Date.now());
+    const cid = findCurrentCourseId();
     try {
       sessionStorage.setItem(AFTER_SUBMIT_KEY, '1');
-      sessionStorage.setItem(SUBMIT_TS_KEY, String(Date.now()));
-      const cid = findCurrentCourseId();
+      sessionStorage.setItem(SUBMIT_TS_KEY, nowStr);
       if (cid) sessionStorage.setItem(SUBMIT_COURSE_KEY, cid);
     } catch (_err) {}
+    try {
+      localStorage.setItem(AFTER_SUBMIT_KEY, '1');
+      localStorage.setItem(SUBMIT_TS_KEY, nowStr);
+      if (cid) localStorage.setItem(SUBMIT_COURSE_KEY, cid);
+    } catch (_err) {}
+  }
+
+  function readAfterSubmitState() {
+    let flag = '';
+    let ts = 0;
+    let cid = '';
+    try {
+      flag = sessionStorage.getItem(AFTER_SUBMIT_KEY) || '';
+      ts = parseInt(sessionStorage.getItem(SUBMIT_TS_KEY) || '0', 10) || 0;
+      cid = sessionStorage.getItem(SUBMIT_COURSE_KEY) || '';
+    } catch (_err) {}
+    if (flag !== '1' || !ts) {
+      try {
+        const lFlag = localStorage.getItem(AFTER_SUBMIT_KEY) || '';
+        const lTs = parseInt(localStorage.getItem(SUBMIT_TS_KEY) || '0', 10) || 0;
+        const lCid = localStorage.getItem(SUBMIT_COURSE_KEY) || '';
+        if (lFlag === '1' && lTs > ts) {
+          flag = lFlag;
+          ts = lTs;
+          cid = cid || lCid;
+        }
+      } catch (_err) {}
+    }
+    return { flag, ts, cid: cid || findCurrentCourseId() };
   }
 
   function clearAfterSubmit() {
@@ -1135,10 +1183,40 @@
       sessionStorage.removeItem(SUBMIT_TS_KEY);
       sessionStorage.removeItem(SUBMIT_COURSE_KEY);
     } catch (_err) {}
+    try {
+      localStorage.removeItem(AFTER_SUBMIT_KEY);
+      localStorage.removeItem(SUBMIT_TS_KEY);
+      localStorage.removeItem(SUBMIT_COURSE_KEY);
+    } catch (_err) {}
+  }
+
+  function buildAutoSentSig(uid, code, count, newestExam) {
+    if (!uid || !code || !newestExam) return '';
+    return [
+      String(uid),
+      normCode(code),
+      String(count || 0),
+      cleanText(newestExam.date || ''),
+      cleanText(newestExam.grade || ''),
+    ].join('|');
+  }
+
+  function getLastAutoSentSig() {
+    try {
+      return localStorage.getItem(LAST_AUTO_SENT_SIG_KEY) || sessionStorage.getItem(LAST_AUTO_SENT_SIG_KEY) || '';
+    } catch (_err) {
+      return '';
+    }
+  }
+
+  function saveLastAutoSentSig(sig) {
+    if (!sig) return;
+    try { localStorage.setItem(LAST_AUTO_SENT_SIG_KEY, sig); } catch (_err) {}
+    try { sessionStorage.setItem(LAST_AUTO_SENT_SIG_KEY, sig); } catch (_err) {}
   }
 
   function setupQuizSubmitWatcher() {
-    // ตรวจจับทั้งการคลิกปุ่มยืนยัน "ส่งคำตอบแล้วสิ้นสุดการทำแบบทดสอบ" และ event submit ของฟอร์ม processattempt.php
+    // ตรวจจับทุกการกดส่งข้อสอบทั้งภาษาไทย/อังกฤษ, กล่องยืนยัน YUI/Bootstrap และฟอร์ม processattempt.php
     document.addEventListener(
       'click',
       (e) => {
@@ -1149,15 +1227,23 @@
           clearAfterSubmit();
           return;
         }
+        const inDialog = Boolean(
+          el.closest('.confirmation-dialogue, .moodle-dialogue, .moodle-dialogue-confirm, .modal, .modal-dialog, [role="dialog"]')
+        );
+        const procForm = el.closest('form[action*="processattempt.php"]');
+        const isFinishForm = Boolean(
+          procForm && procForm.querySelector('input[name="finishattempt"][value="1"], button[name="finishattempt"][value="1"]')
+        );
+        if (isFinishForm) {
+          markAfterSubmit();
+          return;
+        }
+        if (inDialog && (isDialogConfirmText(label) || el.classList.contains('btn-primary') || el.getAttribute('data-action') === 'save')) {
+          markAfterSubmit();
+          return;
+        }
         if (isQuizConfirmSubmitText(label)) {
-          // ตรวจว่าอยู่ใน dialog การยืนยันหรือฟอร์มส่งจริง (กันกรณีคลิกปุ่มแรกเพื่อแค่เปิดกล่องยืนยัน แล้วมากดยกเลิกทีหลัง)
-          const inDialog = Boolean(
-            el.closest('.confirmation-dialogue, .moodle-dialogue, .moodle-dialogue-confirm, .modal, .modal-dialog, [role="dialog"]')
-          );
-          const inProcessForm = Boolean(el.closest('form[action*="processattempt.php"]'));
-          if (inDialog || inProcessForm) {
-            markAfterSubmit();
-          }
+          markAfterSubmit();
         }
       },
       true
@@ -1335,8 +1421,14 @@
       const direct = parseReviewPageAttempt(document, courseInfo);
       if (direct) {
         try {
-          if (info.uid && hintEn) sessionStorage.setItem(LAST_EN_PREFIX + info.uid, hintEn);
-          if (info.uid && (info.user || hintUser)) sessionStorage.setItem(LAST_USER_PREFIX + info.uid, info.user || hintUser);
+          if (info.uid && hintEn) {
+            sessionStorage.setItem(LAST_EN_PREFIX + info.uid, hintEn);
+            localStorage.setItem(LAST_EN_PREFIX + info.uid, hintEn);
+          }
+          if (info.uid && (info.user || hintUser)) {
+            sessionStorage.setItem(LAST_USER_PREFIX + info.uid, info.user || hintUser);
+            localStorage.setItem(LAST_USER_PREFIX + info.uid, info.user || hintUser);
+          }
           if (info.uid && direct.course && direct.exam) {
             const fc = loadFullCache(info.uid);
             const cKey = normCode(direct.course.code);
@@ -1344,6 +1436,7 @@
             fc.attempts[cKey] = [direct.exam].concat(prevList).slice(0, MAX_ATTEMPTS_PER_COURSE_CACHE);
             fc.checkedAt[cKey] = Date.now();
             saveFullCache(info.uid, fc);
+            saveLastAutoSentSig(buildAutoSentSig(info.uid, direct.course.code, fc.attempts[cKey].length, direct.exam));
           }
         } catch (_err) {}
         overlay.update('เสร็จเรียบร้อย! กำลังกลับไปหน้า UTL e-Learning...', 100);
@@ -1356,22 +1449,29 @@
       if (/\/mod\/quiz\/view\.php$/i.test(path) && courseInfo && courseInfo.code && !courseInfo.code.startsWith('COURSE-')) {
         const viewAttempts = parseQuizAttemptsFromDoc(document, courseInfo.code, courseInfo.title);
         if (viewAttempts.length > 0) {
+          const sortedView = viewAttempts
+            .slice()
+            .sort((a, b) => parseAttemptDateTs(b.date) - parseAttemptDateTs(a.date));
           try {
-            if (info.uid && hintEn) sessionStorage.setItem(LAST_EN_PREFIX + info.uid, hintEn);
-            if (info.uid && (info.user || hintUser)) sessionStorage.setItem(LAST_USER_PREFIX + info.uid, info.user || hintUser);
+            if (info.uid && hintEn) {
+              sessionStorage.setItem(LAST_EN_PREFIX + info.uid, hintEn);
+              localStorage.setItem(LAST_EN_PREFIX + info.uid, hintEn);
+            }
+            if (info.uid && (info.user || hintUser)) {
+              sessionStorage.setItem(LAST_USER_PREFIX + info.uid, info.user || hintUser);
+              localStorage.setItem(LAST_USER_PREFIX + info.uid, info.user || hintUser);
+            }
             if (info.uid) {
               const fc = loadFullCache(info.uid);
               const cKey = normCode(courseInfo.code);
-              fc.attempts[cKey] = viewAttempts
-                .slice()
-                .sort((a, b) => parseAttemptDateTs(b.date) - parseAttemptDateTs(a.date))
-                .slice(0, MAX_ATTEMPTS_PER_COURSE_CACHE);
+              fc.attempts[cKey] = sortedView.slice(0, MAX_ATTEMPTS_PER_COURSE_CACHE);
               fc.checkedAt[cKey] = Date.now();
               saveFullCache(info.uid, fc);
+              saveLastAutoSentSig(buildAutoSentSig(info.uid, courseInfo.code, viewAttempts.length, sortedView[0]));
             }
           } catch (_err) {}
           overlay.update('เสร็จเรียบร้อย! กำลังกลับไปหน้า UTL e-Learning...', 100);
-          const dest = buildDestinationUrl(info.uid, hintEn, info.user || hintUser, [courseInfo], viewAttempts, { syncMode: 'partial', partialReplace: true });
+          const dest = buildDestinationUrl(info.uid, hintEn, info.user || hintUser, [courseInfo], sortedView, { syncMode: 'partial', partialReplace: true });
           location.replace(dest);
           return;
         }
@@ -1562,8 +1662,14 @@
 
       const finalEn = profileEn || hintEn;
       try {
-        if (info.uid && finalEn) sessionStorage.setItem(LAST_EN_PREFIX + info.uid, finalEn);
-        if (info.uid && resolvedUser) sessionStorage.setItem(LAST_USER_PREFIX + info.uid, resolvedUser);
+        if (info.uid && finalEn) {
+          sessionStorage.setItem(LAST_EN_PREFIX + info.uid, finalEn);
+          localStorage.setItem(LAST_EN_PREFIX + info.uid, finalEn);
+        }
+        if (info.uid && resolvedUser) {
+          sessionStorage.setItem(LAST_USER_PREFIX + info.uid, resolvedUser);
+          localStorage.setItem(LAST_USER_PREFIX + info.uid, resolvedUser);
+        }
       } catch (_err) {}
 
       overlay.update('เสร็จเรียบร้อย! กำลังเปิดหน้า UTL e-Learning...', 100);
@@ -2614,42 +2720,73 @@
     return;
   }
 
-  // กรณีที่ 1: เพิ่งกดยืนยัน "ส่งคำตอบแล้วสิ้นสุดการทำแบบทดสอบ" และเด้งมาหน้า review.php หรือ view.php
+  // กรณีที่ 1: เพิ่งทำข้อสอบเสร็จแล้วเด้งมาหน้า review.php หรือ view.php
+  // ตรวจจับ 3 ชั้น: (1) flag จากปุ่มส่งข้อสอบ (sessionStorage/localStorage) (2) referrer จาก summary/attempt/processattempt
+  // (3) พบผลสอบใหม่ที่เพิ่งส่งภายใน 2 นาทีบนหน้าปัจจุบันและยังไม่เคยส่งกลับหน้า exam.php (กัน loop ด้วย signature)
   if (isQuizPostSubmitPage) {
-    let afterSubmit = '';
-    let submitTs = 0;
-    let priorityCourseId = '';
-    try {
-      afterSubmit = sessionStorage.getItem(AFTER_SUBMIT_KEY) || '';
-      submitTs = parseInt(sessionStorage.getItem(SUBMIT_TS_KEY) || '0', 10) || 0;
-      priorityCourseId = sessionStorage.getItem(SUBMIT_COURSE_KEY) || findCurrentCourseId();
-    } catch (_err) {}
+    const subState = readAfterSubmitState();
+    const hasSubmitFlag = subState.flag === '1' && subState.ts > 0 && Date.now() - subState.ts <= SUBMIT_WINDOW_MS;
+    const refUrl = String(document.referrer || '');
+    const fromQuizAttemptFlow = /\/mod\/quiz\/(summary|attempt|processattempt)\.php/i.test(refUrl);
 
-    if (afterSubmit === '1' && submitTs > 0 && Date.now() - submitTs <= SUBMIT_WINDOW_MS) {
+    let hasFreshUnsentAttempt = false;
+    let detectedCourseId = subState.cid || findCurrentCourseId();
+    if (!hasSubmitFlag && !fromQuizAttemptFlow && info.uid) {
+      const curCourse = findCurrentCourseInfo();
+      if (curCourse && curCourse.code && !curCourse.code.startsWith('COURSE-')) {
+        if (!detectedCourseId && curCourse.id) detectedCourseId = curCourse.id;
+        let freshAttempt = null;
+        let attemptCount = 0;
+        if (/\/mod\/quiz\/view\.php$/i.test(path)) {
+          const vAtts = parseQuizAttemptsFromDoc(document, curCourse.code, curCourse.title);
+          if (vAtts.length > 0) {
+            vAtts.sort((a, b) => parseAttemptDateTs(b.date) - parseAttemptDateTs(a.date));
+            freshAttempt = vAtts[0];
+            attemptCount = vAtts.length;
+          }
+        } else {
+          const rev = parseReviewPageAttempt(document, curCourse);
+          if (rev && rev.exam) {
+            freshAttempt = rev.exam;
+            attemptCount = 1;
+          }
+        }
+        if (freshAttempt) {
+          const attTs = parseAttemptDateTs(freshAttempt.date);
+          const diffMs = attTs > 0 ? Math.abs(Date.now() - attTs) : Infinity;
+          const sig = buildAutoSentSig(info.uid, curCourse.code, attemptCount, freshAttempt);
+          if (diffMs <= 120 * 1000 && sig && sig !== getLastAutoSentSig()) {
+            hasFreshUnsentAttempt = true;
+          }
+        }
+      }
+    }
+
+    if (hasSubmitFlag || fromQuizAttemptFlow || hasFreshUnsentAttempt) {
       let savedEn = '';
       let savedUser = '';
       try {
         savedEn =
-          (info.uid && sessionStorage.getItem(LAST_EN_PREFIX + info.uid)) ||
+          (info.uid && (sessionStorage.getItem(LAST_EN_PREFIX + info.uid) || localStorage.getItem(LAST_EN_PREFIX + info.uid))) ||
           sessionStorage.getItem(HINT_EN_KEY) ||
           '';
         savedUser =
-          (info.uid && sessionStorage.getItem(LAST_USER_PREFIX + info.uid)) ||
+          (info.uid && (sessionStorage.getItem(LAST_USER_PREFIX + info.uid) || localStorage.getItem(LAST_USER_PREFIX + info.uid))) ||
           sessionStorage.getItem(HINT_USER_KEY) ||
           '';
       } catch (_err) {}
       clearAfterSubmit();
       // ถ้าเคยซิงก์รายวิชาของพนักงานคนนี้ไปแล้ว ใช้อัปเดตด่วนเฉพาะวิชาที่เพิ่งส่งทันที (~0.2 วินาที!)
       if (hasSyncedBefore(info.uid)) {
-        void fastPostSubmitRedirect(info, savedEn, savedUser, priorityCourseId);
+        void fastPostSubmitRedirect(info, savedEn, savedUser, detectedCourseId);
       } else {
         void syncAndRedirect(info, savedEn, savedUser, {
           overlayTitle: 'ส่งคำตอบเรียบร้อยแล้ว! กำลังอัปเดตผลสอบล่าสุด...',
-          priorityCourseId,
+          priorityCourseId: detectedCourseId,
         });
       }
       return;
-    } else if (afterSubmit === '1') {
+    } else if (subState.flag === '1') {
       clearAfterSubmit();
     }
   }

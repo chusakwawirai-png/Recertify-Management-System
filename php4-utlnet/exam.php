@@ -1730,7 +1730,7 @@ html.dark .hist-recent-tag {
     const isFullSync =
       incoming.syncMode === 'full' ||
       incoming.resync === true ||
-      (pendingResync && hasMoodleData) ||
+      (pendingResync && hasMoodleData && incoming.syncMode !== 'partial') ||
       (incoming.syncMode !== 'partial' && (incoming.coursesCount >= 2 || incoming.codes.length >= 2));
 
     const mergedMap = new Map();
@@ -4413,6 +4413,25 @@ html.dark .hist-recent-tag {
       loadExamPlan(true);
       showToast('อัปเดตข้อมูลจาก Moodle แล้ว (' + next.exams.length + ' รายการผลสอบ)');
     }
+  });
+
+  // อัปเดตหน้า exam.php ที่เปิดค้างไว้ในแท็บอื่นทันที เมื่อมีแท็บ Moodle ส่งผลสอบใหม่กลับมาบันทึกใน localStorage
+  window.addEventListener('storage', (ev) => {
+    if (!ev || ev.key !== K_EXAMS || !state.payload) return;
+    const realUid = state.payload.uid && state.payload.uid !== '-';
+    const uidKey = realUid ? state.payload.uid : state.payload.user;
+    if (!uidKey) return;
+    const examsCache = loadJson(K_EXAMS, {});
+    const updatedList = examsCache[uidKey];
+    if (!Array.isArray(updatedList)) return;
+    state.payload = {
+      ...state.payload,
+      exams: updatedList,
+      syncedAt: new Date().toISOString(),
+      source: 'moodle_url'
+    };
+    render();
+    showToast('อัปเดตผลสอบล่าสุดจาก Moodle อัตโนมัติแล้ว');
   });
 
   render();
