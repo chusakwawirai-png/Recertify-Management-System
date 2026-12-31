@@ -29,7 +29,8 @@
   };
 
   const DEFAULT_QUIZ_CMID_MAP = {
-    AZCL1010: '77429'
+    AZCL1010: '77429',
+    AZ5S1010: '65204'
   };
 
   let apiMode = 'php';
@@ -386,7 +387,6 @@
       }
       renderEmployeeStripOnly();
       syncQuizReportLink();
-      renderTable();
     };
 
     // 1. Instant local cache check (utl_company_emp_cache_v1 + utl_cached_profiles_v1)
@@ -440,7 +440,6 @@
         if (hintEl) hintEl.textContent = 'ไม่พบข้อมูล EN ' + en + ' ในระบบพนักงาน — สามารถพิมพ์ตัวอักษรชื่อ/นามสกุลเองในช่อง ③ ได้';
         renderEmployeeStripOnly();
         syncQuizReportLink();
-        renderTable();
       }
     } catch (_e) {
       if (seq !== enLookupSeq) return;
@@ -543,7 +542,6 @@
           el('courseCodeInput').value = code;
           updateCourseHintAndLink(code);
           renderHeaderContextChipsOnly();
-          renderTable();
           syncQuizReportLink();
           const autoCheck = el('autoJumpOnChipCheck');
           if (code && autoCheck && autoCheck.checked) {
@@ -734,318 +732,6 @@
     }
   }
 
-  function getFilteredRows() {
-    const q = state.search.trim().toLowerCase();
-    return state.rows.filter((r) => {
-      if (state.activeCodeFilter && normCode(r.code) !== state.activeCodeFilter) return false;
-      if (q) {
-        const hay = (r.code + ' ' + r.title + ' ' + r.quiz + ' ' + r.attemptId + ' ' + r.date).toLowerCase();
-        if (hay.indexOf(q) === -1) return false;
-      }
-      return true;
-    });
-  }
-
-  function updateSelectedSummary() {
-    const count = state.selectedKeys.size;
-    el('selectedCountLabel').textContent = String(count);
-    const btn = el('openDeleteConfirmBtn');
-    if (btn) btn.disabled = count === 0;
-  }
-
-  function renderTable() {
-    const filtered = getFilteredRows();
-    el('tableCountBadge').textContent = filtered.length + ' รายการ';
-    const tbody = el('attemptsTbody');
-    if (!filtered.length) {
-      tbody.innerHTML = '<tr><td colspan="8" class="empty-cell">ไม่พบประวัติการสอบในแคชสำหรับเงื่อนไขนี้ — คุณสามารถคลิกชื่อวิชาด้านบนเพื่อเปิดหน้าลบใน Moodle อัตโนมัติ หรือเพิ่ม Attempt ID เองได้</td></tr>';
-      el('masterCheckbox').checked = false;
-      updateSelectedSummary();
-      return;
-    }
-
-    tbody.innerHTML = filtered.map((r) => {
-      const checked = state.selectedKeys.has(r.key);
-      const statusBadge = r.status === 'passed'
-        ? '<span class="badge ok">สอบผ่านแล้ว</span>'
-        : (r.status === 'failed'
-          ? '<span class="badge fail">ไม่ผ่าน</span>'
-          : '<span class="badge">' + (r.source === 'manual' ? 'เพิ่มเอง' : 'ไม่ระบุ') + '</span>');
-      const rowCode = (r.code && r.code !== '-') ? r.code : '';
-      const rowAutoUrl = rowCode ? buildMoodleAutoDeleteUrl(rowCode, '') : '';
-
-      return '<tr class="' + (checked ? 'is-selected' : '') + '" data-row-key="' + esc(r.key) + '">' +
-        '<td><input type="checkbox" class="row-check" data-key="' + esc(r.key) + '"' + (checked ? ' checked' : '') + '></td>' +
-        '<td><div class="mono" style="font-weight:700;">' + esc(r.code) + '</div>' +
-          (r.title ? '<div style="font-size:11.5px;color:var(--muted);">' + esc(r.title) + '</div>' : '') +
-        '</td>' +
-        '<td>' + esc(r.quiz) + '</td>' +
-        '<td><input type="text" class="attempt-id-input" data-key="' + esc(r.key) + '" value="' + esc(r.attemptId) + '" placeholder="เลข attemptid"></td>' +
-        '<td style="white-space:nowrap;">' + esc(r.date) + '</td>' +
-        '<td class="mono" style="white-space:nowrap;">' + esc(r.grade) + '</td>' +
-        '<td>' + statusBadge + '</td>' +
-        '<td>' + (rowAutoUrl
-          ? ('<a class="btn danger sm row-auto-go" href="' + esc(rowAutoUrl) + '" target="utl_moodle_window" rel="noopener">⚡ ไปหน้าลบ ↗</a>')
-          : '<span style="color:var(--muted);">-</span>') +
-        '</td>' +
-      '</tr>';
-    }).join('');
-
-    tbody.querySelectorAll('.row-check').forEach((cb) => {
-      cb.addEventListener('change', () => {
-        const key = cb.dataset.key;
-        if (cb.checked) state.selectedKeys.add(key);
-        else state.selectedKeys.delete(key);
-        const tr = cb.closest('tr');
-        if (tr) tr.classList.toggle('is-selected', cb.checked);
-        syncMasterCheckbox(filtered);
-        updateSelectedSummary();
-      });
-    });
-
-    tbody.querySelectorAll('.attempt-id-input').forEach((inp) => {
-      inp.addEventListener('input', () => {
-        const clean = inp.value.replace(/[^\d]/g, '').slice(0, 12);
-        if (inp.value !== clean) inp.value = clean;
-        const row = state.rows.find((x) => x.key === inp.dataset.key);
-        if (row) row.attemptId = clean;
-      });
-    });
-
-    syncMasterCheckbox(filtered);
-    updateSelectedSummary();
-  }
-
-  function syncMasterCheckbox(filtered) {
-    const mc = el('masterCheckbox');
-    if (!mc) return;
-    mc.checked = filtered.length > 0 && filtered.every((r) => state.selectedKeys.has(r.key));
-  }
-
-  function addManualAttemptIds(rawText) {
-    const ids = Array.from(new Set(
-      String(rawText || '').split(/[\s,;]+/).map((x) => x.trim()).filter((x) => /^\d{1,12}$/.test(x))
-    ));
-    if (!ids.length) {
-      showStatus('ไม่พบเลข Attempt ID ที่ถูกต้อง (ต้องเป็นตัวเลขเท่านั้น)', 'err');
-      return 0;
-    }
-    const activeCode = normCode(el('courseCodeInput').value) || state.activeCodeFilter || '-';
-    let added = 0;
-    ids.forEach((aid) => {
-      const exists = state.rows.find((r) => r.attemptId === aid);
-      if (exists) {
-        state.selectedKeys.add(exists.key);
-        return;
-      }
-      const key = 'manual_' + aid + '_' + Date.now() + '_' + added;
-      state.rows.unshift({
-        key,
-        code: activeCode,
-        title: (activeCode !== '-' && state.titles[activeCode]) ? String(state.titles[activeCode]) : '',
-        quiz: 'Attempt #' + aid,
-        attemptId: aid,
-        date: 'จาก Moodle Report',
-        grade: '-',
-        status: 'unknown',
-        source: 'manual'
-      });
-      state.selectedKeys.add(key);
-      added++;
-    });
-    renderTable();
-    return added;
-  }
-
-  function parseMoodleReportHtml(rawHtml) {
-    const html = String(rawHtml || '').trim();
-    if (!html) {
-      showStatus('กรุณาวาง HTML จากหน้า Moodle report.php ก่อน', 'err');
-      return;
-    }
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(html, 'text/html');
-
-    const sessInput = doc.querySelector('input[name="sesskey"]');
-    let foundSesskey = sessInput ? String(sessInput.getAttribute('value') || '').trim() : '';
-    if (!foundSesskey) {
-      const sm = html.match(/sesskey["'=:\s]+([A-Za-z0-9]{6,32})/i);
-      if (sm) foundSesskey = sm[1];
-    }
-    if (foundSesskey) el('sesskeyInput').value = foundSesskey;
-
-    const idInput = doc.querySelector('input[name="id"]');
-    const foundCmid = idInput ? extractQuizId(idInput.getAttribute('value') || '') : extractQuizId(html);
-    if (foundCmid && !el('quizIdInput').value.trim()) {
-      el('quizIdInput').value = foundCmid;
-      syncQuizReportLink();
-    }
-
-    const foundIds = [];
-    doc.querySelectorAll('input[name="attemptid[]"]').forEach((inp) => {
-      const v = String(inp.getAttribute('value') || '').trim();
-      if (/^\d{1,12}$/.test(v) && foundIds.indexOf(v) === -1) foundIds.push(v);
-    });
-    if (!foundIds.length) {
-      const re = /attemptid(?:\[\])?["'\s=]+(?:value=["']?)?(\d{1,12})/gi;
-      let m;
-      while ((m = re.exec(html)) !== null) {
-        if (foundIds.indexOf(m[1]) === -1) foundIds.push(m[1]);
-      }
-    }
-
-    let added = 0;
-    if (foundIds.length) added = addManualAttemptIds(foundIds.join(','));
-    const parts = [];
-    if (foundSesskey) parts.push('พบ sesskey');
-    if (foundCmid) parts.push('พบ Quiz ID ' + foundCmid);
-    if (foundIds.length) parts.push('ดึง Attempt ID ได้ ' + foundIds.length + ' รายการ (เพิ่มใหม่ ' + added + ')');
-    if (parts.length) {
-      showStatus(parts.join(' · '), 'ok');
-    } else {
-      showStatus('ไม่พบ sesskey หรือ attemptid[] ในข้อความที่วาง', 'err');
-    }
-  }
-
-  function submitMoodleDeleteForm(quizId, sesskey, attemptIds) {
-    // Strict allowlist: always post only to hardcoded Moodle report.php over a new tab
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = MOODLE_REPORT_URL;
-    form.target = 'utl_moodle_window';
-    form.style.display = 'none';
-
-    const addField = (name, val) => {
-      const inp = document.createElement('input');
-      inp.type = 'hidden';
-      inp.name = name;
-      inp.value = String(val);
-      form.appendChild(inp);
-    };
-
-    const ini = getReportInitials();
-    addField('id', quizId);
-    addField('mode', 'overview');
-    addField('attempts', 'enrolled_with');
-    addField('onlygraded', '0');
-    addField('onlyregraded', '0');
-    addField('tifirst', ini.first);
-    addField('tilast', ini.last);
-    addField('sesskey', sesskey);
-    addField('delete', '1');
-    attemptIds.forEach((aid) => addField('attemptid[]', aid));
-
-    document.body.appendChild(form);
-    form.submit();
-    document.body.removeChild(form);
-  }
-
-  async function saveCleanLog(mode, attemptIds) {
-    if (!state.canEdit || !getAuthToken()) {
-      showStatus('กรุณาเข้าสู่ระบบ Certification System 2.0 ก่อนบันทึก Log', 'err');
-      openAuthModal();
-      return false;
-    }
-    const en = String(el('empEnInput').value || state.ctx.en || '').trim().toUpperCase();
-    const quizId = extractQuizId(el('quizIdInput').value);
-    const courseCode = normCode(el('courseCodeInput').value) || state.activeCodeFilter;
-    const note = String(el('deleteNoteInput').value || '').trim();
-
-    try {
-      const res = await apiCall('exam_attempt_clean_log', {
-        method: 'POST',
-        body: {
-          en,
-          uid: state.ctx.uid,
-          user: state.ctx.user,
-          certify: state.ctx.certify || state.ctx.block,
-          courseCode,
-          quizId,
-          attemptIds,
-          mode,
-          note
-        }
-      });
-      state.sessionLogs.unshift({
-        time: new Date().toLocaleTimeString('th-TH'),
-        en: en || '-',
-        courseCode: courseCode || '-',
-        quizId: quizId || '-',
-        count: attemptIds.length,
-        attemptIds: attemptIds.join(', '),
-        mode,
-        by: (state.currentUser && state.currentUser.username) || '-'
-      });
-      renderSessionLogs();
-      showStatus('บันทึก Log การลบข้อสอบไปยัง Certification System 2.0 เรียบร้อยแล้ว', 'ok');
-      return !!res;
-    } catch (err) {
-      showStatus('บันทึก Log ไม่สำเร็จ: ' + (err && err.message ? err.message : 'เกิดข้อผิดพลาด'), 'err');
-      return false;
-    }
-  }
-
-  function renderSessionLogs() {
-    const box = el('sessionLogList');
-    if (!state.sessionLogs.length) {
-      box.innerHTML = '<div class="field-hint">ยังไม่มีการบันทึก Log ในเซสชันนี้</div>';
-      return;
-    }
-    box.innerHTML = state.sessionLogs.map((l) => {
-      return '<div class="log-item">' +
-        '<div><strong class="mono">' + esc(l.time) + '</strong> · EN <b class="mono">' + esc(l.en) + '</b> · วิชา <b class="mono">' + esc(l.courseCode) + '</b> · Quiz ID <b class="mono">' + esc(l.quizId) + '</b> · จำนวน <b>' + esc(l.count) + '</b> รายการ' +
-        (l.attemptIds ? ' (<span class="mono">' + esc(l.attemptIds) + '</span>)' : '') +
-        '</div>' +
-        '<span class="badge ok">บันทึกแล้ว · ' + esc(l.by) + '</span>' +
-      '</div>';
-    }).join('');
-  }
-
-  function openConfirmModal() {
-    if (!state.canEdit) {
-      showStatus('บัญชีปัจจุบันอยู่ในโหมดดูอย่างเดียว ไม่สามารถส่งคำสั่งลบได้', 'err');
-      return;
-    }
-    const quizId = extractQuizId(el('quizIdInput').value);
-    const sesskey = String(el('sesskeyInput').value || '').trim();
-    const selectedRows = state.rows.filter((r) => state.selectedKeys.has(r.key));
-    const attemptIds = Array.from(new Set(
-      selectedRows.map((r) => String(r.attemptId || '').trim()).filter((x) => /^\d{1,12}$/.test(x))
-    ));
-
-    if (!quizId) {
-      showStatus('กรุณากรอก Quiz Module ID (ตัวเลข cmid จากหน้า report.php?id=...) ก่อนลบ', 'err');
-      el('quizIdInput').focus();
-      return;
-    }
-    if (!sesskey) {
-      showStatus('กรุณากรอก Moodle sesskey จากแท็บที่ล็อกอินไว้แล้วก่อนส่งคำสั่งลบ', 'err');
-      el('sesskeyInput').focus();
-      return;
-    }
-    if (!attemptIds.length) {
-      showStatus('กรุณาระบุเลข Moodle Attempt ID ในแถวที่เลือกอย่างน้อย 1 รายการ', 'err');
-      return;
-    }
-
-    el('quizIdInput').value = quizId;
-    const en = String(el('empEnInput').value || state.ctx.en || '-').trim().toUpperCase();
-    el('confirmSummaryBox').innerHTML =
-      '<div><b>พนักงาน (EN):</b> <span class="mono">' + esc(en) + '</span></div>' +
-      '<div><b>Quiz Module ID:</b> <span class="mono">' + esc(quizId) + '</span></div>' +
-      '<div><b>จำนวนที่จะส่งลบ:</b> ' + esc(attemptIds.length) + ' รายการ</div>' +
-      '<div><b>Attempt IDs:</b> <span class="mono">' + esc(attemptIds.join(', ')) + '</span></div>';
-
-    el('confirmModal').dataset.quizId = quizId;
-    el('confirmModal').dataset.sesskey = sesskey;
-    el('confirmModal').dataset.attemptIds = attemptIds.join(',');
-    el('confirmModal').classList.add('open');
-  }
-
-  function closeConfirmModal() {
-    el('confirmModal').classList.remove('open');
-  }
-
   function openAuthModal() {
     el('authErrText').style.display = 'none';
     el('authModal').classList.add('open');
@@ -1114,7 +800,6 @@
       updateCourseHintAndLink(code);
       renderHeaderContextChipsOnly();
       syncQuizReportLink();
-      renderTable();
     });
     el('courseCodeInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
@@ -1135,7 +820,7 @@
           return;
         }
         syncQuizReportLink();
-        showStatus('กำลังเปิดหน้าลบข้อสอบใน Moodle (พร้อมกรองชื่อ/สกุลและติ๊กเลือกข้อสอบอัตโนมัติ)...', 'ok');
+        showStatus('กำลังเปิดหน้าลบข้อสอบใน Moodle (กรองชื่อ/สกุล + สแกนทุกหน้าพร้อมกัน + ติ๊กเลือกข้อสอบอัตโนมัติ)...', 'ok');
       });
     }
 
@@ -1160,7 +845,6 @@
         tiFirstEl.dataset.userEdited = '1';
         tiFirstEl.value = sanitizeInitial(tiFirstEl.value);
         syncQuizReportLink();
-        renderTable();
       });
     }
     if (tiLastEl) {
@@ -1168,7 +852,6 @@
         tiLastEl.dataset.userEdited = '1';
         tiLastEl.value = sanitizeInitial(tiLastEl.value);
         syncQuizReportLink();
-        renderTable();
       });
     }
     const clearInitialsBtn = el('clearInitialsBtn');
@@ -1177,7 +860,6 @@
         if (tiFirstEl) { tiFirstEl.value = ''; tiFirstEl.dataset.userEdited = '1'; }
         if (tiLastEl) { tiLastEl.value = ''; tiLastEl.dataset.userEdited = '1'; }
         syncQuizReportLink();
-        renderTable();
       });
     }
 
@@ -1190,7 +872,6 @@
       if (tiLastEl) delete tiLastEl.dataset.userEdited;
       renderEmployeeStripOnly();
       syncQuizReportLink();
-      renderTable();
       if (enLookupTimer) window.clearTimeout(enLookupTimer);
       if (nextEn.length >= 4) {
         enLookupTimer = window.setTimeout(() => {
@@ -1219,7 +900,7 @@
       const quizId = extractQuizId(el('quizIdInput').value);
       if (!quizId) {
         e.preventDefault();
-        showStatus('กรุณากรอก Quiz Module ID (เช่น 12345) ก่อนเปิดหน้า Quiz Report', 'err');
+        showStatus('กรุณากรอก Quiz Module ID (เช่น 65204) ก่อนเปิดหน้า Quiz Report', 'err');
         el('quizIdInput').focus();
         return;
       }
@@ -1227,75 +908,8 @@
       syncQuizReportLink();
     });
 
-    el('addManualAttemptsBtn').addEventListener('click', () => {
-      const added = addManualAttemptIds(el('manualAttemptInput').value);
-      if (added > 0) {
-        el('manualAttemptInput').value = '';
-        showStatus('เพิ่ม Attempt ID ใหม่ลงตารางแล้ว ' + added + ' รายการ', 'ok');
-      }
-    });
-
-    el('parseReportHtmlBtn').addEventListener('click', () => {
-      parseMoodleReportHtml(el('pasteReportHtmlInput').value);
-    });
-
-    el('tableSearchInput').addEventListener('input', () => {
-      state.search = el('tableSearchInput').value;
-      renderTable();
-    });
-
-    el('masterCheckbox').addEventListener('change', () => {
-      const filtered = getFilteredRows();
-      if (el('masterCheckbox').checked) {
-        filtered.forEach((r) => state.selectedKeys.add(r.key));
-      } else {
-        filtered.forEach((r) => state.selectedKeys.delete(r.key));
-      }
-      renderTable();
-    });
-
-    el('selectAllFilteredBtn').addEventListener('click', () => {
-      getFilteredRows().forEach((r) => state.selectedKeys.add(r.key));
-      renderTable();
-    });
-
-    el('clearSelectionBtn').addEventListener('click', () => {
-      state.selectedKeys.clear();
-      renderTable();
-    });
-
-    el('openDeleteConfirmBtn').addEventListener('click', openConfirmModal);
-    el('confirmCloseBtn').addEventListener('click', closeConfirmModal);
-    el('confirmCancelBtn').addEventListener('click', closeConfirmModal);
-
-    el('confirmExecuteBtn').addEventListener('click', async () => {
-      const modal = el('confirmModal');
-      const quizId = modal.dataset.quizId || '';
-      const sesskey = modal.dataset.sesskey || '';
-      const attemptIds = (modal.dataset.attemptIds || '').split(',').filter((x) => /^\d{1,12}$/.test(x));
-      if (!quizId || !sesskey || !attemptIds.length) {
-        closeConfirmModal();
-        return;
-      }
-      submitMoodleDeleteForm(quizId, sesskey, attemptIds);
-      closeConfirmModal();
-      showStatus('ส่งฟอร์มลบข้อสอบ (' + attemptIds.length + ' รายการ) ไปที่แท็บ Moodle แล้ว กรุณาตรวจสอบผลในแท็บ Moodle', 'ok');
-      if (el('autoSaveLogCheck').checked) {
-        await saveCleanLog('moodle_form_submit', attemptIds);
-      }
-    });
-
-    el('saveLogOnlyBtn').addEventListener('click', async () => {
-      const selectedRows = state.rows.filter((r) => state.selectedKeys.has(r.key));
-      const attemptIds = Array.from(new Set(
-        selectedRows.map((r) => String(r.attemptId || '').trim() || (r.code + ':' + r.date)).filter(Boolean)
-      ));
-      await saveCleanLog('manual_log', attemptIds);
-    });
-
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        closeConfirmModal();
         closeAuthModal();
       }
     });
@@ -1312,48 +926,11 @@
       el('quizIdInput').value = state.ctx.quizId;
       if (state.ctx.incomingCode) saveQuizCmidMapping(state.ctx.incomingCode, state.ctx.quizId);
     }
-    if (state.ctx.incomingSesskey) {
-      el('sesskeyInput').value = state.ctx.incomingSesskey;
-    }
-    let importedCount = 0;
-    if (state.ctx.incomingAttemptsRaw) {
-      try {
-        const arr = JSON.parse(state.ctx.incomingAttemptsRaw);
-        if (Array.isArray(arr)) {
-          arr.forEach((it, idx) => {
-            const aid = String((it && it.attemptId) || '').trim();
-            if (!/^\d{1,12}$/.test(aid)) return;
-            const code = normCode((it && it.code) || state.ctx.incomingCode || '-');
-            const existing = state.rows.find((r) => r.attemptId === aid);
-            if (existing) {
-              state.selectedKeys.add(existing.key);
-              importedCount++;
-              return;
-            }
-            const key = 'moodle_' + aid + '_' + idx;
-            state.rows.unshift({
-              key,
-              code: code || '-',
-              title: (code && state.titles[code]) ? String(state.titles[code]) : '',
-              quiz: 'Attempt #' + aid,
-              attemptId: aid,
-              date: String((it && it.date) || '').trim() || 'จาก Moodle Report',
-              grade: String((it && it.grade) || '').trim() || '-',
-              status: 'unknown',
-              source: 'moodle'
-            });
-            state.selectedKeys.add(key);
-            importedCount++;
-          });
-        }
-      } catch (_e) {}
-    }
-    // Strip sensitive sesskey from address bar hash immediately after hydrating memory
     try {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     } catch (_e) {}
     syncQuizReportLink();
-    showStatus('รับข้อมูลจาก Moodle อัตโนมัติแล้ว (Quiz ID: ' + (state.ctx.quizId || '-') + (state.ctx.incomingSesskey ? ' · ได้ sesskey แล้ว' : '') + ' · ' + importedCount + ' รายการ)', 'ok');
+    showStatus('บันทึก Quiz ID ของวิชา ' + (state.ctx.incomingCode || '-') + ' (' + (state.ctx.quizId || '-') + ') ไว้เรียบร้อยแล้ว — สามารถเลือกรายการถัดไปได้ทันที', 'ok');
   }
 
   function applyMoodleLoggedNotice() {
@@ -1375,8 +952,6 @@
     applyIncomingCleanerResult();
     applyMoodleLoggedNotice();
     renderHeaderContextChipsOnly();
-    renderTable();
-    renderSessionLogs();
     bindEvents();
     void loadCurrentUser();
   }

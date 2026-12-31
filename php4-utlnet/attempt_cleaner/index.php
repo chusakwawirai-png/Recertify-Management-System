@@ -334,7 +334,7 @@ tbody tr.is-selected { background: var(--rose-soft); }
       </a>
       <div>
         <div class="brand-title">UTL e-Learning · ลบประวัติการสอบ (Attempt Cleaner)</div>
-        <div class="brand-sub">ส่งคำสั่งลบผ่านแท็บ Moodle ที่ล็อกอินไว้แล้ว และบันทึก Log กลับ Certification System 2.0</div>
+        <div class="brand-sub">กรอกรหัสวิชาและ EN พนักงาน เพื่อพาไปหน้าลบข้อสอบใน Moodle อัตโนมัติ (ตรวจจับรายชื่อทุกหน้าพร้อมกัน)</div>
       </div>
     </div>
     <div id="header-actions" class="header-actions">
@@ -354,13 +354,13 @@ tbody tr.is-selected { background: var(--rose-soft); }
 
   <div id="viewerNotice" class="notice-bar" style="display:none;">
     <div>
-      <strong>โหมดดูอย่างเดียว:</strong> กรุณาเข้าสู่ระบบ <b>Certification System 2.0</b> (ปุ่มมุมขวาบน) ด้วยบัญชีที่มีสิทธิ์แก้ไข (User / Editor / Admin) เพื่อเปิดใช้งานการลบข้อสอบและบันทึก Log
+      <strong>โหมดดูอย่างเดียว:</strong> กรุณาเข้าสู่ระบบ <b>Certification System 2.0</b> (ปุ่มมุมขวาบน) ด้วยบัญชีที่มีสิทธิ์แก้ไข (User / Editor / Admin) เพื่อค้นหาข้อมูลพนักงานจากฐานข้อมูลและใช้งานเต็มรูปแบบ
     </div>
   </div>
 
   <div id="mixedContentNotice" class="notice-bar" style="display:none;">
     <div>
-      <strong>ข้อควรระวัง Mixed Content:</strong> หน้านี้เปิดผ่าน <code>HTTPS</code> แต่ Moodle ทำงานบน <code>HTTP (http://th1srelearning/moodle)</code> เบราว์เซอร์อาจแจ้งเตือนเมื่อส่งฟอร์มข้ามโปรโตคอล แนะนำให้เปิดหน้านี้ผ่าน <code>http://utlnet/...</code> ในเครือข่ายภายใน
+      <strong>ข้อควรระวัง Mixed Content:</strong> หน้านี้เปิดผ่าน <code>HTTPS</code> แต่ Moodle ทำงานบน <code>HTTP (http://th1srelearning/moodle)</code> แนะนำให้เปิดหน้านี้ผ่าน <code>http://utlnet/...</code> ในเครือข่ายภายใน
     </div>
   </div>
 
@@ -384,19 +384,19 @@ tbody tr.is-selected { background: var(--rose-soft); }
     <div id="codesToolbarRow" style="display:none;margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
       <label style="display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--indigo-text);cursor:pointer;">
         <input type="checkbox" id="autoJumpOnChipCheck" checked>
-        <span>⚡ คลิกชื่อวิชาด้านล่างแล้วพาไปหน้าลบใน Moodle ทันที (กรองชื่อ/สกุล + ติ๊กข้อสอบให้เลย)</span>
+        <span>⚡ คลิกชื่อวิชาด้านล่างแล้วพาไปหน้าลบใน Moodle ทันที (กรองชื่อ/สกุล + สแกนทุกหน้า + ติ๊กข้อสอบให้เลย)</span>
       </label>
-      <span class="field-hint">อัปเดต UTL Moodle Extension เป็น v2.9.0 (รัน .bat แล้วกด Reload ↻)</span>
+      <span class="field-hint">อัปเดต UTL Moodle Extension เป็น v2.10.0 (รัน .bat แล้วกด Reload ↻)</span>
     </div>
     <div id="codesChipRow" class="codes-row" style="display:none;margin-top:8px;padding-top:0;border-top:none;"></div>
   </section>
 
-  <!-- Target Quiz & Moodle Session Parameters (3-Step Streamlined Flow) -->
+  <!-- Target Quiz & Employee Parameters (3-Field Streamlined Flow) -->
   <section class="panel" aria-label="กรอกข้อมูลเพื่อไปหน้าลบข้อสอบใน Moodle">
     <div class="panel-head">
       <div>
-        <h2 class="panel-title">1. กรอกรหัสวิชาและรหัสพนักงาน เพื่อไปหน้าลบข้อสอบใน Moodle</h2>
-        <p class="panel-sub">ใส่ <b>① รหัสวิชา</b> → <b>② รหัสพนักงาน (EN)</b> → ระบบดึง <b>③ ชื่อตัวแรก / นามสกุลตัวแรก</b> ให้อัตโนมัติ แล้วกดไปหน้าลบของวิชานั้นได้เลย</p>
+        <h2 class="panel-title">กรอกรหัสวิชาและรหัสพนักงาน เพื่อไปหน้าลบข้อสอบใน Moodle</h2>
+        <p class="panel-sub">ใส่ <b>① รหัสวิชา</b> → <b>② รหัสพนักงาน (EN)</b> → ระบบดึง <b>③ ชื่อตัวแรก / นามสกุลตัวแรก</b> ให้อัตโนมัติ แล้วกดไปหน้าลบของวิชานั้นได้เลย (หากมีหลายหน้าระบบจะสแกนหาทุกหน้าพร้อมกันทีเดียว)</p>
       </div>
       <div class="btn-row">
         <a id="openCourseBtn" class="btn sm" href="#" target="utl_moodle_window" rel="noopener" style="display:none;">เปิดหน้าวิชา ↗</a>
@@ -407,14 +407,14 @@ tbody tr.is-selected { background: var(--rose-soft); }
     <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));">
       <div class="field">
         <label for="courseCodeInput">① รหัสวิชา (Course Code)</label>
-        <input type="text" id="courseCodeInput" list="courseCodeList" class="mono" placeholder="เช่น AZCL1010, HBLBS080 หรือคลิกชิปด้านบน">
+        <input type="text" id="courseCodeInput" list="courseCodeList" class="mono" placeholder="เช่น AZCL1010, AZ5S1010 หรือคลิกชิปด้านบน">
         <datalist id="courseCodeList"></datalist>
         <span class="field-hint" id="courseTitleHint">เลือกหรือพิมพ์รหัสวิชาที่ต้องการเข้าไปลบข้อสอบ</span>
       </div>
 
       <div class="field">
         <label for="empEnInput">② รหัสพนักงาน (EN พนักงาน)</label>
-        <input type="text" id="empEnInput" class="mono" placeholder="พิมพ์ EN เช่น 435866, 372642">
+        <input type="text" id="empEnInput" class="mono" placeholder="พิมพ์ EN เช่น 435866, 346230">
         <span class="field-hint" id="empLookupHint">พิมพ์ EN ระบบจะค้นหาชื่อและดึงตัวอักษรชื่อ/นามสกุลให้อัตโนมัติ</span>
       </div>
 
@@ -433,123 +433,20 @@ tbody tr.is-selected { background: var(--rose-soft); }
     </div>
 
     <details class="helper-box viewer-hidden">
-      <summary>⚙️ ตั้งค่าขั้นสูง: กำหนด Quiz Module ID (cmid) / Moodle sesskey / วาง HTML จาก Report</summary>
-      <div class="form-grid" style="margin-top:10px;">
+      <summary>⚙️ ตั้งค่าขั้นสูง: กำหนด Quiz Module ID (cmid) ด้วยตนเอง</summary>
+      <div class="form-grid" style="margin-top:10px;align-items:end;">
         <div class="field">
           <label for="quizIdInput">Quiz Module ID (cmid บน report.php?id=...)</label>
-          <input type="text" id="quizIdInput" class="mono" placeholder="เช่น 77429 หรือวางลิงก์ report.php">
-          <span class="field-hint">หากว่างไว้ ส่วนขยายจะดึงเลข Quiz ID จากหน้าวิชานั้นให้อัตโนมัติ</span>
+          <input type="text" id="quizIdInput" class="mono" placeholder="เช่น 77429, 65204 หรือวางลิงก์ report.php">
+          <span class="field-hint">หากว่างไว้ ส่วนขยายจะดึงเลข Quiz ID จากหน้าวิชานั้นให้อัตโนมัติ และจำไว้ให้ครั้งถัดไป</span>
         </div>
-        <div class="field">
-          <label for="sesskeyInput">Moodle sesskey (ใช้เฉพาะกรณีส่งฟอร์มลบจากหน้านี้โดยตรง)</label>
-          <input type="text" id="sesskeyInput" class="mono" autocomplete="off" placeholder="เช่น aBcDeFgHiJ">
-          <div class="btn-row" style="margin-top:4px;">
-            <a id="openQuizReportBtn" class="btn primary sm" href="http://th1srelearning/moodle/mod/quiz/report.php" target="utl_moodle_window" rel="noopener">เปิด Quiz Report ด้วย Quiz ID ↗</a>
-          </div>
-        </div>
-      </div>
-      <div class="form-grid" style="margin-top:10px;">
-        <div class="field">
-          <label for="manualAttemptInput">เพิ่ม Attempt ID แบบกำหนดเอง (คั่นด้วยจุลภาคหรือขึ้นบรรทัดใหม่)</label>
-          <textarea id="manualAttemptInput" rows="2" class="mono" placeholder="เช่น 45120, 45121"></textarea>
-          <div class="btn-row" style="margin-top:4px;">
-            <button type="button" id="addManualAttemptsBtn" class="btn sm">+ เพิ่มลงตาราง</button>
-          </div>
-        </div>
-        <div class="field">
-          <label for="pasteReportHtmlInput">วาง HTML จากหน้า Moodle report.php (ดึง sesskey + attemptid[] อัตโนมัติ)</label>
-          <textarea id="pasteReportHtmlInput" rows="2" placeholder="คัดลอก HTML จากหน้า Moodle Report แล้ววางที่นี่"></textarea>
-          <div class="btn-row" style="margin-top:4px;">
-            <button type="button" id="parseReportHtmlBtn" class="btn sm">ดึงค่า sesskey &amp; Attempt IDs</button>
-          </div>
+        <div class="btn-row">
+          <a id="openQuizReportBtn" class="btn primary sm" href="http://th1srelearning/moodle/mod/quiz/report.php" target="utl_moodle_window" rel="noopener">เปิด Quiz Report ด้วย Quiz ID ↗</a>
         </div>
       </div>
     </details>
   </section>
-
-  <!-- Attempt History Table -->
-  <section class="panel" aria-label="ตารางประวัติการสอบที่เลือกได้">
-    <div class="panel-head">
-      <div>
-        <h2 class="panel-title">2. รายการประวัติการสอบ <span id="tableCountBadge" class="badge">0 รายการ</span></h2>
-        <p class="panel-sub">ดึงจากแคช <code>utl_cached_exams_v1</code> และรายการที่เพิ่มเอง · ติ๊กเลือกแถวและระบุเลข Moodle Attempt ID ก่อนส่งลบ</p>
-      </div>
-      <div class="btn-row">
-        <input type="text" id="tableSearchInput" placeholder="ค้นหารหัสวิชา / ชื่อแบบทดสอบ / Attempt ID..." style="padding:6px 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);font-size:12px;min-width:220px;">
-        <button type="button" id="selectAllFilteredBtn" class="btn sm viewer-hidden">เลือกทั้งหมดที่แสดง</button>
-        <button type="button" id="clearSelectionBtn" class="btn sm viewer-hidden">ล้างการเลือก</button>
-      </div>
-    </div>
-
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th style="width:36px;"><input type="checkbox" id="masterCheckbox" aria-label="เลือกทั้งหมด"></th>
-            <th>รหัสวิชา / ชื่อวิชา</th>
-            <th>แบบทดสอบ</th>
-            <th style="width:140px;">Moodle Attempt ID</th>
-            <th>วันที่สอบ</th>
-            <th>คะแนน</th>
-            <th>สถานะ</th>
-            <th style="width:120px;">ไปหน้าลบ</th>
-          </tr>
-        </thead>
-        <tbody id="attemptsTbody">
-          <tr><td colspan="8" class="empty-cell">กำลังโหลดข้อมูลจากแคช...</td></tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="panel-head" style="margin-top:14px;margin-bottom:0;">
-      <div class="field" style="flex:1;min-width:240px;">
-        <label for="deleteNoteInput">หมายเหตุ / เหตุผลการลบ (บันทึกลง Log ของระบบ)</label>
-        <input type="text" id="deleteNoteInput" placeholder="เช่น รีเซ็ตสิทธิ์สอบใหม่ให้พนักงานตามคำขอ Supervisor">
-      </div>
-      <div class="btn-row viewer-hidden" style="align-self:flex-end;">
-        <button type="button" id="saveLogOnlyBtn" class="btn success">📝 บันทึก Log การลบกลับระบบ</button>
-        <button type="button" id="openDeleteConfirmBtn" class="btn danger">🗑️ ลบข้อสอบที่เลือกบน Moodle (<span id="selectedCountLabel">0</span>)</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- Recent Audit Logs in Session -->
-  <section class="panel" aria-label="บันทึกการลบในเซสชันนี้">
-    <div class="panel-head" style="margin-bottom:6px;">
-      <div>
-        <h2 class="panel-title">3. ประวัติการบันทึก Log ในเซสชันนี้</h2>
-        <p class="panel-sub">Log ที่บันทึกสำเร็จจะไปปรากฏในหน้า <b>Log View</b> ของ Certification System 2.0 ด้วยประเภท <code>EXAM_ATTEMPT_CLEAN</code></p>
-      </div>
-    </div>
-    <div id="sessionLogList" class="log-list">
-      <div class="field-hint">ยังไม่มีการบันทึก Log ในเซสชันนี้</div>
-    </div>
-  </section>
 </main>
-
-<!-- Confirm Delete Modal -->
-<div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
-  <div class="modal-card">
-    <div class="modal-head">
-      <h3 id="confirmModalTitle">⚠️ ยืนยันการส่งคำสั่งลบข้อสอบไปที่ Moodle</h3>
-      <button type="button" id="confirmCloseBtn" class="notice-close" aria-label="ปิด">&times;</button>
-    </div>
-    <div class="modal-body">
-      <div class="summary-box" id="confirmSummaryBox"></div>
-      <p style="margin:0;color:var(--text-2);font-size:12.5px;">
-        ระบบจะส่ง POST Form ไปที่ <code>http://th1srelearning/moodle/mod/quiz/report.php</code> ในแท็บใหม่ โดยอาศัยสิทธิ์และคุกกี้เซสชันจากแท็บ Moodle ที่คุณล็อกอินค้างไว้
-      </p>
-      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
-        <input type="checkbox" id="autoSaveLogCheck" checked>
-        <span>บันทึก Log การลบกลับไปที่ Certification System 2.0 (<code>api.php</code>) ทันทีหลังส่งฟอร์ม</span>
-      </label>
-    </div>
-    <div class="modal-foot">
-      <button type="button" id="confirmCancelBtn" class="btn">ยกเลิก</button>
-      <button type="button" id="confirmExecuteBtn" class="btn danger">ยืนยันส่งลบไปที่ Moodle ↗</button>
-    </div>
-  </div>
-</div>
 
 <!-- CS2 Auth Modal (Strictly Certification System 2.0 ONLY, never Moodle) -->
 <div id="authModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
