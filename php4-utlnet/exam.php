@@ -1173,7 +1173,7 @@ html.dark .hist-recent-tag {
           </div>
           <div class="bars-col" id="barsCol">
             <div id="sumBarsList"></div>
-            <div class="sum-rule" id="sumRule">ตัดสินจากผลสอบครั้งล่าสุด · เกณฑ์ผ่าน 100%</div>
+            <div class="sum-rule" id="sumRule">ตัดสินจากผลสอบครั้งล่าสุด (ย้อนหลัง 5 เดือน) · เกณฑ์ผ่าน 100%</div>
           </div>
         </div>
 
@@ -2079,13 +2079,23 @@ html.dark .hist-recent-tag {
     return 'general';
   }
 
+  const EXAM_LOOKBACK_MONTHS = 5;
   const RECENT_HISTORY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+  function getExamLookbackCutoffTs() {
+    const now = new Date();
+    const d = new Date(now.getFullYear(), now.getMonth() - EXAM_LOOKBACK_MONTHS, 1, now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
+    const maxDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(now.getDate(), maxDay));
+    return d.getTime();
+  }
 
   function buildRecentHistoryMap() {
     const out = {};
     const histList = (state.plan && Array.isArray(state.plan.history)) ? state.plan.history : [];
     if (!histList.length) return out;
     const now = Date.now();
+    const lookbackCutoff = getExamLookbackCutoffTs();
     histList.forEach((h) => {
       if (!h || !Array.isArray(h.courses)) return;
       const savedAt = Number(h.savedAt || 0) || 0;
@@ -2099,7 +2109,7 @@ html.dark .hist-recent-tag {
         const dateStr = String(c.displayDate || '').trim();
         if (!dateStr || dateStr === '-') return;
         const examTs = parseDateTs(dateStr);
-        if (!examTs) return;
+        if (!examTs || examTs < lookbackCutoff) return;
         const ageMs = now - examTs;
         if (ageMs > RECENT_HISTORY_WINDOW_MS || ageMs < -86400000) return;
         const prev = out[code];
@@ -2123,11 +2133,20 @@ html.dark .hist-recent-tag {
 
   function buildRows() {
     const { payload, cats } = state;
+    const lookbackCutoff = getExamLookbackCutoffTs();
     const byCode = {};
+    const allExamCodes = [];
+    const fallbackQuizTitleByCode = {};
     payload.exams.forEach((ex, idx) => {
       const c = normCode(ex.code);
+      if (!c) return;
+      allExamCodes.push(c);
+      if (!fallbackQuizTitleByCode[c] && ex.quiz) fallbackQuizTitleByCode[c] = stripCodePrefix(ex.quiz, c);
+      const ts = parseDateTs(ex.date);
+      // นับเฉพาะผลสอบย้อนหลังไม่เกิน 5 เดือน (ถ้าเก่ากว่า 5 เดือนหรือไม่มีวันที่ ให้ถือว่ายังไม่สอบ)
+      if (!ts || ts < lookbackCutoff) return;
       if (!byCode[c]) byCode[c] = [];
-      byCode[c].push({ ...ex, idx, percent: parseGrade(ex.grade), ts: parseDateTs(ex.date), isLatest: false });
+      byCode[c].push({ ...ex, idx, percent: parseGrade(ex.grade), ts, isLatest: false });
     });
 
     const recentHistByCode = buildRecentHistoryMap();
@@ -2143,7 +2162,7 @@ html.dark .hist-recent-tag {
       });
     });
 
-    const codes = Array.from(new Set([...payload.codes, ...Object.keys(byCode), ...Object.keys(planMetaByCode)]));
+    const codes = Array.from(new Set([...payload.codes, ...allExamCodes, ...Object.keys(byCode), ...Object.keys(planMetaByCode)]));
     return codes.map((code) => {
       const meta = CATALOG[code];
       const savedMeta = planMetaByCode[code] || null;
@@ -2194,7 +2213,7 @@ html.dark .hist-recent-tag {
           : (scorePercent != null && scorePercent >= PASSING_SCORE ? 'passed' : 'failed'));
 
       const category = (cats[code] === 'required' || cats[code] === 'general') ? cats[code] : defaultCat(code);
-      const title = payload.titles[code] || (meta && meta.t) || (savedMeta && savedMeta.title) || (histHit && histHit.title) || (latest && latest.quiz ? stripCodePrefix(latest.quiz, code) : '') || ('รายวิชา ' + code);
+      const title = payload.titles[code] || (meta && meta.t) || (savedMeta && savedMeta.title) || (histHit && histHit.title) || (latest && latest.quiz ? stripCodePrefix(latest.quiz, code) : '') || fallbackQuizTitleByCode[code] || ('รายวิชา ' + code);
       const courseUrl = payload.urls[code] || (savedMeta && savedMeta.url) || (histHit && histHit.url) || (meta && meta.id ? MOODLE_BASE + '/course/view.php?id=' + meta.id : '') || (MOODLE_BASE + '/course/search.php?search=' + encodeURIComponent(code));
       return {
         code, title, category, status,
@@ -2473,8 +2492,8 @@ html.dark .hist-recent-tag {
     animateRingPct(sPct);
     document.getElementById('donutSub').textContent = sPass + '/' + sTotal;
     document.getElementById('sumRule').textContent = activeBlock
-      ? ('สรุปผลเฉพาะ ' + activeBlock.label + ' · ตัดสินจากผลสอบครั้งล่าสุด · เกณฑ์ผ่าน 100%')
-      : 'ตัดสินจากผลสอบครั้งล่าสุด · เกณฑ์ผ่าน 100%';
+      ? ('สรุปผลเฉพาะ ' + activeBlock.label + ' · ตัดสินจากผลสอบครั้งล่าสุด (ย้อนหลัง 5 เดือน) · เกณฑ์ผ่าน 100%')
+      : 'ตัดสินจากผลสอบครั้งล่าสุด (ย้อนหลัง 5 เดือน) · เกณฑ์ผ่าน 100%';
 
     // Progress bars strictly follow visible Certify/Cycle blocks (fallback to built-in categories if all hidden)
     const barsListEl = document.getElementById('sumBarsList');
@@ -3677,7 +3696,7 @@ html.dark .hist-recent-tag {
     const r = state.rows.find((x) => x.code === code);
     if (!r) return;
     document.getElementById('modalTitle').textContent = r.code + ' — ' + r.title;
-    document.getElementById('modalSub').textContent = 'จำนวนการสอบทั้งหมด ' + r.attempts.length + ' ครั้ง · ตัดสินจากผลสอบครั้งล่าสุด · เกณฑ์ผ่าน 100% เท่านั้น';
+    document.getElementById('modalSub').textContent = 'จำนวนการสอบทั้งหมด ' + r.attempts.length + ' ครั้ง (ย้อนหลัง 5 เดือน) · ตัดสินจากผลสอบครั้งล่าสุด · เกณฑ์ผ่าน 100% เท่านั้น';
     const resyncHref = buildResyncUrlForCourse(r.code);
     const body = r.attempts.map((a, i) => {
       const passed = a.percent != null && a.percent >= PASSING_SCORE;

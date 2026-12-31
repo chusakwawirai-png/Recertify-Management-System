@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         UTL Moodle Login -> Exam Dashboard Redirect
 // @namespace    http://utlnet/
-// @version      2.12.0
-// @description  ดึงผลสอบครบทุกวิชา + ระบบซิงค์ข้อสอบใหม่ไม่ติดแคช + ล็อกอิน Moodle ก่อนเข้าหน้าลบข้อสอบ + สแกนทุกหน้า + เลือกเฉพาะคะแนนไม่เต็มอัตโนมัติ
+// @version      2.12.1
+// @description  ดึงผลสอบย้อนหลัง 5 เดือนครบทุกวิชา + ระบบซิงค์ข้อสอบใหม่ไม่ติดแคช + ล็อกอิน Moodle ก่อนเข้าหน้าลบข้อสอบ + สแกนทุกหน้า + เลือกเฉพาะคะแนนไม่เต็มอัตโนมัติ
 // @match        http://th1srelearning/moodle/*
 // @run-at       document-idle
 // @grant        none
@@ -34,6 +34,7 @@
   const STALE_CACHE_MS = 12 * 60 * 60 * 1000;
   const EMPTY_ATTEMPTS_TTL_MS = 2 * 60 * 1000;
   const EMPTY_QUIZ_TTL_MS = 30 * 60 * 1000;
+  const EXAM_LOOKBACK_MONTHS = 5;
   const MAX_HASH_LENGTH = 180000;
   const MAX_CONCURRENCY = 4;
   const MAX_SIMPLE_QUIZ_CACHE = 3;
@@ -971,22 +972,36 @@
     return { exams: results, ok: !hadError };
   }
 
+  function getExamLookbackCutoffTs() {
+    const now = new Date();
+    const d = new Date(now.getFullYear(), now.getMonth() - EXAM_LOOKBACK_MONTHS, 1, now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
+    const maxDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(now.getDate(), maxDay));
+    return d.getTime();
+  }
+
+  function isWithinExamLookback(ex, cutoffTs) {
+    if (!ex) return false;
+    const ts = parseAttemptDateTs(ex.date);
+    return ts > 0 && ts >= (cutoffTs || getExamLookbackCutoffTs());
+  }
+
   async function fetchCourseExams(course, overviewGrades, quizMapCache, forceFresh) {
     const codeKey = normCode(course.code);
     const ids = Array.isArray(course.ids) && course.ids.length > 0 ? course.ids : (course.id ? [String(course.id)] : []);
+    const cutoffTs = getExamLookbackCutoffTs();
     const allResults = [];
     let allOk = true;
 
     for (let i = 0; i < ids.length; i++) {
       const res = await fetchSingleCourseIdExams(codeKey, course.title, ids[i], overviewGrades, quizMapCache, forceFresh);
       if (!res.ok) allOk = false;
-      res.exams.forEach((ex) => allResults.push(ex));
+      res.exams.forEach((ex) => {
+        if (isWithinExamLookback(ex, cutoffTs)) allResults.push(ex);
+      });
     }
 
-    // ถ้าไม่มี attempt จากหน้า quiz / user grade report เลย แต่มีคะแนนรวมในหน้า overview ให้ใช้คะแนนนั้นแทน
-    if (allResults.length === 0 && overviewGrades.has(codeKey)) {
-      allResults.push(overviewGrades.get(codeKey));
-    }
+    // ไม่ดึง overviewGrades ที่ไม่มีวันที่มาทดแทน เพื่อไม่ให้คะแนนเก่าเกิน 5 เดือนแสดงผลแทน "ยังไม่สอบ"
     return { exams: allResults, ok: allOk };
   }
 
@@ -1024,10 +1039,12 @@
       params.set('courses', JSON.stringify(compactCourses));
     }
 
-    // Deduplicate exams and keep newest attempts per course so latest results are never truncated out
+    // Deduplicate exams and keep only attempts within the last 5 months so latest results are never truncated out
+    const cutoffTs = getExamLookbackCutoffTs();
     const seen = new Set();
     const dedupExams = [];
     exams.forEach((ex) => {
+      if (!isWithinExamLookback(ex, cutoffTs)) return;
       const k = `${normCode(ex.code)}|${cleanText(ex.quiz)}|${cleanText(ex.date)}|${cleanText(ex.grade)}`;
       if (seen.has(k)) return;
       seen.add(k);
@@ -1526,23 +1543,16 @@
         });
       }
 
-      // เติมผลสอบจากแคชสำหรับวิชาที่ไม่ได้ดึงซ้ำรอบนี้ (ไม่ตกหล่นวิชาใดเลย)
+      // เติมผลสอบจากแคชสำหรับวิชาที่ไม่ได้ดึงซ้ำรอบนี้ (เฉพาะย้อนหลังไม่เกิน 5 เดือน)
+      const lookbackCutoff = getExamLookbackCutoffTs();
       courses.forEach((c) => {
         const code = normCode(c.code);
         if (fetchedCodes.has(code)) return;
         const cachedAtts = fullCache.attempts[code];
         if (Array.isArray(cachedAtts) && cachedAtts.length > 0) {
-          cachedAtts.forEach((x) => allExams.push(x));
-        } else if (overviewGrades.has(code)) {
-          allExams.push(overviewGrades.get(code));
-        }
-      });
-
-      // เติม overview เผื่อมีรหัสวิชาอื่นที่ไม่อยู่ใน courseMap
-      const seenCodeInAll = new Set(allExams.map((x) => normCode(x.code)));
-      overviewGrades.forEach((v, k) => {
-        if (!seenCodeInAll.has(normCode(k))) {
-          allExams.push(v);
+          cachedAtts.forEach((x) => {
+            if (isWithinExamLookback(x, lookbackCutoff)) allExams.push(x);
+          });
         }
       });
 
@@ -1566,7 +1576,7 @@
       overlay.remove();
       const courses = Array.from(courseMap.values());
       const fallbackEn = profileEn || hintEn;
-      location.replace(buildDestinationUrl(info.uid, fallbackEn, resolvedUser, courses, Array.from(overviewGrades.values()), {
+      location.replace(buildDestinationUrl(info.uid, fallbackEn, resolvedUser, courses, [], {
         syncMode: 'full',
         forceFresh,
       }));
