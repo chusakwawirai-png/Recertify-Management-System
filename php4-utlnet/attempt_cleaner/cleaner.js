@@ -203,6 +203,7 @@
     urls: loadJson(K_URLS, {}),
     quizCmidMap: Object.assign({}, DEFAULT_QUIZ_CMID_MAP, loadJson(K_QUIZ_CMID_CACHE, {})),
     companyEmp: null,
+    empLookupLoading: false,
     rows: [],
     selectedKeys: new Set(),
     activeCodeFilter: '',
@@ -333,22 +334,20 @@
     if (state.currentUser) {
       if (authBtn) {
         authBtn.textContent = 'ออกจากระบบ (' + state.currentUser.username + ')';
-        authBtn.className = 'hdr-btn auth-out';
+        authBtn.className = 'btn sm';
       }
       if (roleBadge) {
         const roleLabel = state.currentUser.role === 'admin' ? 'Admin' : (state.currentUser.role === 'editor' ? 'Editor' : (state.currentUser.role === 'user' ? 'User' : 'Viewer'));
         roleBadge.textContent = roleLabel + ': ' + state.currentUser.username;
-        roleBadge.className = 'badge ' + (state.canEdit ? 'ok' : 'warn');
       }
       if (viewerNotice) viewerNotice.style.display = state.canEdit ? 'none' : 'flex';
     } else {
       if (authBtn) {
         authBtn.textContent = 'เข้าสู่ระบบ CS2';
-        authBtn.className = 'hdr-btn auth-in';
+        authBtn.className = 'btn sm primary';
       }
       if (roleBadge) {
         roleBadge.textContent = 'ดูอย่างเดียว';
-        roleBadge.className = 'badge warn';
       }
       if (viewerNotice) viewerNotice.style.display = 'flex';
     }
@@ -377,17 +376,51 @@
     }
   }
 
+  function pulseInput(node) {
+    if (!node) return;
+    node.classList.remove('just-filled');
+    void node.offsetWidth;
+    node.classList.add('just-filled');
+  }
+
+  function updateStepperStates() {
+    const codeVal = normCode(el('courseCodeInput') ? el('courseCodeInput').value : state.activeCodeFilter);
+    const enVal = String(el('empEnInput') ? el('empEnInput').value : state.ctx.en || '').trim();
+    const ini = getReportInitials();
+
+    const s1Done = Boolean(codeVal);
+    const s2Done = Boolean(enVal.length >= 4 || (state.companyEmp && state.companyEmp.en));
+    const s3Done = Boolean(ini.first || ini.last);
+
+    const setStep = (rowId, nodeId, num, done) => {
+      const row = el(rowId);
+      const node = el(nodeId);
+      if (row) row.classList.toggle('is-done', done);
+      if (node) node.textContent = done ? '✓' : String(num);
+    };
+    setStep('stepRow1', 'stepNode1', 1, s1Done);
+    setStep('stepRow2', 'stepNode2', 2, s2Done);
+    setStep('stepRow3', 'stepNode3', 3, s3Done);
+  }
+
   async function lookupCompanyEmpForInitials(forceOverrideInitials) {
     const en = String(state.ctx.en || '').trim().toUpperCase();
     const hintEl = el('empLookupHint');
     if (!en) {
-      if (hintEl) hintEl.textContent = 'พิมพ์ EN ระบบจะค้นหาชื่อและดึงตัวอักษรชื่อ/นามสกุลให้อัตโนมัติ';
+      state.empLookupLoading = false;
+      if (hintEl) {
+        hintEl.className = 'field-hint';
+        hintEl.textContent = 'พิมพ์ EN ระบบจะค้นหาข้อมูลพนักงานและดึงชื่อ/นามสกุลให้อัตโนมัติ';
+      }
+      renderEmployeeStripOnly();
+      updateStepperStates();
       return;
     }
 
     const seq = ++enLookupSeq;
     const applyFoundEmp = (emp, sourceLabel) => {
       state.companyEmp = emp;
+      state.empLookupLoading = false;
       if (emp && emp.name && !looksLikeCourse(emp.name)) {
         state.ctx.user = String(emp.name).trim();
       }
@@ -395,14 +428,23 @@
       const tiFirstEl = el('tiFirstInput');
       const tiLastEl = el('tiLastInput');
       if (forceOverrideInitials || (tiFirstEl && !tiFirstEl.dataset.userEdited)) {
-        if (tiFirstEl) { tiFirstEl.value = detected.first; delete tiFirstEl.dataset.userEdited; }
+        if (tiFirstEl) {
+          tiFirstEl.value = detected.first;
+          delete tiFirstEl.dataset.userEdited;
+          if (detected.first) pulseInput(tiFirstEl);
+        }
       }
       if (forceOverrideInitials || (tiLastEl && !tiLastEl.dataset.userEdited)) {
-        if (tiLastEl) { tiLastEl.value = detected.last; delete tiLastEl.dataset.userEdited; }
+        if (tiLastEl) {
+          tiLastEl.value = detected.last;
+          delete tiLastEl.dataset.userEdited;
+          if (detected.last) pulseInput(tiLastEl);
+        }
       }
       if (hintEl) {
         const thai = emp && emp.thaiName ? (' (' + emp.thaiName + ')') : '';
-        hintEl.textContent = '✓ พบพนักงาน: ' + (state.ctx.user || en) + thai + (detected.first || detected.last ? (' → ชื่อ ' + (detected.first || '-') + ' / สกุล ' + (detected.last || '-')) : '') + (sourceLabel ? ' [' + sourceLabel + ']' : '');
+        hintEl.className = 'field-hint is-ok';
+        hintEl.textContent = 'พบพนักงาน: ' + (state.ctx.user || en) + thai + (detected.first || detected.last ? (' → ชื่อ ' + (detected.first || '-') + ' / สกุล ' + (detected.last || '-')) : '') + (sourceLabel ? ' · ' + sourceLabel : '');
       }
       renderEmployeeStripOnly();
       syncQuizReportLink();
@@ -410,32 +452,48 @@
 
     // 1. Instant local cache check (utl_company_emp_cache_v1 + utl_cached_profiles_v1)
     const ceCache = loadJson(K_CE_CACHE, {});
-    if (ceCache[en] && ceCache[en].data && ceCache[en].data.name) {
-      applyFoundEmp(ceCache[en].data, 'แคช');
+    const cachedCe = (ceCache[en] && ceCache[en].data && ceCache[en].data.name) ? ceCache[en].data : null;
+    const hasRichDetails = Boolean(cachedCe && (cachedCe.dept || cachedCe.position || cachedCe.doh || cachedCe.supervisor));
+    if (cachedCe && hasRichDetails) {
+      applyFoundEmp(cachedCe, 'แคช');
       return;
     }
-    const profiles = loadJson(K_PROFILES, {});
-    const profKey = Object.keys(profiles).find((u) => profiles[u] && String(profiles[u].en || '').trim().toUpperCase() === en);
-    if (profKey && profiles[profKey].user && !looksLikeCourse(profiles[profKey].user)) {
-      if (!state.ctx.uid) state.ctx.uid = profKey;
-      applyFoundEmp({ en, name: profiles[profKey].user }, 'โปรไฟล์');
-      return;
+    if (cachedCe) {
+      applyFoundEmp(cachedCe, 'แคช');
+    } else {
+      const profiles = loadJson(K_PROFILES, {});
+      const profKey = Object.keys(profiles).find((u) => profiles[u] && String(profiles[u].en || '').trim().toUpperCase() === en);
+      if (profKey && profiles[profKey].user && !looksLikeCourse(profiles[profKey].user)) {
+        if (!state.ctx.uid) state.ctx.uid = profKey;
+        applyFoundEmp({ en, name: profiles[profKey].user }, 'โปรไฟล์');
+        if (!getAuthToken()) return;
+      }
     }
 
     // 2. Live lookup via company_employees_api.php (when authenticated)
     if (!getAuthToken()) {
-      if (forceOverrideInitials) {
+      state.empLookupLoading = false;
+      if (forceOverrideInitials && !cachedCe) {
         const tiFirstEl = el('tiFirstInput');
         const tiLastEl = el('tiLastInput');
         if (tiFirstEl) tiFirstEl.value = '';
         if (tiLastEl) tiLastEl.value = '';
       }
-      if (hintEl) hintEl.textContent = 'ยังไม่ได้เข้าสู่ระบบ CS2 (ไม่สามารถค้นหาชื่ออัตโนมัติจาก EN ใหม่ได้ — กรุณากรอกชื่อ/สกุลเอง หรือเข้าสู่ระบบมุมขวาบน)';
+      if (hintEl && !cachedCe) {
+        hintEl.className = 'field-hint is-warn';
+        hintEl.textContent = 'ยังไม่ได้เข้าสู่ระบบ CS2 — กรอกตัวอักษรชื่อ/สกุลในขั้นตอนที่ 3 หรือกดเข้าสู่ระบบด้านบน';
+      }
+      renderEmployeeStripOnly();
       syncQuizReportLink();
       return;
     }
 
-    if (hintEl) hintEl.textContent = 'กำลังค้นหาชื่อพนักงาน EN ' + en + '...';
+    state.empLookupLoading = true;
+    renderEmployeeStripOnly();
+    if (hintEl && !cachedCe) {
+      hintEl.className = 'field-hint';
+      hintEl.textContent = 'กำลังค้นหาข้อมูลพนักงาน EN ' + en + '...';
+    }
     try {
       const data = await apiCall('company_lookup', { query: 'en=' + encodeURIComponent(en) });
       if (seq !== enLookupSeq) return;
@@ -448,21 +506,32 @@
         } catch (_e) {}
         applyFoundEmp(emp, 'ฐานข้อมูลพนักงาน');
       } else {
-        state.companyEmp = null;
-        state.ctx.user = '';
-        if (forceOverrideInitials) {
-          const tiFirstEl = el('tiFirstInput');
-          const tiLastEl = el('tiLastInput');
-          if (tiFirstEl) tiFirstEl.value = '';
-          if (tiLastEl) tiLastEl.value = '';
+        state.empLookupLoading = false;
+        if (!cachedCe) {
+          state.companyEmp = null;
+          state.ctx.user = '';
+          if (forceOverrideInitials) {
+            const tiFirstEl = el('tiFirstInput');
+            const tiLastEl = el('tiLastInput');
+            if (tiFirstEl) tiFirstEl.value = '';
+            if (tiLastEl) tiLastEl.value = '';
+          }
+          if (hintEl) {
+            hintEl.className = 'field-hint is-warn';
+            hintEl.textContent = 'ไม่พบข้อมูล EN ' + en + ' ในระบบพนักงาน — พิมพ์ตัวอักษรชื่อ/สกุลเองในขั้นตอนที่ 3 ได้';
+          }
         }
-        if (hintEl) hintEl.textContent = 'ไม่พบข้อมูล EN ' + en + ' ในระบบพนักงาน — สามารถพิมพ์ตัวอักษรชื่อ/นามสกุลเองในช่อง ③ ได้';
         renderEmployeeStripOnly();
         syncQuizReportLink();
       }
     } catch (_e) {
       if (seq !== enLookupSeq) return;
-      if (hintEl) hintEl.textContent = 'ไม่สามารถเชื่อมต่อค้นหา EN ' + en + ' ได้ — กรอกตัวอักษรชื่อ/นามสกุลเองในช่อง ③ ได้';
+      state.empLookupLoading = false;
+      renderEmployeeStripOnly();
+      if (hintEl && !cachedCe) {
+        hintEl.className = 'field-hint is-warn';
+        hintEl.textContent = 'ไม่สามารถเชื่อมต่อค้นหา EN ' + en + ' ได้ — กรอกตัวอักษรชื่อ/สกุลเองในขั้นตอนที่ 3 ได้';
+      }
     }
   }
 
@@ -482,17 +551,140 @@
       loginBtn.removeAttribute('target');
     }
 
-    const displayName = (state.companyEmp && state.companyEmp.name) || state.ctx.user || 'ยังไม่ได้ระบุพนักงาน';
+    const ce = state.companyEmp;
+    const displayName = (ce && ce.name) || state.ctx.user || 'ยังไม่ได้ระบุพนักงาน';
+    const hasEmp = Boolean((ce && (ce.name || ce.en)) || state.ctx.en);
+    const profileSec = el('empProfileSection');
+    if (profileSec) profileSec.classList.toggle('has-emp', hasEmp);
+
     el('empDisplayName').textContent = displayName;
-    el('empEnLabel').textContent = state.ctx.en || '-';
+    const thaiEl = el('empThaiName');
+    if (thaiEl) {
+      if (ce && ce.thaiName) {
+        thaiEl.textContent = ce.thaiName;
+        thaiEl.style.display = '';
+      } else {
+        thaiEl.style.display = 'none';
+      }
+    }
+
+    el('empEnLabel').textContent = (ce && ce.en) || state.ctx.en || '-';
     el('empUidLabel').textContent = state.ctx.uid || '-';
 
     const deptEl = el('empDeptLabel');
-    if (state.companyEmp && (state.companyEmp.dept || state.companyEmp.position)) {
-      deptEl.textContent = [state.companyEmp.dept, state.companyEmp.position].filter(Boolean).join(' · ');
-      deptEl.style.display = '';
-    } else {
-      deptEl.style.display = 'none';
+    if (deptEl) {
+      if (ce && (ce.dept || ce.position)) {
+        deptEl.textContent = '· ' + [ce.dept, ce.position].filter(Boolean).join(' · ');
+        deptEl.style.display = '';
+      } else {
+        deptEl.style.display = 'none';
+      }
+    }
+
+    const recertLine = el('empRecertLine');
+    if (recertLine) {
+      if (ce && ce.inRecertify) {
+        const stCls = ce.certStatus === 'Expired' ? 'st-bad' : (ce.certStatus === 'Expiring Soon' ? 'st-warn' : 'st-ok');
+        const parts = [];
+        if (ce.certify) parts.push('<span>' + esc(ce.certify) + '</span>');
+        parts.push('<span class="' + stCls + '">' + esc(ce.certStatus || 'Active') + '</span>');
+        if (ce.expireDate) parts.push('<span class="mono">หมดอายุ ' + esc(ce.expireDate) + '</span>');
+        if (ce.daysLeft != null) {
+          parts.push('<span class="' + stCls + ' mono">' + esc(ce.daysLeft < 0 ? ('เกิน ' + Math.abs(ce.daysLeft) + ' วัน') : ('เหลือ ' + ce.daysLeft + ' วัน')) + '</span>');
+        }
+        recertLine.innerHTML = parts.join('<span class="meta-sep" aria-hidden="true">·</span>');
+        recertLine.style.display = 'flex';
+      } else {
+        recertLine.style.display = 'none';
+        recertLine.innerHTML = '';
+      }
+    }
+
+    const gridEl = el('empDetailsGrid');
+    const emptyEl = el('empDetailsEmpty');
+    if (gridEl && emptyEl) {
+      if (state.empLookupLoading && !(ce && (ce.dept || ce.position || ce.doh))) {
+        gridEl.innerHTML = Array(6).fill(
+          '<div class="emp-detail-item"><span class="skel-line" style="width:42%;height:9px;margin-bottom:4px;"></span><span class="skel-line" style="width:82%;"></span></div>'
+        ).join('');
+        gridEl.style.display = 'grid';
+        emptyEl.style.display = 'none';
+      } else if (ce && (ce.dept || ce.group || ce.position || ce.supervisor || ce.doh || ce.workingText || ce.ageDetail || ce.inRecertify)) {
+        const fields = [];
+        if (ce.dept) fields.push({ label: 'แผนก (Dept)', val: ce.dept });
+        if (ce.group) fields.push({ label: 'กลุ่ม (Group)', val: ce.group });
+        if (ce.position) fields.push({ label: 'ตำแหน่ง (Position)', val: ce.position });
+        if (ce.supervisor) fields.push({ label: 'หัวหน้างาน (Supervisor)', val: ce.supervisor });
+        if (ce.doh || ce.workingText) {
+          fields.push({
+            label: 'วันเริ่มงาน / อายุงาน (DOH)',
+            val: ce.doh || ce.workingText || '-',
+            sub: ce.workingDetail || (ce.doh && ce.workingText ? ce.workingText : ''),
+            mono: true
+          });
+        }
+        if (ce.ageDetail || ce.ageText) {
+          fields.push({ label: 'อายุ', val: ce.ageDetail || ce.ageText });
+        }
+
+        const certRecs = Array.isArray(ce.certRecords) ? ce.certRecords : [];
+        if (certRecs.length > 0) {
+          const siteLineList = Array.from(new Set(
+            certRecs
+              .map((cr) => [cr && cr.site, cr && cr.line].filter(Boolean).join(' / '))
+              .filter(Boolean)
+          ));
+          if (siteLineList.length > 0) {
+            fields.push({ label: 'ไซต์ / ไลน์ผลิต (Site / Line)', val: siteLineList.join(', ') });
+          }
+        }
+
+        if (ce.inRecertify) {
+          const stCls = ce.certStatus === 'Expired' ? 'st-bad' : (ce.certStatus === 'Expiring Soon' ? 'st-warn' : 'st-ok');
+          const subParts = [];
+          if (certRecs.length > 1) {
+            subParts.push(certRecs.map((cr) => (cr.certify || '-') + (cr.expireDate ? (' (' + cr.expireDate + ')') : '')).join(' · '));
+          } else {
+            if (ce.certify) subParts.push(ce.certify);
+            if (ce.expireDate) subParts.push('หมดอายุ ' + ce.expireDate);
+            if (ce.daysLeft != null) subParts.push(ce.daysLeft < 0 ? ('เกิน ' + Math.abs(ce.daysLeft) + ' วัน') : ('เหลือ ' + ce.daysLeft + ' วัน'));
+          }
+          fields.push({
+            label: 'ใบรับรอง (Recertify)',
+            val: ce.certStatus || 'Active',
+            sub: subParts.join(' · '),
+            cls: stCls,
+            wide: certRecs.length > 1
+          });
+        }
+
+        if (ce.subordinateCount > 0) {
+          fields.push({
+            label: 'ผู้ใต้บังคับบัญชา',
+            val: ce.subordinateCount + ' คน',
+            sub: ce.subordinateCertCount > 0 ? ('ในระบบ Cert ' + ce.subordinateCertCount + ' คน') : ''
+          });
+        }
+
+        gridEl.innerHTML = fields.map((f) =>
+          '<div class="emp-detail-item' + (f.wide ? ' is-wide' : '') + '" title="' + esc(f.val + (f.sub ? ' — ' + f.sub : '')) + '">' +
+            '<div class="emp-detail-label">' + esc(f.label) + '</div>' +
+            '<div class="emp-detail-val' + (f.cls ? ' ' + f.cls : '') + (f.mono ? ' mono' : '') + (f.wide ? ' wrap' : '') + '">' + esc(f.val) + '</div>' +
+            (f.sub ? '<div class="emp-detail-sub">' + esc(f.sub) + '</div>' : '') +
+          '</div>'
+        ).join('');
+        gridEl.style.display = 'grid';
+        emptyEl.style.display = 'none';
+      } else {
+        gridEl.style.display = 'none';
+        gridEl.innerHTML = '';
+        emptyEl.style.display = '';
+        emptyEl.textContent = state.ctx.en
+          ? (getAuthToken()
+            ? 'ไม่พบรายละเอียดเพิ่มเติมในฐานข้อมูล Current Employee สำหรับ EN ' + state.ctx.en
+            : 'เข้าสู่ระบบ Certification System 2.0 ด้านบนเพื่อแสดงรายละเอียดพนักงาน (แผนก ตำแหน่ง หัวหน้างาน อายุงาน)')
+          : 'กรอกรหัสพนักงาน (EN) ด้านล่างเพื่อดึงรูปถ่าย แผนก ตำแหน่ง หัวหน้างาน อายุงาน และสถานะใบรับรองอัตโนมัติ';
+      }
     }
 
     const avatarInitEl = el('empAvatarInitial');
@@ -500,10 +692,10 @@
     const fallbackInit = (displayName && displayName !== 'ยังไม่ได้ระบุพนักงาน') ? displayName.charAt(0).toUpperCase() : 'U';
     if (avatarInitEl) avatarInitEl.textContent = fallbackInit;
 
-    const empPic = state.companyEmp
-      ? safeHttpUrl(state.companyEmp.picture || state.companyEmp.photoUrl || state.companyEmp.photo)
+    const empPic = ce
+      ? safeHttpUrl(ce.picture || ce.photoUrl || ce.photo)
       : '';
-    const enForPic = String(state.ctx.en || '').trim();
+    const enForPic = String((ce && ce.en) || state.ctx.en || '').trim();
     const photoUrl = empPic || (enForPic && enForPic !== '-' && enForPic !== 'ไม่ระบุ'
       ? (HR_PHOTO_BASE + encodeURIComponent(enForPic) + '.jpg')
       : '');
@@ -541,11 +733,13 @@
     const displayName = (state.companyEmp && state.companyEmp.name) || state.ctx.user || '';
 
     const certBadge = el('certifyBadge');
-    if (state.ctx.certify || state.ctx.block) {
-      certBadge.textContent = 'บล็อค: ' + (state.ctx.certify || state.ctx.block) + (state.ctx.codes.length ? ' (' + state.ctx.codes.length + ' วิชา)' : '');
-      certBadge.style.display = 'inline-flex';
-    } else {
-      certBadge.style.display = 'none';
+    if (certBadge) {
+      if (state.ctx.certify || state.ctx.block) {
+        certBadge.textContent = '· บล็อค ' + (state.ctx.certify || state.ctx.block) + (state.ctx.codes.length ? ' (' + state.ctx.codes.length + ' วิชา)' : '');
+        certBadge.style.display = '';
+      } else {
+        certBadge.style.display = 'none';
+      }
     }
 
     el('empEnInput').value = state.ctx.en || '';
@@ -560,7 +754,8 @@
       tiLastEl.value = detected.last;
     }
     if (displayName && el('empLookupHint')) {
-      el('empLookupHint').textContent = '✓ ' + displayName + (detected.first || detected.last ? (' → ชื่อ ' + (detected.first || '-') + ' / สกุล ' + (detected.last || '-')) : '');
+      el('empLookupHint').className = 'field-hint is-ok';
+      el('empLookupHint').textContent = 'พบพนักงาน: ' + displayName + (detected.first || detected.last ? (' → ชื่อ ' + (detected.first || '-') + ' / สกุล ' + (detected.last || '-')) : '');
     }
     syncQuizReportLink();
 
@@ -726,9 +921,16 @@
       const parts = [];
       if (code) parts.push(code);
       if (enVal) parts.push('EN ' + enVal);
-      autoBtn.textContent = '🗑️ ไปหน้าลบข้อสอบ' + (parts.length ? (' · ' + parts.join(' · ')) : '') + filterTag + ' ↗';
+      const lblText = 'ไปหน้าลบข้อสอบ' + (parts.length ? (' · ' + parts.join(' · ')) : '') + filterTag + ' ↗';
+      const lblSpan = el('autoGoBtnLabel');
+      if (lblSpan) {
+        lblSpan.textContent = lblText;
+      } else {
+        autoBtn.textContent = lblText;
+      }
       autoBtn.setAttribute('href', autoUrl || MOODLE_LOGIN_URL);
     }
+    updateStepperStates();
   }
 
   function updateCourseHintAndLink(code) {
@@ -782,6 +984,7 @@
     state.ctx.uid = '';
     state.ctx.user = '';
     state.companyEmp = null;
+    state.empLookupLoading = false;
 
     const codeEl = el('courseCodeInput');
     const enEl = el('empEnInput');
@@ -796,7 +999,8 @@
     if (qEl) { qEl.value = ''; delete qEl.dataset.userEdited; }
 
     if (el('empLookupHint')) {
-      el('empLookupHint').textContent = 'พิมพ์ EN ระบบจะค้นหาชื่อและดึงตัวอักษรชื่อ/นามสกุลให้อัตโนมัติ';
+      el('empLookupHint').className = 'field-hint';
+      el('empLookupHint').textContent = 'พิมพ์ EN ระบบจะค้นหาข้อมูลพนักงานและดึงชื่อ/นามสกุลให้อัตโนมัติ';
     }
     updateCourseHintAndLink('');
     renderEmployeeStripOnly();
@@ -966,9 +1170,14 @@
           void lookupCompanyEmpForInitials(true);
         }, 220);
       } else {
+        state.empLookupLoading = false;
         if (tiFirstEl) tiFirstEl.value = '';
         if (tiLastEl) tiLastEl.value = '';
-        if (el('empLookupHint')) el('empLookupHint').textContent = 'พิมพ์ EN อย่างน้อย 4 ตัวอักษรเพื่อค้นหาชื่อและตัวอักษรชื่อ/นามสกุลอัตโนมัติ';
+        if (el('empLookupHint')) {
+          el('empLookupHint').className = 'field-hint';
+          el('empLookupHint').textContent = 'พิมพ์ EN อย่างน้อย 4 ตัวอักษรเพื่อค้นหาข้อมูลพนักงานและดึงชื่อ/นามสกุลอัตโนมัติ';
+        }
+        renderEmployeeStripOnly();
         syncQuizReportLink();
       }
     });
@@ -995,6 +1204,22 @@
       el('quizIdInput').value = quizId;
       syncQuizReportLink();
     });
+
+    const shellEl = el('consoleShell');
+    if (shellEl) {
+      let spotRaf = 0;
+      shellEl.addEventListener('pointermove', (e) => {
+        if (spotRaf) return;
+        const rect = shellEl.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        spotRaf = window.requestAnimationFrame(() => {
+          shellEl.style.setProperty('--mx', x + 'px');
+          shellEl.style.setProperty('--my', y + 'px');
+          spotRaf = 0;
+        });
+      });
+    }
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
