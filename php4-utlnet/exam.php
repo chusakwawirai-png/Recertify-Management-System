@@ -637,6 +637,35 @@ html.dark .btn.active { background: var(--indigo); border-color: var(--indigo); 
 .btn-ghost-danger { color: var(--rose-text); border-color: var(--rose-border); background: var(--rose-soft); }
 .btn-ghost-danger:hover { opacity: 0.9; }
 .btn-sm { padding: 4px 9px; font-size: 11px; }
+.tab-empty-note {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px; border-radius: var(--radius-sm);
+  background: var(--surface-2); border: 1px dashed var(--border-strong);
+  color: var(--muted); font-size: 12px; font-weight: 600;
+}
+.toolbar-right { margin-left: auto; }
+.btn-cs2-send {
+  background: linear-gradient(135deg, #059669 0%, #0d9488 100%);
+  color: #fff; border-color: #059669;
+  box-shadow: 0 3px 10px -2px rgba(5, 150, 105, 0.42);
+  font-weight: 700;
+}
+.btn-cs2-send:hover:not(:disabled) {
+  background: linear-gradient(135deg, #047857 0%, #0f766e 100%);
+  border-color: #047857; color: #fff;
+  box-shadow: 0 5px 14px -2px rgba(5, 150, 105, 0.52);
+}
+.btn-cs2-sent {
+  background: var(--emerald-soft); color: var(--emerald-text);
+  border-color: var(--emerald-border); font-weight: 700;
+}
+.btn-cs2-sent:hover:not(:disabled) {
+  background: #d1fae5; border-color: #10b981; color: #065f46;
+}
+.btn-cs2-pending {
+  background: var(--surface); color: var(--muted);
+  border-color: var(--border); font-weight: 600;
+}
 
 /* Cycle Context Bar */
 .cycle-bar {
@@ -1131,6 +1160,7 @@ html.dark .hist-recent-tag {
       <div class="tabs" id="tabsList"></div>
       <div class="right-controls">
         <span id="roleChip" class="role-label viewer-hidden">ดูอย่างเดียว</span>
+        <button id="toggleAllCertBtn" class="btn" type="button" style="display:none;" title="สลับแสดง Certify ทั้งหมดสำหรับจัดการรายวิชา">แสดง Certify ทั้งหมด</button>
         <button id="manageBlocksBtn" class="btn" type="button" style="display:none;">จัดการบล็อค</button>
         <button id="openPickerBtn" class="btn btn-primary" type="button" style="display:none;">+ จัดรายวิชา Certify</button>
         <button id="openHistoryBtn" class="btn" type="button">ประวัติรอบสอบ <span class="mono" id="histCount">0</span></button>
@@ -1159,9 +1189,12 @@ html.dark .hist-recent-tag {
         <button class="btn" data-status="failed" type="button" id="stFail">ไม่ผ่าน (0)</button>
         <button class="btn" data-status="not_taken" type="button" id="stWait">ยังไม่สอบ (0)</button>
       </div>
-      <div id="exportActionsGroup" class="toolbar-group viewer-hidden">
-        <button id="csvBtn" class="btn" type="button">Export CSV</button>
-        <button id="jsonBtn" class="btn" type="button">คัดลอก JSON</button>
+      <div class="toolbar-group toolbar-right">
+        <button id="submitCs2Btn" class="btn btn-cs2-send" type="button" style="display:none;">✓ อัปเดตการสอบเสร็จสิ้น → Certification System 2.0</button>
+        <div id="exportActionsGroup" class="toolbar-group viewer-hidden">
+          <button id="csvBtn" class="btn" type="button">Export CSV</button>
+          <button id="jsonBtn" class="btn" type="button">คัดลอก JSON</button>
+        </div>
       </div>
     </div>
 
@@ -1754,6 +1787,7 @@ html.dark .hist-recent-tag {
         exam_plan_archive_round: '/api/exam-plans/archive',
         exam_plan_history_update: '/api/exam-plans/history/update',
         exam_plan_history_delete: '/api/exam-plans/history/delete',
+        exam_submit_completed: '/api/exam-plans/submit-completed',
         company_lookup: '/api/company-employees/lookup' + (query ? '?' + query : '')
       };
       return map[name] || '/api/' + name;
@@ -1821,8 +1855,14 @@ html.dark .hist-recent-tag {
     autoSaveBusy: false,
     autoSavedSigs: {},
     histEditId: '',
-    histEditCourses: []
+    histEditCourses: [],
+    examCertRecords: [],
+    showAllCertBlocks: false,
+    cs2SubmitBusy: false,
+    cs2SubmittedSigs: {}
   };
+
+  const CERTIFY_EXPIRING_DAYS = 40;
 
   function blockById(id) {
     return (state.blocks || []).find((b) => b.id === id) || null;
@@ -1836,18 +1876,40 @@ html.dark .hist-recent-tag {
   function visibleAssignableBlocks() {
     return (state.blocks || []).filter((b) => !b.hidden && b.kind !== 'builtin_cat');
   }
-  function employeeMatchedBlocks(baseBlocks, setsByBlockId) {
-    const ce = state.companyEmp;
-    if (!ce) return baseBlocks;
-    const matched = baseBlocks.filter((b) => {
-      if (b.kind === 'certify' && b.certifyCode) {
-        if (employeeCertRecordFor(b.certifyCode)) return true;
-        const set = setsByBlockId && setsByBlockId[b.id];
-        return !!(set && set.size > 0);
+  function certRecordDaysLeft(rec) {
+    if (!rec) return null;
+    const expStr = String(rec.expireDate || '').trim();
+    if (!expStr) return null;
+    if (typeof rec.daysLeft === 'number' && !isNaN(rec.daysLeft)) return rec.daysLeft;
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(expStr);
+    let expStart;
+    if (m) {
+      expStart = new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+    } else {
+      const parsed = new Date(expStr);
+      if (isNaN(parsed.getTime())) return null;
+      expStart = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+    }
+    return Math.round((expStart.getTime() - todayStart.getTime()) / 86400000);
+  }
+  function isCertBlockExpiringWithin40Days(block) {
+    if (!block || block.kind !== 'certify' || !block.certifyCode) return false;
+    const rec = employeeCertRecordFor(block.certifyCode);
+    const d = certRecordDaysLeft(rec);
+    return d !== null && d <= CERTIFY_EXPIRING_DAYS;
+  }
+  function employeeMatchedBlocks(baseBlocks, _setsByBlockId) {
+    if (state.canEdit && state.showAllCertBlocks) {
+      return baseBlocks;
+    }
+    return baseBlocks.filter((b) => {
+      if (b.kind === 'certify') {
+        return isCertBlockExpiringWithin40Days(b);
       }
       return true;
     });
-    return matched.length > 0 ? matched : baseBlocks;
   }
   function blockCourseList(blockId) {
     return (state.plan && state.plan.active && Array.isArray(state.plan.active[blockId])) ? state.plan.active[blockId] : [];
@@ -1926,12 +1988,31 @@ html.dark .hist-recent-tag {
     return out;
   }
   function employeeCertRecordFor(certCode) {
-    const ce = state.companyEmp;
     const target = String(certCode || '').trim().toUpperCase();
-    if (!ce || !target) return null;
+    if (!target) return null;
+    if (Array.isArray(state.examCertRecords) && state.examCertRecords.length) {
+      const hits = state.examCertRecords.filter((rec) => String((rec && rec.certify) || '').trim().toUpperCase() === target);
+      if (hits.length) {
+        hits.sort((a, b) => {
+          const da = certRecordDaysLeft(a);
+          const db = certRecordDaysLeft(b);
+          return (da == null ? 999999 : da) - (db == null ? 999999 : db);
+        });
+        return hits[0];
+      }
+    }
+    const ce = state.companyEmp;
+    if (!ce) return null;
     if (Array.isArray(ce.certRecords) && ce.certRecords.length) {
-      const hit = ce.certRecords.find((rec) => String((rec && rec.certify) || '').trim().toUpperCase() === target);
-      if (hit) return hit;
+      const hits = ce.certRecords.filter((rec) => String((rec && rec.certify) || '').trim().toUpperCase() === target);
+      if (hits.length) {
+        hits.sort((a, b) => {
+          const da = certRecordDaysLeft(a);
+          const db = certRecordDaysLeft(b);
+          return (da == null ? 999999 : da) - (db == null ? 999999 : db);
+        });
+        return hits[0];
+      }
     }
     if (ce.certify && String(ce.certify).trim().toUpperCase() === target) {
       return { certify: ce.certify, expireDate: ce.expireDate || '', daysLeft: ce.daysLeft, status: ce.certStatus || 'Active', site: '', line: '' };
@@ -2391,11 +2472,12 @@ html.dark .hist-recent-tag {
     });
     document.getElementById('kpiStrip').innerHTML = kpiHtml;
 
-    // Render dynamic tabs strictly by visible Certify/blocks (fallback to "ทั้งหมด" only when every block is hidden)
+    // Render dynamic tabs strictly by visible Certify/blocks expiring within 40 days
     const tabsEl = document.getElementById('tabsList');
     let tabsHtml = '';
+    const filteredOutCertCount = visBlocksAll.filter((b) => b.kind === 'certify' && !isCertBlockExpiringWithin40Days(b)).length;
     if (visBlocks.length === 0) {
-      tabsHtml = '<button class="tab active" data-cat="all" type="button">ทั้งหมด <span class="tab-cnt mono">' + total + '</span></button>';
+      tabsHtml = '<span class="tab-empty-note">ไม่มี Certify ที่ใกล้หมดอายุภายใน 40 วัน</span>';
     } else {
       let sawBuiltin = false;
       let addedSep = false;
@@ -2411,11 +2493,31 @@ html.dark .hist-recent-tag {
           : (setsByBlockId[b.id] ? setsByBlockId[b.id].size : 0);
         const tone = blockTone(b);
         const cls = b.kind === 'builtin_cat' ? '' : (tone === '6m' ? ' cycle-6m' : (tone === '1y' ? ' cycle-1y' : (' cert-' + tone)));
-        tabsHtml += '<button class="tab' + cls + (state.catFilter === b.id ? ' active' : '') + '" data-cat="' + esc(b.id) + '" type="button">' +
+        let titleAttr = '';
+        if (b.kind === 'certify' && b.certifyCode) {
+          const rec = employeeCertRecordFor(b.certifyCode);
+          const dLeft = certRecordDaysLeft(rec);
+          if (rec && rec.expireDate) {
+            const dTxt = dLeft == null ? '' : (dLeft < 0 ? (' · เกินกำหนด ' + Math.abs(dLeft) + ' วัน') : (' · เหลือ ' + dLeft + ' วัน'));
+            titleAttr = ' title="หมดอายุ ' + esc(rec.expireDate) + esc(dTxt) + '"';
+          }
+        }
+        tabsHtml += '<button class="tab' + cls + (state.catFilter === b.id ? ' active' : '') + '" data-cat="' + esc(b.id) + '" type="button"' + titleAttr + '>' +
           esc(b.label) + ' <span class="tab-cnt mono">' + cnt + '</span></button>';
       });
     }
     tabsEl.innerHTML = tabsHtml;
+
+    const toggleAllBtn = document.getElementById('toggleAllCertBtn');
+    if (toggleAllBtn) {
+      if (state.canEdit && (filteredOutCertCount > 0 || state.showAllCertBlocks)) {
+        toggleAllBtn.style.display = '';
+        toggleAllBtn.className = state.showAllCertBlocks ? 'btn active' : 'btn';
+        toggleAllBtn.textContent = state.showAllCertBlocks ? 'เฉพาะใกล้หมดอายุ ≤40 วัน' : ('แสดง Certify ทั้งหมด (+' + filteredOutCertCount + ')');
+      } else {
+        toggleAllBtn.style.display = 'none';
+      }
+    }
 
     document.getElementById('histCount').textContent = histList.length;
     document.getElementById('resetCatBtn').style.display = Object.keys(state.cats).length ? '' : 'none';
@@ -2541,8 +2643,49 @@ html.dark .hist-recent-tag {
     }
 
     document.getElementById('stAll').textContent = 'ทั้งหมด (' + byCat.length + ')';
-    document.getElementById('stPass').textContent = 'สอบผ่านแล้ว (' + byCat.filter((r) => r.status === 'passed').length + ')';
-    document.getElementById('stFail').textContent = 'ไม่ผ่าน (' + byCat.filter((r) => r.status === 'failed').length + ')';
+    document.getElementById('stPass').textContent = 'สอบผ่านแล้ว (' + sPass + ')';
+    document.getElementById('stFail').textContent = 'ไม่ผ่าน (' + sFail + ')';
+
+    const submitCs2Btn = document.getElementById('submitCs2Btn');
+    if (submitCs2Btn) {
+      if (isCycleTab && activeBlock) {
+        submitCs2Btn.style.display = '';
+        const allPassed = sTotal > 0 && sPass === sTotal && sFail === 0 && sWait === 0;
+        const mId = empIdentity();
+        const sig = allPassed ? computeAutoHistorySignature(activeBlock.id, byCat) : '';
+        const subKey = (mId.en || '') + '|' + activeBlock.id + '|' + sig;
+        const alreadySent = allPassed && (
+          !!state.cs2SubmittedSigs[subKey] ||
+          histList.some((h) => h && h.cycle === activeBlock.id && h.submittedToCs2 && h.signature === sig)
+        );
+        if (state.cs2SubmitBusy) {
+          submitCs2Btn.disabled = true;
+          submitCs2Btn.className = 'btn btn-cs2-send';
+          submitCs2Btn.textContent = 'กำลังส่งผลสอบไป Certification System 2.0...';
+          submitCs2Btn.title = '';
+        } else if (allPassed) {
+          submitCs2Btn.disabled = false;
+          if (alreadySent) {
+            submitCs2Btn.className = 'btn btn-cs2-sent';
+            submitCs2Btn.textContent = '✓ ส่งผลสอบไป Certification System 2.0 แล้ว';
+            submitCs2Btn.title = 'ส่งผลสอบครบ 100% ไปยังหน้า "พนักงานที่สอบผ่านครบ · รออัปเดตวันหมดอายุ" แล้ว (คลิกเพื่อส่งซ้ำได้)';
+          } else {
+            submitCs2Btn.className = 'btn btn-cs2-send';
+            submitCs2Btn.textContent = '✓ อัปเดตการสอบเสร็จสิ้น → Certification System 2.0';
+            submitCs2Btn.title = 'ส่งผลสอบ ' + activeBlock.label + ' (' + sPass + '/' + sTotal + ') ไปโชว์ในหน้า "พนักงานที่สอบผ่านครบ · รออัปเดตวันหมดอายุ"';
+          }
+        } else {
+          submitCs2Btn.disabled = true;
+          submitCs2Btn.className = 'btn btn-cs2-pending';
+          submitCs2Btn.textContent = sTotal === 0
+            ? 'ยังไม่มีรายวิชาในบล็อคนี้'
+            : ('อัปเดตการสอบเสร็จสิ้น (' + sPass + '/' + sTotal + ')');
+          submitCs2Btn.title = 'ต้องสอบผ่านครบ 100% ทุกรายวิชาใน ' + activeBlock.label + ' ก่อนจึงจะอัปเดตไปที่ Certification System 2.0 ได้';
+        }
+      } else {
+        submitCs2Btn.style.display = 'none';
+      }
+    }
     document.getElementById('stWait').textContent = 'ยังไม่สอบ (' + byCat.filter((r) => r.status === 'not_taken').length + ')';
     document.querySelectorAll('[data-status]').forEach((b) => b.classList.toggle('active', b.dataset.status === state.statusFilter));
     document.getElementById('searchBox').classList.toggle('has-val', state.search.length > 0);
@@ -2725,6 +2868,11 @@ html.dark .hist-recent-tag {
       }
       if (data && Array.isArray(data.recertifyTypes) && data.recertifyTypes.length) {
         state.recertifyTypes = data.recertifyTypes;
+      }
+      if (data && Array.isArray(data.certRecords)) {
+        state.examCertRecords = data.certRecords;
+      } else {
+        state.examCertRecords = [];
       }
     } catch {}
     render();
@@ -3066,6 +3214,63 @@ html.dark .hist-recent-tag {
       // ignore silent auto-save failure so UI stays usable
     } finally {
       state.autoSaveBusy = false;
+    }
+  }
+
+  async function submitCompletedToCs2() {
+    if (state.cs2SubmitBusy) return;
+    const activeBlock = state.catFilter === 'all' ? null : blockById(state.catFilter);
+    if (!activeBlock || activeBlock.kind === 'builtin_cat') {
+      showToast('กรุณาเลือกบล็อค Certify ที่สอบผ่านครบก่อน');
+      return;
+    }
+    const id = empIdentity();
+    if (!id.en) {
+      showToast('ไม่พบรหัสพนักงาน (EN) สำหรับส่งผลสอบไปที่ Certification System 2.0');
+      return;
+    }
+    const set = blockCourseSet(activeBlock.id);
+    const snapRows = state.rows.filter((r) => set.has(r.code));
+    const total = snapRows.length;
+    const passed = snapRows.filter((r) => r.status === 'passed').length;
+    if (total === 0 || passed !== total) {
+      showToast('ต้องสอบผ่านครบ 100% ทุกรายวิชาก่อนอัปเดตไปที่ Certification System 2.0 (' + passed + '/' + total + ')');
+      return;
+    }
+    const sig = computeAutoHistorySignature(activeBlock.id, snapRows);
+    const courses = snapRows.map((r) => ({
+      code: r.code,
+      title: r.title,
+      url: r.courseUrl,
+      status: r.status,
+      scorePercent: r.scorePercent,
+      scoreRaw: r.scoreRaw,
+      displayDate: r.displayDate
+    }));
+    state.cs2SubmitBusy = true;
+    render();
+    try {
+      const data = await apiCall('exam_submit_completed', {
+        method: 'POST',
+        body: {
+          en: id.en,
+          uid: id.uid,
+          user: (state.companyEmp && state.companyEmp.name) || id.user,
+          cycle: activeBlock.id,
+          cycleLabel: blockLabel(activeBlock.id),
+          roundLabel: defaultRoundLabel(activeBlock.id),
+          signature: sig,
+          courses
+        }
+      });
+      if (data && data.plan) state.plan = data.plan;
+      state.cs2SubmittedSigs[id.en + '|' + activeBlock.id + '|' + sig] = true;
+      showToast('อัปเดตการสอบเสร็จสิ้น (' + blockLabel(activeBlock.id) + ') ไปที่ Certification System 2.0 เรียบร้อยแล้ว');
+    } catch (err) {
+      showToast('ส่งผลสอบไม่สำเร็จ: ' + (err && err.message ? err.message : 'Error'));
+    } finally {
+      state.cs2SubmitBusy = false;
+      render();
     }
   }
 
@@ -3604,6 +3809,11 @@ html.dark .hist-recent-tag {
   document.getElementById('modalClose').onclick = () => document.getElementById('modalBg').classList.remove('open');
   document.getElementById('modalBg').onclick = (e) => { if (e.target.id === 'modalBg') e.target.classList.remove('open'); };
 
+  document.getElementById('toggleAllCertBtn').onclick = () => {
+    state.showAllCertBlocks = !state.showAllCertBlocks;
+    render();
+  };
+  document.getElementById('submitCs2Btn').onclick = () => void submitCompletedToCs2();
   document.getElementById('manageBlocksBtn').onclick = () => openBlocksManager();
   document.getElementById('openPickerBtn').onclick = () => {
     const active = blockById(state.catFilter);

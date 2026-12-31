@@ -1607,26 +1607,103 @@ function api_exam_cycle_label($cycle, $fallback_label, &$blocks) {
     return (string)$cycle;
 }
 
+function api_optional_auth(&$db) {
+    $token = api_get_token();
+    if ($token === '') {
+        return null;
+    }
+    $sessions = api_load_sessions();
+    if (!isset($sessions[$token])) {
+        return null;
+    }
+    $sess = $sessions[$token];
+    $username = isset($sess['username']) ? $sess['username'] : '';
+    if ($username === '' || !isset($db['users'][$username])) {
+        return null;
+    }
+    $role = isset($db['users'][$username]['role']) ? $db['users'][$username]['role'] : 'viewer';
+    return array('token' => $token, 'username' => $username, 'role' => $role);
+}
+
+function api_sort_cert_records_cmp($a, $b) {
+    $da = isset($a['daysLeft']) && is_int($a['daysLeft']) ? $a['daysLeft'] : 999999;
+    $db = isset($b['daysLeft']) && is_int($b['daysLeft']) ? $b['daysLeft'] : 999999;
+    if ($da === $db) {
+        return 0;
+    }
+    return ($da < $db) ? -1 : 1;
+}
+
+function api_get_employee_cert_records(&$db, $en) {
+    $out = array();
+    $norm_en = api_norm_exam_en($en);
+    if ($norm_en === '' || !isset($db['employees']) || !is_array($db['employees'])) {
+        return $out;
+    }
+    foreach ($db['employees'] as $emp_id => $emp) {
+        if (!is_array($emp)) {
+            continue;
+        }
+        if (!empty($emp['deleted']) || !empty($emp['hidden'])) {
+            continue;
+        }
+        $raw_en = isset($emp['en']) ? $emp['en'] : (isset($emp['EN']) ? $emp['EN'] : '');
+        if (api_norm_exam_en($raw_en) !== $norm_en) {
+            continue;
+        }
+        $cert = strtoupper(trim(isset($emp['recertify']) ? (string)$emp['recertify'] : ''));
+        if ($cert === '') {
+            continue;
+        }
+        $expire = trim(isset($emp['expire']) ? (string)$emp['expire'] : '');
+        $days_left = api_compute_days_left($expire);
+        $status = 'Active';
+        if ($days_left !== null) {
+            if ($days_left < 0) {
+                $status = 'Expired';
+            } else if ($days_left <= 30) {
+                $status = 'Expiring Soon';
+            }
+        }
+        $out[] = array(
+            'empId' => (string)$emp_id,
+            'certify' => $cert,
+            'expireDate' => $expire,
+            'daysLeft' => $days_left,
+            'status' => $status,
+            'site' => isset($emp['site']) ? (string)$emp['site'] : '',
+            'line' => isset($emp['line']) ? (string)$emp['line'] : (isset($emp['Line']) ? (string)$emp['Line'] : '')
+        );
+    }
+    if (count($out) > 1) {
+        usort($out, 'api_sort_cert_records_cmp');
+    }
+    return $out;
+}
+
 if ($action === 'exam_plans_get') {
     $en = isset($_GET['en']) ? $_GET['en'] : '';
     $uid = isset($_GET['uid']) ? $_GET['uid'] : '';
     $plans = api_load_exam_plans();
     $blocks = api_get_exam_blocks_from_store($plans);
     $recert_types = api_get_exam_recertify_types($db);
+    $cert_records = api_get_employee_cert_records($db, $en);
     $found_key = api_find_exam_plan_key($plans, $en, $uid);
     if ($found_key !== '' && isset($plans['byEmployee'][$found_key])) {
         api_send_json(array(
             'ok' => true,
             'plan' => api_normalize_exam_plan_out($plans['byEmployee'][$found_key]),
             'blocks' => $blocks,
-            'recertifyTypes' => $recert_types
+            'recertifyTypes' => $recert_types,
+            'certRecords' => $cert_records
         ), 200, 'OK');
     }
     api_send_json(array(
         'ok' => true,
         'plan' => api_empty_exam_plan($en, $uid, ''),
         'blocks' => $blocks,
-        'recertifyTypes' => $recert_types
+        'recertifyTypes' => $recert_types,
+        'certRecords' => $cert_records
     ), 200, 'OK');
 }
 
@@ -2216,6 +2293,190 @@ if ($action === 'exam_passed_pending') {
     $items = array_values($best_by_emp_id);
     usort($items, 'api_sort_pending_expire_items');
     api_send_json(array('ok' => true, 'count' => count($items), 'items' => $items), 200, 'OK');
+}
+
+if ($action === 'exam_submit_completed' && $method === 'POST') {
+    $opt_session = api_optional_auth($db);
+    $body = api_read_json_body();
+    $en = isset($body['en']) ? $body['en'] : '';
+    $uid = isset($body['uid']) ? $body['uid'] : '';
+    $user = isset($body['user']) ? $body['user'] : '';
+    $cycle = isset($body['cycle']) ? trim((string)$body['cycle']) : '';
+    if (!api_is_valid_exam_block_id($cycle)) {
+        api_send_error(400, 'Bad Request', 'รหัสบล็อค/รอบการสอบไม่ถูกต้อง');
+    }
+    $norm_en = api_norm_exam_en($en);
+    if ($norm_en === '') {
+        api_send_error(400, 'Bad Request', 'ไม่พบรหัสพนักงาน (EN) สำหรับส่งผลสอบไปที่ Certification System 2.0');
+    }
+    $raw_courses = isset($body['courses']) && is_array($body['courses']) ? $body['courses'] : array();
+    $snap_courses = api_sanitize_exam_snapshot_courses($raw_courses);
+    $total = count($snap_courses);
+    if ($total === 0) {
+        api_send_error(400, 'Bad Request', 'ยังไม่มีรายวิชาในบล็อคนี้สำหรับส่งผลสอบ');
+    }
+    $passed = 0;
+    $failed = 0;
+    $not_taken = 0;
+    $passed_codes = array();
+    foreach ($snap_courses as $sc) {
+        if ($sc['status'] === 'passed') {
+            $passed++;
+            $passed_codes[$sc['code']] = true;
+        } else if ($sc['status'] === 'failed') {
+            $failed++;
+        } else {
+            $not_taken++;
+        }
+    }
+    if ($passed !== $total || $failed !== 0 || $not_taken !== 0) {
+        api_send_error(400, 'Bad Request', 'ต้องสอบผ่านครบ 100% ทุกรายวิชาก่อนอัปเดตไปที่ Certification System 2.0');
+    }
+
+    $plans = api_load_exam_plans();
+    $blocks = api_get_exam_blocks_from_store($plans);
+    $cycle_label = api_exam_cycle_label($cycle, isset($body['cycleLabel']) ? $body['cycleLabel'] : '', $blocks);
+    $cert_code = api_exam_cycle_to_certify($cycle, $cycle_label);
+
+    $emp_certs = api_get_employee_cert_records($db, $norm_en);
+    if (count($emp_certs) === 0) {
+        api_send_error(404, 'Not Found', 'ไม่พบข้อมูลพนักงานรหัส ' . $norm_en . ' ในระบบ Certification System 2.0');
+    }
+    $matched_emp_count = 0;
+    for ($ei = 0; $ei < count($emp_certs); $ei++) {
+        if ($cert_code === '' || $emp_certs[$ei]['certify'] === $cert_code) {
+            $matched_emp_count++;
+        }
+    }
+    if ($matched_emp_count === 0) {
+        api_send_error(404, 'Not Found', 'ไม่พบรายการ Certify ' . $cert_code . ' ของพนักงานรหัส ' . $norm_en . ' ในระบบ Certification System 2.0');
+    }
+
+    $emp_key = api_norm_exam_emp_key($norm_en, $uid);
+    $existing_key = api_find_exam_plan_key($plans, $norm_en, $uid);
+    if ($existing_key !== '' && isset($plans['byEmployee'][$existing_key])) {
+        $rec = api_normalize_exam_plan_out($plans['byEmployee'][$existing_key]);
+        if ($existing_key !== $emp_key) {
+            unset($plans['byEmployee'][$existing_key]);
+        }
+    } else {
+        $rec = api_empty_exam_plan($norm_en, $uid, $user);
+    }
+
+    /* Verify every assigned course in active[$cycle] (if configured) is passed */
+    if (isset($rec['active']) && is_array($rec['active']) && isset($rec['active'][$cycle]) && is_array($rec['active'][$cycle]) && count($rec['active'][$cycle]) > 0) {
+        $assigned_list = $rec['active'][$cycle];
+        for ($ai = 0; $ai < count($assigned_list); $ai++) {
+            $acode = isset($assigned_list[$ai]['code']) ? api_clean_exam_code($assigned_list[$ai]['code']) : '';
+            if ($acode !== '' && !isset($passed_codes[$acode])) {
+                api_send_error(400, 'Bad Request', 'ยังสอบไม่ครบทุกรายวิชาที่กำหนดในบล็อคนี้ (ขาด ' . $acode . ')');
+            }
+        }
+    }
+
+    $rec['en'] = $norm_en;
+    if (api_norm_exam_uid($uid) !== '') {
+        $rec['uid'] = api_norm_exam_uid($uid);
+    }
+    if (api_clean_exam_str($user, 160) !== '') {
+        $rec['user'] = api_clean_exam_str($user, 160);
+    }
+
+    $now_ms = api_get_now_ms();
+    $today_ymd = date('Y-m-d', (int)floor($now_ms / 1000));
+    $actor = ($opt_session !== null && isset($opt_session['username']) && $opt_session['username'] !== '')
+        ? $opt_session['username']
+        : ('EMP:' . $norm_en);
+    $round_label = api_clean_exam_str(isset($body['roundLabel']) ? $body['roundLabel'] : '', 160);
+    if ($round_label === '') {
+        $round_label = $cycle_label . ' (' . ((int)date('Y') + 543) . ')';
+    }
+    $signature = api_clean_exam_str(isset($body['signature']) ? $body['signature'] : '', 80);
+    $summary_obj = array(
+        'total' => $total,
+        'passed' => $passed,
+        'failed' => 0,
+        'notTaken' => 0
+    );
+
+    $same_day_idx = -1;
+    $h_count = count($rec['history']);
+    for ($hi = 0; $hi < $h_count; $hi++) {
+        $h = $rec['history'][$hi];
+        if (!is_array($h)) {
+            continue;
+        }
+        $h_cycle = isset($h['cycle']) ? (string)$h['cycle'] : '';
+        if ($h_cycle !== $cycle) {
+            continue;
+        }
+        $h_saved_at = isset($h['savedAt']) ? (float)$h['savedAt'] : 0;
+        $h_ymd = $h_saved_at > 0 ? date('Y-m-d', (int)floor($h_saved_at / 1000)) : '';
+        if ($h_ymd === $today_ymd && (!empty($h['submittedToCs2']) || !empty($h['autoSaved']))) {
+            $same_day_idx = $hi;
+            break;
+        }
+    }
+
+    if ($same_day_idx >= 0) {
+        $entry = $rec['history'][$same_day_idx];
+        $entry['cycleLabel'] = $cycle_label;
+        $entry['roundLabel'] = $round_label;
+        $entry['note'] = 'อัปเดตการสอบเสร็จสิ้นจากหน้า UTL e-Learning';
+        $entry['savedBy'] = $actor;
+        $entry['savedAt'] = $now_ms;
+        $entry['autoSaved'] = false;
+        $entry['submittedToCs2'] = true;
+        $entry['signature'] = $signature;
+        $entry['summary'] = $summary_obj;
+        $entry['courses'] = $snap_courses;
+        $rec['history'][$same_day_idx] = $entry;
+    } else {
+        $entry = array(
+            'id' => api_generate_id('rnd'),
+            'cycle' => $cycle,
+            'cycleLabel' => $cycle_label,
+            'roundLabel' => $round_label,
+            'note' => 'อัปเดตการสอบเสร็จสิ้นจากหน้า UTL e-Learning',
+            'savedBy' => $actor,
+            'savedAt' => $now_ms,
+            'autoSaved' => false,
+            'submittedToCs2' => true,
+            'signature' => $signature,
+            'summary' => $summary_obj,
+            'courses' => $snap_courses
+        );
+        array_unshift($rec['history'], $entry);
+        if (count($rec['history']) > 50) {
+            $rec['history'] = array_slice($rec['history'], 0, 50);
+        }
+    }
+
+    $rec['updatedBy'] = $actor;
+    $rec['updatedAt'] = $now_ms;
+    $plans['byEmployee'][$emp_key] = $rec;
+
+    if (!api_save_exam_plans($plans)) {
+        api_send_error(500, 'Internal Server Error', 'ไม่สามารถบันทึกไฟล์ data/exam_plans.php ได้ กรุณาตรวจสอบสิทธิ์เขียนโฟลเดอร์ data/');
+    }
+
+    $log = api_add_log($db, 'EXAM_SUBMIT_COMPLETE', $actor, array(
+        'employee' => $norm_en,
+        'name' => $rec['user'],
+        'cycle' => $cycle_label,
+        'roundLabel' => $round_label,
+        'passed' => $passed,
+        'total' => $total
+    ), null);
+    api_save_db($db);
+
+    api_send_json(array(
+        'ok' => true,
+        'entry' => $entry,
+        'plan' => api_normalize_exam_plan_out($rec),
+        'matchedCount' => $matched_emp_count,
+        'log' => $log
+    ), 200, 'OK');
 }
 
 api_send_error(404, 'Not Found', 'Unknown API action');
