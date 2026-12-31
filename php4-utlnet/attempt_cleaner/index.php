@@ -355,12 +355,6 @@ tbody tr.is-selected { background: var(--rose-soft); }
         <div class="brand-sub">กรอกรหัสวิชาและ EN พนักงาน เพื่อพาไปหน้าลบข้อสอบใน Moodle อัตโนมัติ (ตรวจจับรายชื่อทุกหน้าพร้อมกัน)</div>
       </div>
     </div>
-    <div id="header-actions" class="header-actions">
-      <a id="backExamBtn" class="hdr-btn" href="../exam.php">← กลับไปหน้า exam.php</a>
-      <a id="openMoodleLoginBtn" class="hdr-btn primary" href="http://th1srelearning/moodle/login/index.php" target="utl_moodle_window" rel="noopener">เปิด Moodle Login ↗</a>
-      <button id="themeBtn" class="hdr-btn" type="button">โหมดมืด</button>
-      <button id="authBtn" class="hdr-btn auth-in" type="button">เข้าสู่ระบบ CS2</button>
-    </div>
   </div>
 </header>
 
@@ -372,8 +366,9 @@ tbody tr.is-selected { background: var(--rose-soft); }
 <main>
   <div id="viewerNotice" class="notice-bar" style="display:none;">
     <div>
-      <strong>โหมดดูอย่างเดียว:</strong> กรุณาเข้าสู่ระบบ <b>Certification System 2.0</b> (ปุ่มมุมขวาบน) ด้วยบัญชีที่มีสิทธิ์แก้ไข (User / Editor / Admin) เพื่อค้นหาข้อมูลพนักงานจากฐานข้อมูลและใช้งานเต็มรูปแบบ
+      <strong>โหมดดูอย่างเดียว:</strong> กรุณาเข้าสู่ระบบ <b>Certification System 2.0</b> ด้วยบัญชีที่มีสิทธิ์แก้ไข (User / Editor / Admin) เพื่อค้นหาข้อมูลพนักงานจากฐานข้อมูลอัตโนมัติ
     </div>
+    <button id="authBtn" class="btn sm primary" type="button">เข้าสู่ระบบ CS2</button>
   </div>
 
   <div id="mixedContentNotice" class="notice-bar" style="display:none;">
@@ -399,7 +394,6 @@ tbody tr.is-selected { background: var(--rose-soft); }
       </div>
       <div class="btn-row">
         <span id="certifyBadge" class="badge cert" style="display:none;"></span>
-        <span id="roleBadge" class="badge">ดูอย่างเดียว</span>
       </div>
     </div>
     <div id="codesToolbarRow" hidden style="display:none;">

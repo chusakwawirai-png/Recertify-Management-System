@@ -468,8 +468,10 @@
 
   function renderEmployeeStripOnly() {
     const backHref = buildBackExamHref();
-    el('backExamBtn').setAttribute('href', backHref);
-    el('backLogoLink').setAttribute('href', backHref);
+    const backExamBtn = el('backExamBtn');
+    const backLogoLink = el('backLogoLink');
+    if (backExamBtn) backExamBtn.setAttribute('href', backHref);
+    if (backLogoLink) backLogoLink.setAttribute('href', backHref);
 
     const loginBtn = el('openMoodleLoginBtn');
     if (loginBtn) {
@@ -804,25 +806,32 @@
   }
 
   function bindEvents() {
-    el('statusBannerClose').addEventListener('click', hideStatus);
+    const statusClose = el('statusBannerClose');
+    if (statusClose) statusClose.addEventListener('click', hideStatus);
 
-    el('themeBtn').addEventListener('click', () => {
-      state.dark = !state.dark;
-      applyTheme();
-    });
+    const themeBtn = el('themeBtn');
+    if (themeBtn) {
+      themeBtn.addEventListener('click', () => {
+        state.dark = !state.dark;
+        applyTheme();
+      });
+    }
 
-    el('authBtn').addEventListener('click', async () => {
-      if (state.currentUser) {
-        try { await apiCall('logout', { method: 'POST', body: {} }); } catch (_e) {}
-        saveAuthToken('');
-        state.currentUser = null;
-        state.canEdit = false;
-        applyAuthUi();
-        showStatus('ออกจากระบบ Certification System 2.0 แล้ว', 'info');
-      } else {
-        openAuthModal();
-      }
-    });
+    const authBtn = el('authBtn');
+    if (authBtn) {
+      authBtn.addEventListener('click', async () => {
+        if (state.currentUser) {
+          try { await apiCall('logout', { method: 'POST', body: {} }); } catch (_e) {}
+          saveAuthToken('');
+          state.currentUser = null;
+          state.canEdit = false;
+          applyAuthUi();
+          showStatus('ออกจากระบบ Certification System 2.0 แล้ว', 'info');
+        } else {
+          openAuthModal();
+        }
+      });
+    }
 
     el('authCloseBtn').addEventListener('click', closeAuthModal);
     el('authCancelBtn').addEventListener('click', closeAuthModal);

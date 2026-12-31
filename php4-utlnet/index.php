@@ -9422,7 +9422,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                     <div class="card-header">
                         <h2 class="card-title">Expiring Certifications</h2>
                         <div class="expire-header-actions">
-                            <a id="expireEnterExamBtn" class="expire-nav-btn expire-nav-btn-exam" href="exam.php" target="_blank" rel="noopener" title="เปิดหน้า UTL e-Learning · ระบบตรวจสอบสถานะการสอบพนักงาน" style="display: none;">
+                            <a id="expireEnterExamBtn" class="expire-nav-btn expire-nav-btn-exam" href="http://th1srelearning/moodle/login/index.php#utl_exam_flow=1" target="_blank" rel="noopener" title="ล็อกอิน Moodle เพื่อตรวจสอบรายวิชาข้อสอบและเข้าสู่หน้าทำข้อสอบอัตโนมัติ" style="display: none;">
                                 <span>เข้าสู่ห้องสอบ</span>
                             </a>
                             <a id="expireAttemptCleanerBtn" class="expire-nav-btn expire-nav-btn-cleaner" href="attempt_cleaner/index.php" target="_blank" rel="noopener" title="เปิดหน้า UTL e-Learning · ลบประวัติการสอบ (Attempt Cleaner)" style="display: none;">
