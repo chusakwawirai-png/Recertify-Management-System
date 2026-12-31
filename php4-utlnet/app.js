@@ -261,6 +261,8 @@
     { key: "employees_pending_expire", icon: "✅", label: "รออัปเดตวันหมดอายุ (Employee Management)", desc: "แสดงปุ่มและเปิดดูรายชื่อพนักงานที่สอบผ่านครบและรออัปเดตวันหมดอายุในหน้า Employee Management" },
     { key: "employees_edit_history", icon: "🕒", label: "ประวัติการแก้ไข (Employee Management)", desc: "แสดงปุ่มและเปิดดูประวัติการแก้ไขพนักงานทั้งหมดในหน้า Employee Management" },
     { key: "expire_exam", icon: "📝", label: "Exam (Expiring Certifications)", desc: "แสดงคอลัมน์และปุ่มเข้าสอบ Exam ในหน้า Expiring Certifications" },
+    { key: "expire_enter_exam", icon: "🟢", label: "เข้าสู่ห้องสอบ (Expiring Certifications)", desc: "แสดงปุ่ม 'เข้าสู่ห้องสอบ' สำหรับล็อกอิน Moodle และตรวจสอบรายวิชาสอบในหน้า Expiring Certifications" },
+    { key: "expire_attempt_cleaner", icon: "🗑️", label: "ลบประวัติการสอบ (Expiring Certifications)", desc: "แสดงปุ่ม 'ลบประวัติการสอบ' (Attempt Cleaner) ในหน้า Expiring Certifications" },
     { key: "expire_moodle_bat", icon: "⬇️", label: "ดาวน์โหลด .BAT (Expiring Certifications)", desc: "แสดงปุ่มและอนุญาตให้ดาวน์โหลดไฟล์ Install_UTL_Moodle_Redirect.bat ในหน้า Expiring Certifications" },
     { key: "company_resigned", icon: "🚪", label: "พนักงานออก (Current Employee)", desc: "แสดงปุ่มตรวจสอบและลบประวัติพนักงานที่ออกจากบริษัทในหน้า Current Employee" }
   ];
@@ -273,6 +275,8 @@
     employees_edit_history: ["admin", "editor", "user", "viewer"],
     expire: ["admin", "editor", "user", "viewer"],
     expire_exam: ["admin", "editor", "user", "viewer"],
+    expire_enter_exam: ["admin", "editor", "user", "viewer"],
+    expire_attempt_cleaner: ["admin", "editor", "user"],
     expire_moodle_bat: ["admin"],
     logs: ["admin", "editor", "user", "viewer"],
     users: ["admin", "editor", "user"],
@@ -398,13 +402,14 @@
     document.querySelectorAll("#expire th.expire-exam-col").forEach((th) => {
       th.style.display = canSeeExpireExam ? "" : "none";
     });
+    const canSeeEnterExam = isFeatureAllowedForRole("expire_enter_exam", currentUserRole);
     const expireEnterExamBtn = optEl("expireEnterExamBtn");
     if (expireEnterExamBtn) {
-      expireEnterExamBtn.style.display = canSeeExpireExam ? "inline-flex" : "none";
+      expireEnterExamBtn.style.display = canSeeEnterExam ? "inline-flex" : "none";
     }
+    const canSeeCleaner = isFeatureAllowedForRole("expire_attempt_cleaner", currentUserRole);
     const expireAttemptCleanerBtn = optEl("expireAttemptCleanerBtn");
     if (expireAttemptCleanerBtn) {
-      const canSeeCleaner = canSeeExpireExam && currentUserRole !== "viewer";
       expireAttemptCleanerBtn.style.display = canSeeCleaner ? "inline-flex" : "none";
       if (canSeeCleaner) {
         try {

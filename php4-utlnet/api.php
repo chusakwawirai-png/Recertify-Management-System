@@ -503,6 +503,8 @@ function api_default_menu_permissions() {
         'employees_edit_history' => array('admin', 'editor', 'user', 'viewer'),
         'expire' => array('admin', 'editor', 'user', 'viewer'),
         'expire_exam' => array('admin', 'editor', 'user', 'viewer'),
+        'expire_enter_exam' => array('admin', 'editor', 'user', 'viewer'),
+        'expire_attempt_cleaner' => array('admin', 'editor', 'user'),
         'expire_moodle_bat' => array('admin'),
         'logs' => array('admin', 'editor', 'user', 'viewer'),
         'users' => array('admin', 'editor', 'user'),
@@ -2507,9 +2509,258 @@ if ($action === 'exam_submit_completed' && $method === 'POST') {
     ), 200, 'OK');
 }
 
-if ($action === 'exam_attempt_clean_log' && $method === 'POST') {
+if ($action === 'exam_sync_current' && $method === 'POST') {
     $session = api_require_auth($db);
     api_require_role($session, array('admin', 'editor', 'user'));
+    $body = api_read_json_body();
+    $en = isset($body['en']) ? $body['en'] : '';
+    $uid = isset($body['uid']) ? $body['uid'] : '';
+    $user = isset($body['user']) ? $body['user'] : '';
+    $cycle = isset($body['cycle']) ? trim((string)$body['cycle']) : '';
+    if (!api_is_valid_exam_block_id($cycle)) {
+        api_send_error(400, 'Bad Request', 'รหัสบล็อค/รอบการสอบไม่ถูกต้อง');
+    }
+    $norm_en = api_norm_exam_en($en);
+    if ($norm_en === '') {
+        api_send_error(400, 'Bad Request', 'ไม่พบรหัสพนักงาน (EN) สำหรับอัปเดตข้อมูลไปที่ Certification System 2.0');
+    }
+    $raw_courses = isset($body['courses']) && is_array($body['courses']) ? $body['courses'] : array();
+    $snap_courses = api_sanitize_exam_snapshot_courses($raw_courses);
+    $total = count($snap_courses);
+    if ($total === 0) {
+        api_send_error(400, 'Bad Request', 'ยังไม่มีรายวิชาในบล็อคนี้สำหรับอัปเดตไปที่ Certification System 2.0');
+    }
+    $passed = 0;
+    $failed = 0;
+    $not_taken = 0;
+    foreach ($snap_courses as $sc) {
+        if ($sc['status'] === 'passed') {
+            $passed++;
+        } else if ($sc['status'] === 'failed') {
+            $failed++;
+        } else {
+            $not_taken++;
+        }
+    }
+    $is_complete = ($total > 0 && $passed === $total && $failed === 0 && $not_taken === 0);
+
+    $plans = api_load_exam_plans();
+    $blocks = api_get_exam_blocks_from_store($plans);
+    $cycle_label = api_exam_cycle_label($cycle, isset($body['cycleLabel']) ? $body['cycleLabel'] : '', $blocks);
+    $cert_code = api_exam_cycle_to_certify($cycle, $cycle_label);
+
+    $emp_certs = api_get_employee_cert_records($db, $norm_en);
+    if (count($emp_certs) === 0) {
+        api_send_error(404, 'Not Found', 'ไม่พบข้อมูลพนักงานรหัส ' . $norm_en . ' ในระบบ Certification System 2.0');
+    }
+    $matched_emp_count = 0;
+    for ($ei = 0; $ei < count($emp_certs); $ei++) {
+        if ($cert_code === '' || $emp_certs[$ei]['certify'] === $cert_code) {
+            $matched_emp_count++;
+        }
+    }
+    if ($matched_emp_count === 0) {
+        api_send_error(404, 'Not Found', 'ไม่พบรายการ Certify ' . $cert_code . ' ของพนักงานรหัส ' . $norm_en . ' ในระบบ Certification System 2.0');
+    }
+
+    $emp_key = api_norm_exam_emp_key($norm_en, $uid);
+    $existing_key = api_find_exam_plan_key($plans, $norm_en, $uid);
+    if ($existing_key !== '' && isset($plans['byEmployee'][$existing_key])) {
+        $rec = api_normalize_exam_plan_out($plans['byEmployee'][$existing_key]);
+        if ($existing_key !== $emp_key) {
+            unset($plans['byEmployee'][$existing_key]);
+        }
+    } else {
+        $rec = api_empty_exam_plan($norm_en, $uid, $user);
+    }
+
+    /* Check if latest history snapshot for this cycle was previously 100% passed */
+    $was_complete = false;
+    $prev_latest_ts = -1;
+    $h_count = count($rec['history']);
+    for ($hi = 0; $hi < $h_count; $hi++) {
+        $h = $rec['history'][$hi];
+        if (!is_array($h)) {
+            continue;
+        }
+        $h_cycle = isset($h['cycle']) ? (string)$h['cycle'] : '';
+        if ($h_cycle !== $cycle) {
+            continue;
+        }
+        $h_saved = isset($h['savedAt']) && is_numeric($h['savedAt']) ? (float)$h['savedAt'] : 0;
+        $h_edited = isset($h['editedAt']) && is_numeric($h['editedAt']) ? (float)$h['editedAt'] : 0;
+        $h_ts = ($h_edited > $h_saved) ? $h_edited : $h_saved;
+        if ($h_ts > $prev_latest_ts) {
+            $prev_latest_ts = $h_ts;
+            $pt = isset($h['summary']['total']) ? (int)$h['summary']['total'] : 0;
+            $pp = isset($h['summary']['passed']) ? (int)$h['summary']['passed'] : 0;
+            $pf = isset($h['summary']['failed']) ? (int)$h['summary']['failed'] : 0;
+            $pn = isset($h['summary']['notTaken']) ? (int)$h['summary']['notTaken'] : 0;
+            $was_complete = ($pt > 0 && $pp === $pt && $pf === 0 && $pn === 0);
+        }
+    }
+
+    $rec['en'] = $norm_en;
+    if (api_norm_exam_uid($uid) !== '') {
+        $rec['uid'] = api_norm_exam_uid($uid);
+    }
+    if (api_clean_exam_str($user, 160) !== '') {
+        $rec['user'] = api_clean_exam_str($user, 160);
+    }
+
+    $now_ms = api_get_now_ms();
+    $today_ymd = date('Y-m-d', (int)floor($now_ms / 1000));
+    $actor = $session['username'];
+
+    /* Sync assigned courses in active[$cycle] with current block courses while preserving metadata */
+    $existing_active_map = array();
+    if (isset($rec['active']) && is_array($rec['active']) && isset($rec['active'][$cycle]) && is_array($rec['active'][$cycle])) {
+        for ($ai = 0; $ai < count($rec['active'][$cycle]); $ai++) {
+            $ait = $rec['active'][$cycle][$ai];
+            if (is_array($ait) && isset($ait['code'])) {
+                $ac = api_clean_exam_code($ait['code']);
+                if ($ac !== '') {
+                    $existing_active_map[$ac] = $ait;
+                }
+            }
+        }
+    }
+    $synced_active = array();
+    for ($si = 0; $si < count($snap_courses); $si++) {
+        $sc = $snap_courses[$si];
+        $sc_code = $sc['code'];
+        if (isset($existing_active_map[$sc_code])) {
+            $ait = $existing_active_map[$sc_code];
+            if ($sc['title'] !== '') {
+                $ait['title'] = $sc['title'];
+            }
+            if ($sc['url'] !== '') {
+                $ait['url'] = $sc['url'];
+            }
+            $synced_active[] = $ait;
+        } else {
+            $synced_active[] = array(
+                'code' => $sc_code,
+                'title' => $sc['title'],
+                'url' => $sc['url'],
+                'addedBy' => $actor,
+                'addedAt' => $now_ms
+            );
+        }
+    }
+    $rec['active'][$cycle] = $synced_active;
+
+    $round_label = api_clean_exam_str(isset($body['roundLabel']) ? $body['roundLabel'] : '', 160);
+    if ($round_label === '') {
+        $round_label = $cycle_label . ' (' . ((int)date('Y') + 543) . ')';
+    }
+    $signature = api_clean_exam_str(isset($body['signature']) ? $body['signature'] : '', 80);
+    $summary_obj = array(
+        'total' => $total,
+        'passed' => $passed,
+        'failed' => $failed,
+        'notTaken' => $not_taken
+    );
+    $sync_note = $is_complete
+        ? ('อัปเดตข้อมูลผลการสอบปัจจุบัน (ผ่านครบ ' . $passed . '/' . $total . ' วิชา) ไปที่ Certification System 2.0')
+        : ('อัปเดตข้อมูลผลการสอบปัจจุบัน (' . $passed . '/' . $total . ' วิชา · ไม่ผ่าน ' . $failed . ' · ยังไม่สอบ ' . $not_taken . ') ไปที่ Certification System 2.0');
+
+    $same_day_idx = -1;
+    for ($hi = 0; $hi < $h_count; $hi++) {
+        $h = $rec['history'][$hi];
+        if (!is_array($h)) {
+            continue;
+        }
+        $h_cycle = isset($h['cycle']) ? (string)$h['cycle'] : '';
+        if ($h_cycle !== $cycle) {
+            continue;
+        }
+        $h_saved_at = isset($h['savedAt']) ? (float)$h['savedAt'] : 0;
+        $h_ymd = $h_saved_at > 0 ? date('Y-m-d', (int)floor($h_saved_at / 1000)) : '';
+        if ($h_ymd === $today_ymd && (!empty($h['syncedToCs2']) || !empty($h['submittedToCs2']) || !empty($h['autoSaved']))) {
+            $same_day_idx = $hi;
+            break;
+        }
+    }
+
+    if ($same_day_idx >= 0) {
+        $entry = $rec['history'][$same_day_idx];
+        $entry['cycleLabel'] = $cycle_label;
+        $entry['roundLabel'] = $round_label;
+        $entry['note'] = $sync_note;
+        $entry['savedBy'] = $actor;
+        $entry['savedAt'] = $now_ms;
+        $entry['editedBy'] = $actor;
+        $entry['editedAt'] = $now_ms;
+        $entry['autoSaved'] = false;
+        $entry['syncedToCs2'] = true;
+        $entry['submittedToCs2'] = $is_complete ? true : false;
+        $entry['signature'] = $signature;
+        $entry['summary'] = $summary_obj;
+        $entry['courses'] = $snap_courses;
+        $rec['history'][$same_day_idx] = $entry;
+    } else {
+        $entry = array(
+            'id' => api_generate_id('rnd'),
+            'cycle' => $cycle,
+            'cycleLabel' => $cycle_label,
+            'roundLabel' => $round_label,
+            'note' => $sync_note,
+            'savedBy' => $actor,
+            'savedAt' => $now_ms,
+            'autoSaved' => false,
+            'syncedToCs2' => true,
+            'submittedToCs2' => $is_complete ? true : false,
+            'signature' => $signature,
+            'summary' => $summary_obj,
+            'courses' => $snap_courses
+        );
+        array_unshift($rec['history'], $entry);
+        if (count($rec['history']) > 50) {
+            $rec['history'] = array_slice($rec['history'], 0, 50);
+        }
+    }
+
+    $rec['updatedBy'] = $actor;
+    $rec['updatedAt'] = $now_ms;
+    $plans['byEmployee'][$emp_key] = $rec;
+
+    if (!api_save_exam_plans($plans)) {
+        api_send_error(500, 'Internal Server Error', 'ไม่สามารถบันทึกไฟล์ data/exam_plans.php ได้ กรุณาตรวจสอบสิทธิ์เขียนโฟลเดอร์ data/');
+    }
+
+    $pending_cleared = ($was_complete && !$is_complete);
+    $log = api_add_log($db, 'EXAM_SYNC_CS2', $actor, array(
+        'employee' => $norm_en,
+        'name' => $rec['user'],
+        'cycle' => $cycle_label,
+        'roundLabel' => $round_label,
+        'passed' => $passed,
+        'failed' => $failed,
+        'notTaken' => $not_taken,
+        'total' => $total,
+        'status' => $is_complete ? 'completed' : 'in_progress'
+    ), null);
+    api_save_db($db);
+
+    api_send_json(array(
+        'ok' => true,
+        'entry' => $entry,
+        'plan' => api_normalize_exam_plan_out($rec),
+        'matchedCount' => $matched_emp_count,
+        'isComplete' => $is_complete,
+        'pendingCleared' => $pending_cleared,
+        'log' => $log
+    ), 200, 'OK');
+}
+
+if ($action === 'exam_attempt_clean_log' && $method === 'POST') {
+    $session = api_require_auth($db);
+    $menu_perms = api_sanitize_menu_permissions(isset($db['menuPermissions']) ? $db['menuPermissions'] : null);
+    $allowed_cleaner_roles = isset($menu_perms['expire_attempt_cleaner']) && is_array($menu_perms['expire_attempt_cleaner']) ? $menu_perms['expire_attempt_cleaner'] : array('admin', 'editor', 'user');
+    if (!in_array($session['role'], $allowed_cleaner_roles, true)) {
+        api_send_error(403, 'Forbidden', 'คุณไม่มีสิทธิ์ใช้งานฟังก์ชันลบประวัติการสอบ');
+    }
     $body = api_read_json_body();
 
     $en = strtoupper(api_clean_exam_str(isset($body['en']) ? $body['en'] : '', 40));

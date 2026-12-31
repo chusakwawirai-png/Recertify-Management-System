@@ -674,6 +674,27 @@ html.dark .btn.active { background: var(--indigo); border-color: var(--indigo); 
   background: var(--surface); color: var(--muted);
   border-color: var(--border); font-weight: 600;
 }
+.btn-cs2-sync {
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+  color: #fff; border-color: #2563eb;
+  box-shadow: 0 3px 10px -2px rgba(37, 99, 235, 0.36);
+  font-weight: 700;
+}
+.btn-cs2-sync:hover:not(:disabled) {
+  background: linear-gradient(135deg, #1d4ed8 0%, #4338ca 100%);
+  border-color: #1d4ed8; color: #fff;
+  box-shadow: 0 5px 14px -2px rgba(37, 99, 235, 0.46);
+}
+.btn-cs2-synced {
+  background: var(--indigo-soft); color: var(--indigo-text);
+  border-color: var(--indigo-border); font-weight: 700;
+}
+.btn-cs2-synced:hover:not(:disabled) {
+  background: #e0e7ff; border-color: #6366f1; color: #3730a3;
+}
+html.dark .btn-cs2-synced:hover:not(:disabled) {
+  background: rgba(99, 102, 241, 0.24); border-color: #818cf8; color: #c7d2fe;
+}
 
 /* Cycle Context Bar */
 .cycle-bar {
@@ -1073,20 +1094,12 @@ html.dark .hist-recent-tag {
     </div>
     <div id="header-actions" class="header-actions">
       <span id="connLabel" class="conn-text viewer-hidden">รอข้อมูลจาก Moodle</span>
-      <button id="openBookmarkletBtn" class="hdr-btn viewer-hidden" type="button" title="ติดตั้งปุ่มดึงผลสอบแบบ Bookmarklet (ไม่ต้องใช้ Tampermonkey)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-        Bookmarklet
-      </button>
-      <a id="attemptCleanerBtn" class="hdr-btn danger viewer-hidden" href="attempt_cleaner/index.php" title="เปิดหน้าลบประวัติการสอบใน Moodle (Attempt Cleaner)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-        ลบข้อสอบ
-      </a>
       <button id="printBtn" class="hdr-btn viewer-hidden" type="button" title="พิมพ์รายงาน">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
         พิมพ์
       </button>
       <a id="goMoodleBtn" class="hdr-btn primary viewer-hidden" href="http://th1srelearning/moodle/login/index.php#utl_exam_flow=1" target="utl_moodle_window" title="เปิดหน้าเข้าสู่ระบบ Moodle (ใช้แท็บเดิมซ้ำ)">ไปที่ Moodle ↗</a>
-      <button id="themeBtn" class="hdr-btn viewer-hidden" type="button" title="สลับโหมดสี">โหมดมืด</button>
+      <button id="themeBtn" class="hdr-btn" type="button" title="สลับโหมดสี">โหมดมืด</button>
       <button id="authBtn" class="hdr-btn auth-in" type="button" title="เข้าสู่ระบบเพื่อแก้ไขข้อมูล">เข้าสู่ระบบ</button>
     </div>
   </div>
@@ -1202,6 +1215,7 @@ html.dark .hist-recent-tag {
         <button class="btn" data-status="not_taken" type="button" id="stWait">ยังไม่สอบ (0)</button>
       </div>
       <div class="toolbar-group toolbar-right">
+        <button id="syncCs2Btn" class="btn btn-cs2-sync viewer-hidden" type="button" style="display:none;" title="อัปเดตข้อมูลผลการสอบปัจจุบันของพนักงานไปที่ Certification System 2.0 (กรณีเพิ่มข้อสอบหรือยังสอบไม่เสร็จ)">↻ อัปเดตข้อมูลไป CS2</button>
         <button id="submitCs2Btn" class="btn btn-cs2-send" type="button" style="display:none;">✓ อัปเดตการสอบเสร็จสิ้น → Certification System 2.0</button>
         <div id="exportActionsGroup" class="toolbar-group viewer-hidden">
           <button id="csvBtn" class="btn" type="button">Export CSV</button>
@@ -1400,50 +1414,6 @@ html.dark .hist-recent-tag {
     <div class="modal-foot">
       <button id="bmRestoreBtn" class="btn" type="button">กู้คืนบล็อคเริ่มต้น</button>
       <span class="c-muted">ข้อมูลรายวิชาและประวัติเก่าจะไม่ถูกลบเมื่อซ่อนหรือลบบล็อค</span>
-    </div>
-  </div>
-</div>
-
-<div id="bookmarkletBg" class="modal-bg" role="dialog" aria-modal="true">
-  <div class="modal">
-    <div class="modal-head">
-      <div>
-        <div class="modal-title">Bookmarklet · ดึงผลสอบโดยไม่ต้องลง Tampermonkey</div>
-        <div class="c-muted">เหมาะสำหรับเครื่องที่ถูกจำกัดสิทธิ์ไม่ให้ติดตั้ง Extension</div>
-      </div>
-      <button id="bookmarkletClose" class="btn" type="button">ปิด</button>
-    </div>
-    <div class="bml-drop">
-      <a id="bmlDragLink" class="bml-drag-link" href="#">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-        UTL ดึงผลสอบ
-      </a>
-      <div class="bml-hint">ลากปุ่ม <b>UTL ดึงผลสอบ</b> ด้านบนไปวางบนแถบ Favorites / Bookmarks<br>(กด <b class="mono">Ctrl + Shift + B</b> เพื่อแสดงแถบบุ๊กมาร์ก)</div>
-    </div>
-    <div class="bml-steps">
-      <div class="bml-step">
-        <div class="bml-step-num">1</div>
-        <div>ลากปุ่มสีน้ำเงินไปวางบนแถบ Favorites/Bookmarks (ทำครั้งเดียวต่อเครื่อง)</div>
-      </div>
-      <div class="bml-step">
-        <div class="bml-step-num">2</div>
-        <div>กดปุ่ม <b>ไปที่ Moodle ↗</b> และเข้าสู่ระบบ Moodle ด้วยบัญชีพนักงานตามปกติ</div>
-      </div>
-      <div class="bml-step">
-        <div class="bml-step-num">3</div>
-        <div>คลิกบุ๊กมาร์ก <b>UTL ดึงผลสอบ</b> — ระบบจะดึงผลสอบทั้งหมดแล้วเด้งกลับมาหน้านี้ทันที</div>
-      </div>
-    </div>
-    <div class="bm-section" style="margin-bottom:0;">
-      <div class="bm-section-title">กรณีลากวางไม่ได้ (คัดลอกโค้ดไปวางเป็น URL ของบุ๊กมาร์กใหม่)</div>
-      <div class="bml-code-box">
-        <input id="bmlCodeInput" class="bml-code-input" type="text" readonly>
-        <button id="bmlCopyBtn" class="btn btn-primary btn-sm" type="button">คัดลอกโค้ด</button>
-      </div>
-    </div>
-    <div class="modal-foot">
-      <span class="c-muted">หากเครื่องติดตั้ง Extension ได้ สามารถใช้ Tampermonkey เพื่อเด้งอัตโนมัติ</span>
-      <a class="btn btn-sm" href="utl_moodle_exam_redirect.user.js" target="utl_userscript_dl">ไฟล์ Tampermonkey</a>
     </div>
   </div>
 </div>
@@ -1871,7 +1841,9 @@ html.dark .hist-recent-tag {
     examCertRecords: [],
     showAllCertBlocks: false,
     cs2SubmitBusy: false,
-    cs2SubmittedSigs: {}
+    cs2SubmittedSigs: {},
+    cs2SyncBusy: false,
+    cs2SyncedSigs: {}
   };
 
   const CERTIFY_EXPIRING_DAYS = 40;
@@ -2657,35 +2629,46 @@ html.dark .hist-recent-tag {
       goMoodleBtn.setAttribute('href', MOODLE_BASE + '/login/index.php#' + mParams.toString());
     }
 
-    const attemptCleanerBtn = document.getElementById('attemptCleanerBtn');
-    if (attemptCleanerBtn) {
-      const cParams = new URLSearchParams();
-      const cId = empIdentity();
-      if (cId.en) cParams.set('en', cId.en);
-      if (cId.uid) cParams.set('uid', cId.uid);
-      if (cId.user && !looksLikeCourse(cId.user)) cParams.set('user', cId.user);
-      if (activeBlock) {
-        if (activeBlock.id) cParams.set('block', activeBlock.id);
-        const certVal = String(activeBlock.certifyCode || activeBlock.label || '').trim();
-        if (certVal) cParams.set('certify', certVal);
-        const blockCodes = Array.from(new Set(byCat.map((r) => normCode(r.code)).filter(Boolean))).slice(0, 40);
-        if (blockCodes.length) cParams.set('codes', blockCodes.join(','));
-      }
-      const cQs = cParams.toString();
-      const cleanerRel = 'attempt_cleaner/index.php' + (cQs ? '?' + cQs : '');
-      let cleanerAbs = cleanerRel;
-      try {
-        cleanerAbs = new URL(cleanerRel, window.location.href).href;
-      } catch (_e) {}
-      const loginParams = new URLSearchParams();
-      loginParams.set('utl_cleaner_login', '1');
-      loginParams.set('returnUrl', cleanerAbs);
-      attemptCleanerBtn.setAttribute('href', MOODLE_BASE + '/login/index.php#' + loginParams.toString());
-    }
-
     document.getElementById('stAll').textContent = 'ทั้งหมด (' + byCat.length + ')';
     document.getElementById('stPass').textContent = 'สอบผ่านแล้ว (' + sPass + ')';
     document.getElementById('stFail').textContent = 'ไม่ผ่าน (' + sFail + ')';
+
+    const syncCs2Btn = document.getElementById('syncCs2Btn');
+    if (syncCs2Btn) {
+      if (isCycleTab && activeBlock && state.canEdit) {
+        syncCs2Btn.style.display = '';
+        const mIdSync = empIdentity();
+        const syncSig = sTotal > 0 ? computeAutoHistorySignature(activeBlock.id, byCat) : '';
+        const syncKey = (mIdSync.en || '') + '|' + activeBlock.id + '|' + syncSig;
+        const alreadySynced = sTotal > 0 && (
+          !!state.cs2SyncedSigs[syncKey] ||
+          histList.some((h) => h && h.cycle === activeBlock.id && h.syncedToCs2 && h.signature === syncSig)
+        );
+        if (state.cs2SyncBusy) {
+          syncCs2Btn.disabled = true;
+          syncCs2Btn.className = 'btn btn-cs2-sync viewer-hidden';
+          syncCs2Btn.textContent = 'กำลังอัปเดตไป CS2...';
+          syncCs2Btn.title = '';
+        } else if (sTotal === 0) {
+          syncCs2Btn.disabled = true;
+          syncCs2Btn.className = 'btn btn-cs2-pending viewer-hidden';
+          syncCs2Btn.textContent = '↻ อัปเดตข้อมูลไป CS2';
+          syncCs2Btn.title = 'ยังไม่มีรายวิชาในบล็อคนี้สำหรับอัปเดตไปที่ Certification System 2.0';
+        } else if (alreadySynced) {
+          syncCs2Btn.disabled = false;
+          syncCs2Btn.className = 'btn btn-cs2-synced viewer-hidden';
+          syncCs2Btn.textContent = '✓ อัปเดตข้อมูลไป CS2 แล้ว (' + sPass + '/' + sTotal + ')';
+          syncCs2Btn.title = 'อัปเดตข้อมูลผลการสอบปัจจุบันของพนักงานไปที่ Certification System 2.0 แล้ว (คลิกเพื่ออัปเดตซ้ำได้)';
+        } else {
+          syncCs2Btn.disabled = false;
+          syncCs2Btn.className = 'btn btn-cs2-sync viewer-hidden';
+          syncCs2Btn.textContent = '↻ อัปเดตข้อมูลไป CS2 (' + sPass + '/' + sTotal + ')';
+          syncCs2Btn.title = 'อัปเดตข้อมูลผลการสอบปัจจุบันของพนักงาน (' + sPass + '/' + sTotal + ') ไปที่ Certification System 2.0 (กรณีเพิ่มข้อสอบหรือยังสอบไม่เสร็จ)';
+        }
+      } else {
+        syncCs2Btn.style.display = 'none';
+      }
+    }
 
     const submitCs2Btn = document.getElementById('submitCs2Btn');
     if (submitCs2Btn) {
@@ -2740,7 +2723,7 @@ html.dark .hist-recent-tag {
 
     const tbody = document.getElementById('tbody');
     if (filtered.length === 0) {
-      let msg = 'ไม่พบข้อมูลรายวิชา (เปิดผ่าน Tampermonkey หรือกดปุ่ม "Bookmarklet" ด้านบน เพื่อดึงผลสอบจาก Moodle)';
+      let msg = 'ไม่พบข้อมูลรายวิชา (กรุณาเปิดผ่านหน้า Expiring Certifications หรือกดปุ่ม "ไปที่ Moodle ↗" ด้านบน เพื่อดึงผลสอบจาก Moodle)';
       if (isCycleTab && byCat.length === 0) {
         msg = state.canEdit
           ? 'ยังไม่มีรายวิชาในบล็อค "' + activeBlock.label + '" — กดปุ่ม "+ เพิ่ม / จัดรายวิชา" ด้านบนเพื่อเลือกวิชาที่มีอยู่ของพนักงาน'
@@ -3315,6 +3298,73 @@ html.dark .hist-recent-tag {
     }
   }
 
+  async function syncCurrentToCs2() {
+    if (state.cs2SyncBusy) return;
+    if (!state.canEdit) {
+      showToast('เฉพาะผู้ใช้ระดับ Admin, Editor หรือ User ที่อัปเดตข้อมูลไป Certification System 2.0 ได้');
+      return;
+    }
+    const activeBlock = state.catFilter === 'all' ? null : blockById(state.catFilter);
+    if (!activeBlock || activeBlock.kind === 'builtin_cat') {
+      showToast('กรุณาเลือกบล็อค Certify ที่ต้องการอัปเดตข้อมูลก่อน');
+      return;
+    }
+    const id = empIdentity();
+    if (!id.en) {
+      showToast('ไม่พบรหัสพนักงาน (EN) สำหรับอัปเดตข้อมูลไปที่ Certification System 2.0');
+      return;
+    }
+    const set = blockCourseSet(activeBlock.id);
+    const snapRows = state.rows.filter((r) => set.has(r.code));
+    const total = snapRows.length;
+    if (total === 0) {
+      showToast('ยังไม่มีรายวิชาในบล็อคนี้สำหรับอัปเดตไปที่ Certification System 2.0');
+      return;
+    }
+    const passed = snapRows.filter((r) => r.status === 'passed').length;
+    const sig = computeAutoHistorySignature(activeBlock.id, snapRows);
+    const courses = snapRows.map((r) => ({
+      code: r.code,
+      title: r.title,
+      url: r.courseUrl,
+      status: r.status,
+      scorePercent: r.scorePercent,
+      scoreRaw: r.scoreRaw,
+      displayDate: r.displayDate
+    }));
+    state.cs2SyncBusy = true;
+    render();
+    try {
+      const data = await apiCall('exam_sync_current', {
+        method: 'POST',
+        body: {
+          en: id.en,
+          uid: id.uid,
+          user: (state.companyEmp && state.companyEmp.name) || id.user,
+          cycle: activeBlock.id,
+          cycleLabel: blockLabel(activeBlock.id),
+          roundLabel: defaultRoundLabel(activeBlock.id),
+          signature: sig,
+          courses
+        }
+      });
+      if (data && data.plan) state.plan = data.plan;
+      state.cs2SyncedSigs[id.en + '|' + activeBlock.id + '|' + sig] = true;
+      if (data && data.isComplete) {
+        state.cs2SubmittedSigs[id.en + '|' + activeBlock.id + '|' + sig] = true;
+      }
+      const extraNote = (data && data.pendingCleared)
+        ? ' · นำออกจากรายการรออัปเดตวันหมดอายุแล้ว'
+        : '';
+      showToast('อัปเดตข้อมูลปัจจุบัน (' + blockLabel(activeBlock.id) + ' · ' + passed + '/' + total + ') ไปที่ Certification System 2.0 เรียบร้อยแล้ว' + extraNote);
+    } catch (err) {
+      showToast('อัปเดตข้อมูลไม่สำเร็จ: ' + (err && err.message ? err.message : 'Error'));
+    } finally {
+      state.cs2SyncBusy = false;
+      render();
+    }
+  }
+
   function renderRoundHistory() {
     const id = empIdentity();
     document.getElementById('roundHistSub').textContent = 'พนักงาน: ' + ((state.companyEmp && state.companyEmp.name) || id.user || '-') + ' · EN ' + (id.en || '-') + ' · UID ' + (id.uid || '-');
@@ -3603,42 +3653,6 @@ html.dark .hist-recent-tag {
     }
   };
 
-  // Bookmarklet installer modal (for computers without Tampermonkey)
-  function buildBookmarkletCode() {
-    const baseUrl = location.href.split('#')[0].split('?')[0];
-    const dirUrl = baseUrl.replace(/\/[^\/]*$/, '');
-    const scriptUrl = dirUrl + '/utl_moodle_bookmarklet.js';
-    return 'javascript:(function(){var s=document.createElement("script");' +
-      's.src=' + JSON.stringify(scriptUrl + '?v=') + '+Date.now();' +
-      's.setAttribute("data-utl-exam-url",' + JSON.stringify(baseUrl) + ');' +
-      's.onerror=function(){var d=document.createElement("div");' +
-      'd.style.cssText="position:fixed;top:16px;right:16px;z-index:2147483647;background:#dc2626;color:#fff;padding:12px 16px;border-radius:10px;font-family:sans-serif;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,0.3);";' +
-      'd.textContent="โหลดสคริปต์ดึงผลสอบไม่สำเร็จ (อาจถูกบล็อกโดยหน้าเว็บนี้)";document.body.appendChild(d);setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d);},4500);};' +
-      'document.body.appendChild(s);})();';
-  }
-  function openBookmarkletModal() {
-    const code = buildBookmarkletCode();
-    document.getElementById('bmlDragLink').setAttribute('href', code);
-    document.getElementById('bmlCodeInput').value = code;
-    document.getElementById('bookmarkletBg').classList.add('open');
-  }
-  document.getElementById('openBookmarkletBtn').onclick = () => openBookmarkletModal();
-  document.getElementById('bookmarkletClose').onclick = () => document.getElementById('bookmarkletBg').classList.remove('open');
-  document.getElementById('bookmarkletBg').onclick = (e) => { if (e.target.id === 'bookmarkletBg') e.target.classList.remove('open'); };
-  document.getElementById('bmlDragLink').onclick = (e) => {
-    e.preventDefault();
-    showToast('ให้ลากปุ่มนี้ไปวางบนแถบ Favorites/Bookmarks (อย่าคลิกตรงๆ ที่หน้านี้)');
-  };
-  document.getElementById('bmlCopyBtn').onclick = async () => {
-    const inp = document.getElementById('bmlCodeInput');
-    try {
-      await navigator.clipboard.writeText(inp.value);
-    } catch {
-      inp.select();
-      document.execCommand('copy');
-    }
-    showToast('คัดลอกโค้ด Bookmarklet เรียบร้อยแล้ว');
-  };
   // Banner auto-show & auto-hide helpers
   let bannerHideTimer = null;
   let bannerDoneTimer = null;
@@ -3854,6 +3868,7 @@ html.dark .hist-recent-tag {
     state.showAllCertBlocks = !state.showAllCertBlocks;
     render();
   };
+  document.getElementById('syncCs2Btn').onclick = () => void syncCurrentToCs2();
   document.getElementById('submitCs2Btn').onclick = () => void submitCompletedToCs2();
   document.getElementById('manageBlocksBtn').onclick = () => openBlocksManager();
   document.getElementById('openPickerBtn').onclick = () => {
