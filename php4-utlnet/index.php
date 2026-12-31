@@ -1249,10 +1249,11 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             line-height: 1;
         }
 
+        #companyResignedModal .modal-content.resigned-modal-content,
         .resigned-modal-content {
-            max-width: 1120px;
-            width: 96%;
-            max-height: 90vh;
+            max-width: 1380px;
+            width: 95vw;
+            max-height: 92vh;
             padding: 0;
             border-radius: 18px;
             overflow: hidden;
@@ -1266,7 +1267,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         .resigned-modal-header {
             background: linear-gradient(135deg, #be123c 0%, #881337 100%);
             color: #fff;
-            padding: 1rem 1.35rem;
+            padding: 0.85rem 1.25rem;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -1276,25 +1277,25 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         .resigned-modal-header h3 {
             margin: 0;
-            font-size: 1.08rem;
+            font-size: 1.04rem;
             font-weight: 700;
             color: #fff;
         }
 
         .resigned-modal-header p {
-            margin: 0.2rem 0 0;
-            font-size: 0.8rem;
+            margin: 0.15rem 0 0;
+            font-size: 0.78rem;
             color: rgba(255, 241, 242, 0.9);
         }
 
         .resigned-toolbar {
-            padding: 0.85rem 1.25rem;
+            padding: 0.65rem 1.2rem;
             background: #f8fafc;
             border-bottom: 1px solid #e2e8f0;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 0.75rem;
+            gap: 0.65rem;
             flex-wrap: wrap;
             flex-shrink: 0;
         }
@@ -1303,7 +1304,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         .resigned-toolbar-right {
             display: flex;
             align-items: center;
-            gap: 0.5rem;
+            gap: 0.45rem;
             flex-wrap: wrap;
         }
 
@@ -1369,15 +1370,15 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         .resigned-body {
             flex: 1 1 auto;
-            min-height: 180px;
+            min-height: 200px;
             overflow: auto;
-            padding: 0.85rem 1.25rem;
+            padding: 0.55rem 1rem 0.75rem;
         }
 
         .resigned-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 0.82rem;
+            font-size: 0.79rem;
         }
 
         .resigned-table thead th {
@@ -1387,30 +1388,62 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             background: #f1f5f9;
             color: #334155;
             font-weight: 700;
+            font-size: 0.75rem;
             text-align: left;
-            padding: 0.65rem 0.65rem;
+            padding: 0.52rem 0.55rem;
             border-bottom: 1px solid #cbd5e1;
             white-space: nowrap;
         }
 
         .resigned-table tbody td {
-            padding: 0.6rem 0.65rem;
+            padding: 0.42rem 0.55rem;
             border-bottom: 1px solid #e2e8f0;
             vertical-align: middle;
             color: #1e293b;
+            line-height: 1.32;
         }
 
         .resigned-table tbody tr:hover {
             background: #fff1f2;
         }
 
+        .resigned-photo-img {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            object-fit: cover;
+            display: block;
+            cursor: pointer;
+            border: 1.5px solid #e2e8f0;
+            transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+        }
+
+        .resigned-photo-img:hover {
+            transform: scale(1.16);
+            border-color: #6366f1;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.28);
+        }
+
+        .resigned-tenure-pill {
+            display: inline-block;
+            padding: 0.16rem 0.48rem;
+            border-radius: 7px;
+            background: #f0fdfa;
+            border: 1px solid #99f6e4;
+            color: #0f766e;
+            font-size: 0.74rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
         .resigned-status-pill {
             display: inline-flex;
             align-items: center;
             gap: 0.25rem;
-            padding: 0.2rem 0.55rem;
+            padding: 0.16rem 0.5rem;
             border-radius: 999px;
-            font-size: 0.72rem;
+            font-size: 0.71rem;
             font-weight: 700;
             white-space: nowrap;
         }
@@ -1427,9 +1460,9 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         .resigned-empty {
             text-align: center;
-            padding: 2.5rem 1rem;
+            padding: 2.25rem 1rem;
             color: #64748b;
-            font-size: 0.9rem;
+            font-size: 0.88rem;
         }
 
         .company-filter-card {
@@ -11030,20 +11063,21 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 <table class="resigned-table">
                     <thead>
                         <tr>
-                            <th style="width:36px;"><input type="checkbox" id="companyResignedSelectAll" aria-label="เลือกทั้งหมด"></th>
-                            <th style="width:52px;">รูป</th>
-                            <th>E/N</th>
-                            <th>ชื่อพนักงาน</th>
-                            <th>Dept / Group</th>
-                            <th>Position / Supervisor</th>
-                            <th>วันเริ่มงาน</th>
-                            <th>Certify</th>
-                            <th>สถานะ / วันที่ตรวจพบ</th>
-                            <th style="width:72px;">จัดการ</th>
+                            <th style="width:34px;text-align:center;"><input type="checkbox" id="companyResignedSelectAll" aria-label="เลือกทั้งหมด"></th>
+                            <th style="width:46px;text-align:center;">รูป</th>
+                            <th style="width:76px;">E/N</th>
+                            <th style="min-width:170px;">ชื่อพนักงาน</th>
+                            <th style="min-width:128px;">Dept / Group</th>
+                            <th style="min-width:150px;">Position / Supervisor</th>
+                            <th style="width:94px;">วันเริ่มงาน</th>
+                            <th style="width:98px;">อายุงาน</th>
+                            <th style="width:108px;">Certify</th>
+                            <th style="width:144px;">สถานะ / วันที่ตรวจพบ</th>
+                            <th style="width:62px;text-align:center;">จัดการ</th>
                         </tr>
                     </thead>
                     <tbody id="companyResignedBody">
-                        <tr><td colspan="10" class="resigned-empty">กำลังโหลดประวัติ...</td></tr>
+                        <tr><td colspan="11" class="resigned-empty">กำลังโหลดประวัติ...</td></tr>
                     </tbody>
                 </table>
             </div>

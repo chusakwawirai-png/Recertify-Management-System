@@ -6575,6 +6575,50 @@
       selAll.indeterminate = checkedCount > 0 && checkedCount < companyResignedFilteredIds.length;
     }
   }
+  function formatResignedTenure(dohStr, endDateStr, isRejoined) {
+    const mStart = String(dohStr || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!mStart) return { short: "-", full: "" };
+    const sy = parseInt(mStart[1], 10);
+    const sm = parseInt(mStart[2], 10) - 1;
+    const sd = parseInt(mStart[3], 10);
+    let endDate = new Date();
+    if (!isRejoined && endDateStr) {
+      const mEnd = String(endDateStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (mEnd) {
+        endDate = new Date(parseInt(mEnd[1], 10), parseInt(mEnd[2], 10) - 1, parseInt(mEnd[3], 10));
+      }
+    }
+    const startDate = new Date(sy, sm, sd);
+    if (isNaN(startDate.getTime()) || isNaN(endDate.getTime()) || endDate < startDate) {
+      return { short: "-", full: "" };
+    }
+    let years = endDate.getFullYear() - startDate.getFullYear();
+    let months = endDate.getMonth() - startDate.getMonth();
+    let days = endDate.getDate() - startDate.getDate();
+    if (days < 0) {
+      const prevMonthDays = new Date(endDate.getFullYear(), endDate.getMonth(), 0).getDate();
+      days += prevMonthDays;
+      months -= 1;
+    }
+    if (months < 0) {
+      months += 12;
+      years -= 1;
+    }
+    if (years < 0) return { short: "-", full: "" };
+    const fullParts = [];
+    if (years > 0) fullParts.push(`${years} ปี`);
+    if (months > 0) fullParts.push(`${months} เดือน`);
+    if (days > 0 || fullParts.length === 0) fullParts.push(`${days} วัน`);
+    let shortText = "";
+    if (years > 0) {
+      shortText = months > 0 ? `${years} ปี ${months} ด.` : `${years} ปี`;
+    } else if (months > 0) {
+      shortText = days > 0 ? `${months} ด. ${days} วัน` : `${months} เดือน`;
+    } else {
+      shortText = `${days} วัน`;
+    }
+    return { short: shortText, full: fullParts.join(" ") };
+  }
   function renderCompanyResignedTable() {
     const tbody = optEl("companyResignedBody");
     const summaryEl = optEl("companyResignedSummary");
@@ -6599,7 +6643,7 @@
       const msg = companyResignedHistory.length === 0
         ? "ยังไม่พบประวัติพนักงานที่ออกจากบริษัท"
         : "ไม่พบรายการที่ตรงกับเงื่อนไขการค้นหา";
-      tbody.innerHTML = `<tr><td colspan="10" class="resigned-empty">${escapeHtml(msg)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="11" class="resigned-empty">${escapeHtml(msg)}</td></tr>`;
       updateCompanyResignedButtons();
       return;
     }
@@ -6610,25 +6654,47 @@
       const thaiName = String(item.thaiName || "");
       const picUrl = sanitizeImageUrl(item.picture || "", DEFAULT_AVATAR_SM);
       const checked = companyResignedSelectedIds.has(id);
+      const tenure = formatResignedTenure(item.doh, item.leftDetectedAt, !!item.rejoined);
+      const tenureHtml = tenure.short !== "-"
+        ? `<span class="resigned-tenure-pill" title="${escapeHtml("อายุงาน: " + tenure.full)}">${escapeHtml(tenure.short)}</span>`
+        : `<span style="color:#94a3b8;">-</span>`;
       const certHtml = item.inRecertify
-        ? `<span class="company-certify-badge">${escapeHtml(item.certify || "Cert")}</span>${item.expireDate ? `<div style="font-size:0.72rem;color:#64748b;margin-top:2px;">${escapeHtml(item.expireDate)}</div>` : ""}`
+        ? `<span class="company-certify-badge">${escapeHtml(item.certify || "Cert")}</span>${item.expireDate ? `<div style="font-size:0.71rem;color:#64748b;margin-top:2px;white-space:nowrap;">${escapeHtml(item.expireDate)}</div>` : ""}`
         : `<span style="color:#94a3b8;">-</span>`;
       const statusHtml = item.rejoined
-        ? `<span class="resigned-status-pill is-rejoined">✓ กลับมาแล้ว</span><div style="font-size:0.72rem;color:#64748b;margin-top:2px;">ออก: ${escapeHtml(item.leftDetectedAt || "-")}</div>${item.rejoinedAt ? `<div style="font-size:0.7rem;color:#166534;">กลับ: ${escapeHtml(item.rejoinedAt)}</div>` : ""}`
-        : `<span class="resigned-status-pill is-left">ออกแล้ว</span><div style="font-size:0.72rem;color:#64748b;margin-top:2px;">${escapeHtml(item.leftDetectedAt || "-")}</div>`;
+        ? `<span class="resigned-status-pill is-rejoined">✓ กลับมาแล้ว</span><div style="font-size:0.71rem;color:#64748b;margin-top:2px;white-space:nowrap;">ออก: ${escapeHtml(item.leftDetectedAt || "-")}</div>${item.rejoinedAt ? `<div style="font-size:0.7rem;color:#166534;white-space:nowrap;">กลับ: ${escapeHtml(item.rejoinedAt)}</div>` : ""}`
+        : `<span class="resigned-status-pill is-left">ออกแล้ว</span><div style="font-size:0.71rem;color:#64748b;margin-top:2px;white-space:nowrap;">${escapeHtml(item.leftDetectedAt || "-")}</div>`;
+      const photoDisplayName = thaiName ? `${name} (${thaiName})` : name;
+      const photoDetails = [
+        `E/N: ${en}`,
+        item.dept ? `Dept: ${item.dept}${item.group ? " / " + item.group : ""}` : "",
+        item.position ? `Position: ${item.position}` : "",
+        item.doh ? `วันเริ่มงาน: ${item.doh}` : "",
+        tenure.full ? `อายุงาน: ${tenure.full}` : ""
+      ].filter(Boolean).join(" | ");
       return `<tr>
-        <td><input type="checkbox" class="user-row-check" data-resigned-check="${escapeHtml(id)}"${checked ? " checked" : ""}></td>
-        <td><img src="${escapeHtml(picUrl)}" alt="${escapeHtml(name)}" class="employee-photo" referrerpolicy="no-referrer" style="width:34px;height:34px;object-fit:cover;"></td>
-        <td style="font-weight:700;color:#4338ca;">${escapeHtml(en)}</td>
-        <td><div style="font-weight:600;">${escapeHtml(name)}</div>${thaiName ? `<div style="font-size:0.74rem;color:#64748b;">${escapeHtml(thaiName)}</div>` : ""}</td>
-        <td><div>${escapeHtml(item.dept || "-")}</div><div style="font-size:0.73rem;color:#64748b;">${escapeHtml(item.group || "")}</div></td>
-        <td><div>${escapeHtml(item.position || "-")}</div><div style="font-size:0.73rem;color:#64748b;">${escapeHtml(item.supervisor || "")}</div></td>
-        <td style="white-space:nowrap;">${escapeHtml(item.doh || "-")}</td>
+        <td style="text-align:center;"><input type="checkbox" class="user-row-check" data-resigned-check="${escapeHtml(id)}"${checked ? " checked" : ""}></td>
+        <td style="text-align:center;"><img src="${escapeHtml(picUrl)}" alt="${escapeHtml(name)}" class="resigned-photo-img" referrerpolicy="no-referrer" title="คลิกเพื่อดูรูปขนาดใหญ่" data-resigned-photo="${escapeHtml(picUrl)}" data-resigned-photo-name="${escapeHtml(photoDisplayName)}" data-resigned-photo-details="${escapeHtml(photoDetails)}"></td>
+        <td style="font-weight:700;color:#4338ca;white-space:nowrap;">${escapeHtml(en)}</td>
+        <td><div style="font-weight:600;color:#0f172a;">${escapeHtml(name)}</div>${thaiName ? `<div style="font-size:0.72rem;color:#64748b;">${escapeHtml(thaiName)}</div>` : ""}</td>
+        <td><div style="font-weight:500;">${escapeHtml(item.dept || "-")}</div>${item.group ? `<div style="font-size:0.71rem;color:#64748b;">${escapeHtml(item.group)}</div>` : ""}</td>
+        <td><div>${escapeHtml(item.position || "-")}</div>${item.supervisor ? `<div style="font-size:0.71rem;color:#64748b;">${escapeHtml(item.supervisor)}</div>` : ""}</td>
+        <td style="white-space:nowrap;font-variant-numeric:tabular-nums;">${escapeHtml(item.doh || "-")}</td>
+        <td style="white-space:nowrap;">${tenureHtml}</td>
         <td>${certHtml}</td>
         <td>${statusHtml}</td>
-        <td><button type="button" class="btn btn-danger btn-sm" data-resigned-del="${escapeHtml(id)}">ลบ</button></td>
+        <td style="text-align:center;"><button type="button" class="btn btn-danger btn-sm" style="padding:0.24rem 0.56rem;font-size:0.75rem;" data-resigned-del="${escapeHtml(id)}">ลบ</button></td>
       </tr>`;
     }).join("");
+    tbody.querySelectorAll("img[data-resigned-photo]").forEach((img) => {
+      img.addEventListener("click", () => {
+        openPhotoModal(
+          img.getAttribute("data-resigned-photo") || "",
+          img.getAttribute("data-resigned-photo-name") || "Employee",
+          img.getAttribute("data-resigned-photo-details") || ""
+        );
+      });
+    });
     tbody.querySelectorAll("input[data-resigned-check]").forEach((cb) => {
       cb.addEventListener("change", () => {
         const id = cb.getAttribute("data-resigned-check") || "";
@@ -6666,7 +6732,7 @@
     if (modal) modal.classList.add("active");
     if (refreshBtn) refreshBtn.disabled = true;
     if (noticeEl) noticeEl.style.display = "none";
-    if (tbody) tbody.innerHTML = '<tr><td colspan="10" class="resigned-empty">กำลังตรวจสอบรายชื่อพนักงาน...</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="11" class="resigned-empty">กำลังตรวจสอบรายชื่อพนักงาน...</td></tr>';
     try {
       const data = await apiRequest(`/api/company-employees/resigned${forceRefresh ? "?refresh=1" : ""}`, { method: "GET" });
       companyResignedHistory = Array.isArray(data.history) ? data.history : [];
@@ -6696,7 +6762,7 @@
       renderCompanyResignedTable();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "ไม่สามารถโหลดประวัติพนักงานออกได้";
-      if (tbody) tbody.innerHTML = `<tr><td colspan="10" class="resigned-empty">${escapeHtml(msg)}</td></tr>`;
+      if (tbody) tbody.innerHTML = `<tr><td colspan="11" class="resigned-empty">${escapeHtml(msg)}</td></tr>`;
       showNotification(msg, "error");
     } finally {
       if (refreshBtn) refreshBtn.disabled = false;
