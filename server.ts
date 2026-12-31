@@ -1321,6 +1321,45 @@ app.post('/api/exam-plans/history/delete', requireAuth, requireRole('admin', 'ed
   res.json({ ok: true, plan: rec });
 });
 
+app.post('/api/exam-plans/attempt-clean-log', requireAuth, requireRole('admin', 'editor'), async (req: AuthenticatedRequest, res) => {
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  const en = cleanExamStr(body.en, 40).toUpperCase();
+  const uid = cleanExamStr(body.uid, 40);
+  const userName = cleanExamStr(body.user, 160);
+  const courseCode = cleanExamStr(body.courseCode, 40).toUpperCase();
+  const quizIdRaw = cleanExamStr(body.quizId, 24);
+  const quizId = /^\d{1,12}$/.test(quizIdRaw) ? quizIdRaw : '';
+  const certify = cleanExamStr(body.certify, 48).toUpperCase();
+  const cleanMode = cleanExamStr(body.mode, 32) === 'manual_log' ? 'manual_log' : 'moodle_form_submit';
+  const note = cleanExamStr(body.note, 300);
+  const rawIds = Array.isArray(body.attemptIds) ? body.attemptIds : [];
+  const attemptIds = Array.from(
+    new Set(rawIds.map((x) => cleanExamStr(x, 48)).filter(Boolean)),
+  ).slice(0, 100);
+
+  if (!en && !uid && !quizId && attemptIds.length === 0) {
+    res.status(400).json({ error: 'กรุณาระบุข้อมูลพนักงาน รหัสแบบทดสอบ หรือรายการที่ลบอย่างน้อย 1 รายการ' });
+    return;
+  }
+
+  const empLabel = en || (uid ? `UID:${uid}` : userName || '-');
+  const log = addLog('EXAM_ATTEMPT_CLEAN', req.session!.username, {
+    employee: empLabel,
+    EN: en,
+    uid,
+    name: userName,
+    certify,
+    courseCode,
+    quizId,
+    attemptCount: attemptIds.length,
+    attemptIds: attemptIds.slice(0, 20).join(', '),
+    mode: cleanMode,
+    note,
+  });
+  await persistDatabase();
+  res.json({ ok: true, savedAt: Date.now(), log });
+});
+
 // Company employee directory (live MySQL lookup runs on utlnet PHP 4 server)
 app.get('/api/company-employees', requireAuth, (_req, res) => {
   res.status(503).json({

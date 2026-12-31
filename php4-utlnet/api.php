@@ -2507,5 +2507,66 @@ if ($action === 'exam_submit_completed' && $method === 'POST') {
     ), 200, 'OK');
 }
 
+if ($action === 'exam_attempt_clean_log' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin', 'editor', 'user'));
+    $body = api_read_json_body();
+
+    $en = strtoupper(api_clean_exam_str(isset($body['en']) ? $body['en'] : '', 40));
+    $uid = api_clean_exam_str(isset($body['uid']) ? $body['uid'] : '', 40);
+    $user_name = api_clean_exam_str(isset($body['user']) ? $body['user'] : '', 160);
+    $course_code = strtoupper(api_clean_exam_str(isset($body['courseCode']) ? $body['courseCode'] : '', 40));
+    $quiz_id_raw = api_clean_exam_str(isset($body['quizId']) ? $body['quizId'] : '', 24);
+    $quiz_id = preg_match('/^\d{1,12}$/', $quiz_id_raw) ? $quiz_id_raw : '';
+    $certify = strtoupper(api_clean_exam_str(isset($body['certify']) ? $body['certify'] : '', 48));
+    $mode_raw = api_clean_exam_str(isset($body['mode']) ? $body['mode'] : 'moodle_form_submit', 32);
+    $clean_mode = ($mode_raw === 'manual_log') ? 'manual_log' : 'moodle_form_submit';
+    $note = api_clean_exam_str(isset($body['note']) ? $body['note'] : '', 300);
+
+    $attempt_ids = array();
+    if (isset($body['attemptIds']) && is_array($body['attemptIds'])) {
+        $seen_ids = array();
+        foreach ($body['attemptIds'] as $aid) {
+            $clean_aid = api_clean_exam_str($aid, 48);
+            if ($clean_aid !== '' && !isset($seen_ids[$clean_aid])) {
+                $seen_ids[$clean_aid] = true;
+                $attempt_ids[] = $clean_aid;
+                if (count($attempt_ids) >= 100) {
+                    break;
+                }
+            }
+        }
+    }
+
+    if ($en === '' && $uid === '' && $quiz_id === '' && count($attempt_ids) === 0) {
+        api_send_error(400, 'Bad Request', 'กรุณาระบุข้อมูลพนักงาน รหัสแบบทดสอบ หรือรายการที่ลบอย่างน้อย 1 รายการ');
+    }
+
+    $emp_label = $en !== '' ? $en : ($uid !== '' ? ('UID:' . $uid) : ($user_name !== '' ? $user_name : '-'));
+    $log = api_add_log($db, 'EXAM_ATTEMPT_CLEAN', $session['username'], array(
+        'employee' => $emp_label,
+        'EN' => $en,
+        'uid' => $uid,
+        'name' => $user_name,
+        'certify' => $certify,
+        'courseCode' => $course_code,
+        'quizId' => $quiz_id,
+        'attemptCount' => count($attempt_ids),
+        'attemptIds' => implode(', ', array_slice($attempt_ids, 0, 20)),
+        'mode' => $clean_mode,
+        'note' => $note
+    ), null);
+
+    if (!api_save_db($db)) {
+        api_send_error(500, 'Internal Server Error', 'ไม่สามารถบันทึก Log การลบข้อสอบได้ กรุณาตรวจสอบสิทธิ์เขียนโฟลเดอร์ data/');
+    }
+
+    api_send_json(array(
+        'ok' => true,
+        'savedAt' => api_get_now_ms(),
+        'log' => $log
+    ), 200, 'OK');
+}
+
 api_send_error(404, 'Not Found', 'Unknown API action');
 ?>

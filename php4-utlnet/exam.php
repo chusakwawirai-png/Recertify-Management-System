@@ -179,6 +179,8 @@ header::after {
 .hdr-btn.auth-out:hover { background: rgba(225, 29, 72, 0.4); border-color: rgba(251, 113, 133, 0.78); }
 .hdr-btn.primary { background: #4f46e5; border-color: #6366f1; color: #fff; }
 .hdr-btn.primary:hover { background: #4338ca; }
+.hdr-btn.danger { border-color: rgba(244, 63, 94, 0.48); background: rgba(225, 29, 72, 0.18); color: #ffe4e6; }
+.hdr-btn.danger:hover { background: rgba(225, 29, 72, 0.36); border-color: rgba(251, 113, 133, 0.78); color: #fff; }
 .hdr-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
 
 /* Main layout */
@@ -1069,12 +1071,16 @@ html.dark .hist-recent-tag {
       </a>
       <div class="brand-title">UTL e-Learning · ระบบตรวจสอบสถานะการสอบพนักงาน</div>
     </div>
-    <div class="header-actions">
+    <div id="header-actions" class="header-actions">
       <span id="connLabel" class="conn-text viewer-hidden">รอข้อมูลจาก Moodle</span>
       <button id="openBookmarkletBtn" class="hdr-btn viewer-hidden" type="button" title="ติดตั้งปุ่มดึงผลสอบแบบ Bookmarklet (ไม่ต้องใช้ Tampermonkey)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
         Bookmarklet
       </button>
+      <a id="attemptCleanerBtn" class="hdr-btn danger viewer-hidden" href="attempt_cleaner/index.php" title="เปิดหน้าลบประวัติการสอบใน Moodle (Attempt Cleaner)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        ลบข้อสอบ
+      </a>
       <button id="printBtn" class="hdr-btn viewer-hidden" type="button" title="พิมพ์รายงาน">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
         พิมพ์
@@ -2649,6 +2655,24 @@ html.dark .hist-recent-tag {
         mParams.set('force', '1');
       }
       goMoodleBtn.setAttribute('href', MOODLE_BASE + '/login/index.php#' + mParams.toString());
+    }
+
+    const attemptCleanerBtn = document.getElementById('attemptCleanerBtn');
+    if (attemptCleanerBtn) {
+      const cParams = new URLSearchParams();
+      const cId = empIdentity();
+      if (cId.en) cParams.set('en', cId.en);
+      if (cId.uid) cParams.set('uid', cId.uid);
+      if (cId.user && !looksLikeCourse(cId.user)) cParams.set('user', cId.user);
+      if (activeBlock) {
+        if (activeBlock.id) cParams.set('block', activeBlock.id);
+        const certVal = String(activeBlock.certifyCode || activeBlock.label || '').trim();
+        if (certVal) cParams.set('certify', certVal);
+        const blockCodes = Array.from(new Set(byCat.map((r) => normCode(r.code)).filter(Boolean))).slice(0, 40);
+        if (blockCodes.length) cParams.set('codes', blockCodes.join(','));
+      }
+      const cQs = cParams.toString();
+      attemptCleanerBtn.setAttribute('href', 'attempt_cleaner/index.php' + (cQs ? '?' + cQs : ''));
     }
 
     document.getElementById('stAll').textContent = 'ทั้งหมด (' + byCat.length + ')';
