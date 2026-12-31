@@ -9034,7 +9034,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             overflow: hidden;
             border: 1.5px solid rgba(232, 196, 106, 0.72);
             box-shadow: 0 14px 30px -14px rgba(2, 6, 23, 0.72);
-            background: #fdf9ee;
+            background: #0f173b;
         }
         .ny2027-banner-img {
             display: block;
@@ -9048,10 +9048,10 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         /* Interactive hotspot aligned directly onto the card's top-right X button */
         .ny2027-close-hotspot {
             position: absolute;
-            top: 2.3%;
-            right: 1.85%;
-            width: 4.8%;
-            height: 6.4%;
+            top: 1.5%;
+            right: 1.2%;
+            width: 4.6%;
+            height: 6.2%;
             border-radius: 50%;
             border: 2px solid transparent;
             background: transparent;
@@ -9061,9 +9061,9 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         }
         .ny2027-close-hotspot:hover,
         .ny2027-close-hotspot:focus-visible {
-            background: rgba(10, 24, 54, 0.12);
-            border-color: rgba(212, 164, 56, 0.9);
-            box-shadow: 0 0 0 3px rgba(232, 196, 106, 0.32);
+            background: rgba(255, 248, 220, 0.18);
+            border-color: rgba(246, 213, 122, 0.95);
+            box-shadow: 0 0 14px rgba(232, 196, 106, 0.55);
             transform: scale(1.06);
             outline: none;
         }
@@ -9071,10 +9071,10 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         /* Interactive hotspot aligned directly onto the card's "เข้าสู่ระบบ (Dashboard)" button */
         .ny2027-enter-hotspot {
             position: absolute;
-            left: 33.6%;
-            top: 84.8%;
-            width: 32.8%;
-            height: 9.5%;
+            left: 34.0%;
+            top: 85.1%;
+            width: 32.0%;
+            height: 8.8%;
             border-radius: 999px;
             border: 2px solid transparent;
             background: transparent;
@@ -11298,12 +11298,12 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         </div>
     </div>
 
-    <!-- Thai New Year 2027 Greeting Modal -->
-    <?php $ny2027ImgVer = @filemtime(dirname(__FILE__) . '/ny2027-thai-banner.webp'); if (!$ny2027ImgVer) { $ny2027ImgVer = 1; } ?>
-    <div id="ny2027GreetingModal" class="ny2027-overlay" role="dialog" aria-modal="true" aria-label="สวัสดีปีใหม่ไทย ๒๕๗๐ ต้อนรับปี 2027">
+    <!-- Happy New Year 2027 Greeting Modal -->
+    <?php $ny2027ImgVer = @filemtime(dirname(__FILE__) . '/ny2027-banner.png'); if (!$ny2027ImgVer) { $ny2027ImgVer = 1; } ?>
+    <div id="ny2027GreetingModal" class="ny2027-overlay" role="dialog" aria-modal="true" aria-label="สวัสดีปีใหม่ ๒๕๗๐ HAPPY NEW YEAR 2027">
         <div class="ny2027-dialog">
             <div id="ny2027BannerFrame" class="ny2027-banner-frame">
-                <img id="ny2027BannerImg" class="ny2027-banner-img" src="ny2027-thai-banner.webp?v=<?php echo $ny2027ImgVer; ?>" alt="สวัสดีปีใหม่ไทย ๒๕๗๐ ต้อนรับปี 2027 Certification System 2.0">
+                <img id="ny2027BannerImg" class="ny2027-banner-img" src="ny2027-banner.png?v=<?php echo $ny2027ImgVer; ?>" alt="สวัสดีปีใหม่ ๒๕๗๐ HAPPY NEW YEAR 2027 Certification System 2.0">
                 <button type="button" id="ny2027CloseBtn" class="ny2027-close-hotspot" aria-label="ปิดหน้าต่างคำอวยพร" title="ปิด"></button>
                 <button type="button" id="ny2027EnterDashboardBtn" class="ny2027-enter-hotspot" aria-label="เข้าสู่ระบบ (Dashboard)" title="เข้าสู่ระบบ (Dashboard)"></button>
             </div>
