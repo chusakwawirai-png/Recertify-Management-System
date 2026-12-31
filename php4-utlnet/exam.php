@@ -2639,6 +2639,9 @@ html.dark .hist-recent-tag {
       if (isCycleTab && activeBlock && byCat.length > 0 && byCat.length <= 30) {
         mParams.set('priority', byCat.map((r) => normCode(r.code)).filter(Boolean).join(','));
       }
+      if (!state.payload || !Array.isArray(state.payload.exams) || state.payload.exams.length === 0) {
+        mParams.set('force', '1');
+      }
       goMoodleBtn.setAttribute('href', MOODLE_BASE + '/login/index.php#' + mParams.toString());
     }
 
