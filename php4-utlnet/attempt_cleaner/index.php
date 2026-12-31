@@ -163,18 +163,31 @@ main {
   display: flex; flex-direction: column; gap: 14px;
 }
 
+.toast-bar {
+  position: fixed; top: 68px; right: 20px; z-index: 80;
+  max-width: min(460px, calc(100vw - 32px));
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 11px 15px; border-radius: var(--radius-md);
+  background: var(--amber-soft); border: 1px solid var(--amber-border); color: var(--amber-text);
+  font-size: 12.5px; font-weight: 600;
+  box-shadow: 0 12px 30px -8px rgba(15, 23, 42, 0.28);
+  opacity: 0; transform: translateY(-10px); pointer-events: none;
+  transition: opacity 0.24s var(--ease), transform 0.24s var(--ease);
+}
+.toast-bar.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+.toast-bar.is-ok { background: var(--emerald-soft); border-color: var(--emerald-border); color: var(--emerald-text); }
+.toast-bar.is-err { background: var(--rose-soft); border-color: var(--rose-border); color: var(--rose-text); }
+.toast-bar.is-info { background: var(--indigo-soft); border-color: var(--indigo-border); color: var(--indigo-text); }
+
 .notice-bar {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
   padding: 10px 14px; border-radius: var(--radius-md);
   background: var(--amber-soft); border: 1px solid var(--amber-border); color: var(--amber-text);
   font-size: 12.5px;
 }
-.notice-bar.is-ok { background: var(--emerald-soft); border-color: var(--emerald-border); color: var(--emerald-text); }
-.notice-bar.is-err { background: var(--rose-soft); border-color: var(--rose-border); color: var(--rose-text); }
-.notice-bar.is-info { background: var(--indigo-soft); border-color: var(--indigo-border); color: var(--indigo-text); }
 .notice-close {
   border: none; background: transparent; color: inherit; font-size: 17px; line-height: 1;
-  cursor: pointer; padding: 0 4px; opacity: 0.75;
+  cursor: pointer; padding: 0 4px; opacity: 0.75; flex-shrink: 0;
 }
 .notice-close:hover { opacity: 1; }
 
@@ -196,12 +209,17 @@ main {
   display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center;
 }
 .emp-avatar {
-  width: 52px; height: 52px; border-radius: 14px; overflow: hidden;
-  background: var(--indigo-soft); border: 1px solid var(--indigo-border);
+  position: relative;
+  width: 50px; height: 58px; border-radius: 12px; overflow: hidden;
+  background: var(--indigo-soft); border: 1.5px solid var(--indigo-border);
   color: var(--indigo-text); font-weight: 800; font-size: 18px;
   display: grid; place-items: center; flex-shrink: 0;
+  box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.18);
 }
-.emp-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.emp-avatar img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: top center; display: block;
+}
 .emp-name { font-size: 16px; font-weight: 800; color: var(--text); }
 .emp-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 12px; color: var(--text-2); margin-top: 3px; }
 .badge {
@@ -346,12 +364,12 @@ tbody tr.is-selected { background: var(--rose-soft); }
   </div>
 </header>
 
-<main>
-  <div id="statusBanner" class="notice-bar is-info" style="display:none;">
-    <div id="statusBannerText"></div>
-    <button type="button" id="statusBannerClose" class="notice-close" aria-label="ปิด">&times;</button>
-  </div>
+<div id="statusBanner" class="toast-bar is-info" role="status" aria-live="polite">
+  <div id="statusBannerText"></div>
+  <button type="button" id="statusBannerClose" class="notice-close" aria-label="ปิด">&times;</button>
+</div>
 
+<main>
   <div id="viewerNotice" class="notice-bar" style="display:none;">
     <div>
       <strong>โหมดดูอย่างเดียว:</strong> กรุณาเข้าสู่ระบบ <b>Certification System 2.0</b> (ปุ่มมุมขวาบน) ด้วยบัญชีที่มีสิทธิ์แก้ไข (User / Editor / Admin) เพื่อค้นหาข้อมูลพนักงานจากฐานข้อมูลและใช้งานเต็มรูปแบบ
@@ -367,7 +385,10 @@ tbody tr.is-selected { background: var(--rose-soft); }
   <!-- Employee & Block Context -->
   <section class="panel" aria-label="ข้อมูลพนักงานและบล็อคที่เลือก">
     <div class="emp-strip">
-      <div class="emp-avatar" id="empAvatar">U</div>
+      <div class="emp-avatar" id="empAvatar">
+        <span id="empAvatarInitial">U</span>
+        <img id="empAvatarImg" alt="รูปพนักงาน" referrerpolicy="no-referrer" style="display:none;">
+      </div>
       <div>
         <div class="emp-name" id="empDisplayName">ยังไม่ได้ระบุพนักงาน</div>
         <div class="emp-meta">
@@ -381,14 +402,10 @@ tbody tr.is-selected { background: var(--rose-soft); }
         <span id="roleBadge" class="badge">ดูอย่างเดียว</span>
       </div>
     </div>
-    <div id="codesToolbarRow" style="display:none;margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-      <label style="display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--indigo-text);cursor:pointer;">
-        <input type="checkbox" id="autoJumpOnChipCheck" checked>
-        <span>⚡ คลิกชื่อวิชาด้านล่างแล้วพาไปหน้าลบใน Moodle ทันที (กรองชื่อ/สกุล + สแกนทุกหน้า + ติ๊กข้อสอบให้เลย)</span>
-      </label>
-      <span class="field-hint">อัปเดต UTL Moodle Extension เป็น v2.10.0 (รัน .bat แล้วกด Reload ↻)</span>
+    <div id="codesToolbarRow" hidden style="display:none;">
+      <input type="checkbox" id="autoJumpOnChipCheck" checked>
     </div>
-    <div id="codesChipRow" class="codes-row" style="display:none;margin-top:8px;padding-top:0;border-top:none;"></div>
+    <div id="codesChipRow" class="codes-row" hidden style="display:none;"></div>
   </section>
 
   <!-- Target Quiz & Employee Parameters (3-Field Streamlined Flow) -->
@@ -400,6 +417,7 @@ tbody tr.is-selected { background: var(--rose-soft); }
       </div>
       <div class="btn-row">
         <a id="openCourseBtn" class="btn sm" href="#" target="utl_moodle_window" rel="noopener" style="display:none;">เปิดหน้าวิชา ↗</a>
+        <button type="button" id="resetFieldsBtn" class="btn" title="ล้างข้อมูลช่องกรอกทั้งหมด">↺ รีเซ็ต</button>
         <a id="autoGoMoodleDeleteBtn" class="btn danger" href="http://th1srelearning/moodle/login/index.php" target="utl_moodle_window" rel="noopener">🗑️ ไปหน้าลบข้อสอบใน Moodle ↗</a>
       </div>
     </div>
@@ -407,7 +425,7 @@ tbody tr.is-selected { background: var(--rose-soft); }
     <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));">
       <div class="field">
         <label for="courseCodeInput">① รหัสวิชา (Course Code)</label>
-        <input type="text" id="courseCodeInput" list="courseCodeList" class="mono" placeholder="เช่น AZCL1010, AZ5S1010 หรือคลิกชิปด้านบน">
+        <input type="text" id="courseCodeInput" list="courseCodeList" class="mono" placeholder="เช่น AZCL1010, AZ5S1010, HB3OS020">
         <datalist id="courseCodeList"></datalist>
         <span class="field-hint" id="courseTitleHint">เลือกหรือพิมพ์รหัสวิชาที่ต้องการเข้าไปลบข้อสอบ</span>
       </div>
@@ -432,18 +450,17 @@ tbody tr.is-selected { background: var(--rose-soft); }
       </div>
     </div>
 
-    <details class="helper-box viewer-hidden">
+    <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--text-2);cursor:pointer;">
+        <input type="checkbox" id="onlyNotFullCheck" checked style="width:15px;height:15px;accent-color:var(--rose);cursor:pointer;">
+        <span>เลือกเฉพาะข้อสอบที่ได้คะแนนไม่เต็ม (ข้ามรายการที่ได้คะแนนเต็มอัตโนมัติ)</span>
+      </label>
+    </div>
+
+    <details class="helper-box viewer-hidden" hidden style="display:none;">
       <summary>⚙️ ตั้งค่าขั้นสูง: กำหนด Quiz Module ID (cmid) ด้วยตนเอง</summary>
-      <div class="form-grid" style="margin-top:10px;align-items:end;">
-        <div class="field">
-          <label for="quizIdInput">Quiz Module ID (cmid บน report.php?id=...)</label>
-          <input type="text" id="quizIdInput" class="mono" placeholder="เช่น 77429, 65204 หรือวางลิงก์ report.php">
-          <span class="field-hint">หากว่างไว้ ส่วนขยายจะดึงเลข Quiz ID จากหน้าวิชานั้นให้อัตโนมัติ และจำไว้ให้ครั้งถัดไป</span>
-        </div>
-        <div class="btn-row">
-          <a id="openQuizReportBtn" class="btn primary sm" href="http://th1srelearning/moodle/mod/quiz/report.php" target="utl_moodle_window" rel="noopener">เปิด Quiz Report ด้วย Quiz ID ↗</a>
-        </div>
-      </div>
+      <input type="hidden" id="quizIdInput" value="">
+      <a id="openQuizReportBtn" href="http://th1srelearning/moodle/mod/quiz/report.php" style="display:none;"></a>
     </details>
   </section>
 </main>

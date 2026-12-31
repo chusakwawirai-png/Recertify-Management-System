@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         UTL Moodle Login -> Exam Dashboard Redirect
 // @namespace    http://utlnet/
-// @version      2.10.0
-// @description  ดึงผลสอบครบทุกวิชา + ระบบล็อกอิน Moodle ก่อนเข้าหน้าลบข้อสอบ + สแกนรายชื่อทุกหน้าพร้อมกันและติ๊ก/ลบอัตโนมัติ
+// @version      2.11.0
+// @description  ดึงผลสอบครบทุกวิชา + ระบบล็อกอิน Moodle ก่อนเข้าหน้าลบข้อสอบ + สแกนทุกหน้า + เลือกเฉพาะคะแนนไม่เต็มอัตโนมัติ
 // @match        http://th1srelearning/moodle/*
 // @run-at       document-idle
 // @grant        none
@@ -120,13 +120,15 @@
 
   function extractCourseIdFromHref(href) {
     if (!href) return '';
-    let m = href.match(/\/course\/view\.php\?[^#]*[?&]id=(\d+)/i);
+    let m = href.match(/\/course\/view\.php\?(?:[^#]*&)?id=(\d+)/i);
     if (m) return m[1];
-    m = href.match(/\/user\/view\.php\?[^#]*[?&]course=(\d+)/i);
+    m = href.match(/\/enrol\/index\.php\?(?:[^#]*&)?id=(\d+)/i);
     if (m) return m[1];
-    m = href.match(/\/grade\/report\/user\/index\.php\?[^#]*[?&]id=(\d+)/i);
+    m = href.match(/\/user\/view\.php\?(?:[^#]*&)?course=(\d+)/i);
     if (m) return m[1];
-    m = href.match(/\/course\/user\.php\?[^#]*[?&]id=(\d+)/i);
+    m = href.match(/\/grade\/report\/user\/index\.php\?(?:[^#]*&)?id=(\d+)/i);
+    if (m) return m[1];
+    m = href.match(/\/course\/user\.php\?(?:[^#]*&)?id=(\d+)/i);
     if (m) return m[1];
     return '';
   }
@@ -1597,6 +1599,7 @@
       cmid: /^\d+$/.test(cmidRaw) ? cmidRaw : '',
       tifirst: String(h.get('tifirst') || '').trim().slice(0, 1),
       tilast: String(h.get('tilast') || '').trim().slice(0, 1),
+      onlyNotFull: h.get('onlyNotFull') === '1',
       returnUrl: safeReturn,
       scannedAll: scanned && !!(existing && existing.scannedAll),
       scannedCount: (scanned && existing && existing.scannedCount) ? existing.scannedCount : 0,
@@ -1615,6 +1618,7 @@
     if (cfg.cmid) p.set('cmid', cfg.cmid);
     if (cfg.tifirst) p.set('tifirst', cfg.tifirst);
     if (cfg.tilast) p.set('tilast', cfg.tilast);
+    if (cfg.onlyNotFull) p.set('onlyNotFull', '1');
     if (cfg.returnUrl) p.set('returnUrl', cfg.returnUrl);
     if (scannedFlag) p.set('scanned', '1');
     return '#' + p.toString();
@@ -1683,6 +1687,9 @@
           en: m.en || '',
           date: m.date || '',
           grade: m.grade || '',
+          score: typeof m.score === 'number' ? m.score : null,
+          maxGrade: typeof m.maxGrade === 'number' ? m.maxGrade : null,
+          isFullScore: !!m.isFullScore,
         });
       });
     };
@@ -1838,6 +1845,34 @@
     const table = doc.querySelector('#attempts') || doc.querySelector('table.generaltable');
     if (!table) return matches;
 
+    // Detect grade column index and max possible grade (e.g. "คะแนน/20.00" or "Grade/13.00")
+    let gradeColIdx = -1;
+    let maxGrade = null;
+    const headerRow = table.querySelector('thead tr');
+    const headerCells = headerRow
+      ? Array.from(headerRow.children).filter((el) => el.tagName === 'TH' || el.tagName === 'TD')
+      : Array.from(table.querySelectorAll('thead th, thead td'));
+    for (let i = 0; i < headerCells.length; i++) {
+      const ht = cleanText(headerCells[i].textContent || '');
+      const gm = ht.match(/(?:คะแนน|grade)\s*\/\s*(\d+(?:\.\d+)?)/i);
+      if (gm) {
+        gradeColIdx = i;
+        maxGrade = parseFloat(gm[1]);
+        break;
+      }
+    }
+    if (gradeColIdx === -1) {
+      for (let i = headerCells.length - 1; i >= 0; i--) {
+        const ht = cleanText(headerCells[i].textContent || '');
+        if (/^(?:คะแนน|grade)\b/i.test(ht)) {
+          gradeColIdx = i;
+          const gm2 = ht.match(/\/\s*(\d+(?:\.\d+)?)/);
+          if (gm2) maxGrade = parseFloat(gm2[1]);
+          break;
+        }
+      }
+    }
+
     let lastEn = '';
     let lastName = '';
     table.querySelectorAll('tbody tr').forEach((tr) => {
@@ -1847,7 +1882,8 @@
       const attemptId = String(cb.value || cb.getAttribute('value') || '').trim();
       if (!/^\d+$/.test(attemptId)) return;
 
-      const cells = Array.from(tr.querySelectorAll('td'));
+      const rowCells = Array.from(tr.children).filter((el) => el.tagName === 'TH' || el.tagName === 'TD');
+      const cells = rowCells.length ? rowCells : Array.from(tr.querySelectorAll('td'));
       const rowText = cleanText(tr.textContent || '');
       const nameLink = tr.querySelector('a[href*="/user/view.php"], a[href*="/user/profile.php"]');
       let rowName = nameLink ? normPersonName(nameLink.textContent || '') : '';
@@ -1880,7 +1916,11 @@
 
       if (enMatched || nameMatched) {
         const dateCell = cells.find((c) => /\d{4}/.test(c.textContent || '') && /(AM|PM|\d{1,2}:\d{2})/i.test(c.textContent || ''));
-        const gradeCell = cells[cells.length - 1];
+        const gradeCell = (gradeColIdx >= 0 && cells[gradeColIdx]) ? cells[gradeColIdx] : cells[cells.length - 1];
+        const gradeText = gradeCell ? cleanText(gradeCell.textContent || '') : '';
+        const numMatch = gradeText.match(/(\d+(?:\.\d+)?)/);
+        const scoreNum = numMatch ? parseFloat(numMatch[1]) : NaN;
+        const isFullScore = !!(maxGrade != null && maxGrade > 0 && !isNaN(scoreNum) && scoreNum >= maxGrade - 0.001);
         matches.push({
           attemptId,
           checkbox: cb,
@@ -1888,7 +1928,10 @@
           name: rowName || targetName || '',
           en: rowEn || wantEn || '',
           date: dateCell ? cleanText(dateCell.textContent || '') : '',
-          grade: gradeCell ? cleanText(gradeCell.textContent || '') : '',
+          grade: gradeText,
+          score: isNaN(scoreNum) ? null : scoreNum,
+          maxGrade: maxGrade,
+          isFullScore,
         });
       }
     });
@@ -1964,15 +2007,24 @@
           en: m.en || '',
           date: m.date || '',
           grade: m.grade || '',
+          score: typeof m.score === 'number' ? m.score : null,
+          maxGrade: typeof m.maxGrade === 'number' ? m.maxGrade : null,
+          isFullScore: !!m.isFullScore,
         }));
 
+    const onlyNotFull = !!cfg.onlyNotFull;
+    const targetList = onlyNotFull ? effectiveAll.filter((m) => !m.isFullScore) : effectiveAll;
+    const fullScoreCount = effectiveAll.filter((m) => m.isFullScore).length;
+    const skippedFullCount = onlyNotFull ? fullScoreCount : 0;
+
     const matchedPageCounts = new Map();
-    effectiveAll.forEach((m) => {
+    const listForPages = targetList.length > 0 ? targetList : effectiveAll;
+    listForPages.forEach((m) => {
       const pn = typeof m.pageNum === 'number' ? m.pageNum : currentPage;
       matchedPageCounts.set(pn, (matchedPageCounts.get(pn) || 0) + 1);
     });
     const matchedPages = Array.from(matchedPageCounts.keys()).sort((a, b) => a - b);
-    const hasCrossPage = matchedPages.some((p) => p !== currentPage);
+    const hasCrossPage = targetList.some((m) => (typeof m.pageNum === 'number' ? m.pageNum : currentPage) !== currentPage);
     const totalScanned = Math.max(1, scannedCount || 1);
 
     const bar = document.createElement('div');
@@ -1984,12 +2036,18 @@
     const strong = document.createElement('strong');
     strong.style.color = '#fda4af';
     const who = (cfg.name || cfg.en || 'พนักงาน') + (cfg.en ? (' (EN ' + cfg.en + ')') : '');
-    if (effectiveAll.length > 0) {
-      const pageListText = matchedPages.map((p) => 'หน้า ' + (p + 1)).join(', ');
-      const scanSuffix = totalScanned > 1 ? (' · สแกนครบ ' + totalScanned + ' หน้า') : '';
+    const scanSuffix = totalScanned > 1 ? (' · สแกนครบ ' + totalScanned + ' หน้า') : '';
+    const pageListText = matchedPages.map((p) => 'หน้า ' + (p + 1)).join(', ');
+
+    if (targetList.length > 0) {
+      const modeTag = onlyNotFull ? 'ที่ได้คะแนนไม่เต็ม ' : '';
+      const skipTag = skippedFullCount > 0 ? (' · ข้ามคะแนนเต็ม ' + skippedFullCount + ' รายการ') : '';
       strong.textContent = hasCrossPage
-        ? ('พบข้อสอบของ ' + who + ' รวม ' + effectiveAll.length + ' รายการ (' + pageListText + scanSuffix + ')')
-        : ('พบข้อสอบของ ' + who + ' จำนวน ' + effectiveAll.length + ' รายการ (' + pageListText + scanSuffix + ') — ติ๊กเลือกให้แล้ว!');
+        ? ('พบข้อสอบ' + modeTag + 'ของ ' + who + ' รวม ' + targetList.length + ' รายการ (' + pageListText + scanSuffix + skipTag + ')')
+        : ('พบข้อสอบ' + modeTag + 'ของ ' + who + ' จำนวน ' + targetList.length + ' รายการ (' + pageListText + scanSuffix + skipTag + ') — ติ๊กเลือกให้แล้ว!');
+    } else if (effectiveAll.length > 0 && onlyNotFull) {
+      strong.style.color = '#86efac';
+      strong.textContent = 'พบข้อสอบของ ' + who + ' จำนวน ' + effectiveAll.length + ' รายการ (ได้คะแนนเต็มทั้งหมด — ไม่ได้ติ๊กเลือกให้' + scanSuffix + ')';
     } else {
       strong.textContent = 'ไม่พบข้อสอบของ ' + who + ' ในแบบทดสอบนี้ (สแกนครบ ' + totalScanned + ' หน้า · Quiz ID: ' + cmid + ')';
     }
@@ -1997,10 +2055,14 @@
 
     const sub = document.createElement('div');
     sub.style.cssText = 'font-size:11.5px;color:#cbd5e1;margin-top:2px;';
-    sub.textContent = effectiveAll.length > 0
-      ? ('Attempt IDs: ' + effectiveAll.map((m) => m.attemptId).join(', ') +
-          (hasCrossPage ? ' · กดปุ่มแดงเพื่อลบทั้งหมดทุกหน้าทีเดียวได้เลย' : ' · กดปุ่มลบสีแดงด้านขวาเพื่อลบได้ทันที'))
-      : 'คุณสามารถตรวจสอบตัวกรอง ชื่อ/นามสกุล ด้านบน หรือเปลี่ยนรหัสวิชาได้';
+    if (targetList.length > 0) {
+      sub.textContent = 'Attempt IDs: ' + targetList.map((m) => m.attemptId).join(', ') +
+        (hasCrossPage ? ' · กดปุ่มแดงเพื่อลบทั้งหมดทุกหน้าทีเดียวได้เลย' : ' · กดปุ่มลบสีแดงด้านขวาเพื่อลบได้ทันที');
+    } else if (effectiveAll.length > 0 && onlyNotFull) {
+      sub.textContent = 'หากต้องการลบข้อสอบที่ได้คะแนนเต็มด้วย ให้กดปุ่ม "เลือกทั้งหมดรวมเต็ม" ด้านขวา';
+    } else {
+      sub.textContent = 'คุณสามารถตรวจสอบตัวกรอง ชื่อ/นามสกุล ด้านบน หรือเปลี่ยนรหัสวิชาได้';
+    }
     infoDiv.appendChild(sub);
 
     if (matchedPages.length > 1) {
@@ -2036,12 +2098,26 @@
     const actions = document.createElement('div');
     actions.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
 
-    if (effectiveAll.length > 0) {
+    // Live toggle between "Only Not-Full Score" and "All Attempts" when full-score rows exist
+    if (effectiveAll.length > 0 && fullScoreCount > 0) {
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.textContent = onlyNotFull ? 'เลือกทั้งหมดรวมเต็ม' : 'เฉพาะคะแนนไม่เต็ม';
+      toggleBtn.style.cssText = 'padding:8px 12px;border-radius:9px;border:1px solid #f59e0b;background:rgba(245,158,11,0.18);color:#fde68a;font-size:12px;font-weight:700;cursor:pointer;';
+      toggleBtn.addEventListener('click', () => {
+        const toggledCfg = Object.assign({}, cfg, { onlyNotFull: !onlyNotFull });
+        highlightAndTickReportMatches(pageMatches, toggledCfg.onlyNotFull);
+        showCleanerReportActionBar(pageMatches, toggledCfg, sesskey, cmid, effectiveAll, totalScanned);
+      });
+      actions.appendChild(toggleBtn);
+    }
+
+    if (targetList.length > 0) {
       if (hasCrossPage) {
         let armed = false;
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
-        delBtn.textContent = 'ลบข้อสอบทั้งหมดทุกหน้า (' + effectiveAll.length + ' รายการ)';
+        delBtn.textContent = 'ลบข้อสอบทั้งหมดทุกหน้า (' + targetList.length + ' รายการ)';
         delBtn.style.cssText = 'padding:8px 14px;border-radius:9px;border:none;background:#e11d48;color:#fff;font-size:13px;font-weight:700;cursor:pointer;';
 
         const cancelArmBtn = document.createElement('button');
@@ -2050,7 +2126,7 @@
         cancelArmBtn.style.cssText = 'display:none;padding:8px 12px;border-radius:9px;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.1);color:#f8fafc;font-size:12.5px;font-weight:600;cursor:pointer;';
         cancelArmBtn.addEventListener('click', () => {
           armed = false;
-          delBtn.textContent = 'ลบข้อสอบทั้งหมดทุกหน้า (' + effectiveAll.length + ' รายการ)';
+          delBtn.textContent = 'ลบข้อสอบทั้งหมดทุกหน้า (' + targetList.length + ' รายการ)';
           delBtn.style.background = '#e11d48';
           cancelArmBtn.style.display = 'none';
         });
@@ -2058,21 +2134,21 @@
         delBtn.addEventListener('click', () => {
           if (!armed) {
             armed = true;
-            delBtn.textContent = 'ยืนยันลบทั้ง ' + effectiveAll.length + ' รายการ (ทุกหน้า)';
+            delBtn.textContent = 'ยืนยันลบทั้ง ' + targetList.length + ' รายการ (ทุกหน้า)';
             delBtn.style.background = '#b91c1c';
             cancelArmBtn.style.display = 'inline-block';
             return;
           }
           delBtn.disabled = true;
           delBtn.textContent = 'กำลังส่งคำสั่งลบ...';
-          submitMultiPageMoodleDelete(cmid, sesskey, effectiveAll.map((m) => m.attemptId), cfg);
+          submitMultiPageMoodleDelete(cmid, sesskey, targetList.map((m) => m.attemptId), cfg);
         });
         actions.appendChild(delBtn);
         actions.appendChild(cancelArmBtn);
       } else {
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
-        delBtn.textContent = 'ลบข้อสอบที่เลือก (' + effectiveAll.length + ' รายการ)';
+        delBtn.textContent = 'ลบข้อสอบที่เลือก (' + targetList.length + ' รายการ)';
         delBtn.style.cssText = 'padding:8px 14px;border-radius:9px;border:none;background:#e11d48;color:#fff;font-size:13px;font-weight:700;cursor:pointer;';
         delBtn.addEventListener('click', () => {
           const nativeDel =
@@ -2083,7 +2159,7 @@
             nativeDel.scrollIntoView({ behavior: 'smooth', block: 'center' });
             nativeDel.click();
           } else {
-            submitMultiPageMoodleDelete(cmid, sesskey, effectiveAll.map((m) => m.attemptId), cfg);
+            submitMultiPageMoodleDelete(cmid, sesskey, targetList.map((m) => m.attemptId), cfg);
           }
         });
         actions.appendChild(delBtn);
@@ -2119,16 +2195,25 @@
     document.body.appendChild(bar);
   }
 
-  function highlightAndTickReportMatches(matches) {
+  function highlightAndTickReportMatches(matches, onlyNotFull) {
+    let firstScrollTarget = null;
     matches.forEach((m) => {
-      m.checkbox.checked = true;
+      const shouldTick = !(onlyNotFull && m.isFullScore);
+      m.checkbox.checked = shouldTick;
       try { m.checkbox.dispatchEvent(new Event('change', { bubbles: true })); } catch (_e) {}
-      m.tr.style.outline = '2px solid #e11d48';
-      m.tr.style.backgroundColor = 'rgba(244, 63, 94, 0.14)';
+      if (shouldTick) {
+        m.tr.style.outline = '2px solid #e11d48';
+        m.tr.style.backgroundColor = 'rgba(244, 63, 94, 0.14)';
+        if (!firstScrollTarget) firstScrollTarget = m.tr;
+      } else {
+        m.tr.style.outline = '2px dashed #10b981';
+        m.tr.style.backgroundColor = 'rgba(16, 185, 129, 0.10)';
+      }
     });
-    if (matches.length > 0) {
+    const scrollEl = firstScrollTarget || (matches.length > 0 ? matches[0].tr : null);
+    if (scrollEl) {
       try {
-        matches[0].tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        scrollEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } catch (_e) {}
     }
   }
@@ -2155,7 +2240,7 @@
       // Already completed parallel all-page scan and landed on target page in 1 hop
       if (cfg.scannedAll) {
         saveCleanerPending(null);
-        highlightAndTickReportMatches(pageMatches);
+        highlightAndTickReportMatches(pageMatches, !!cfg.onlyNotFull);
         showCleanerReportActionBar(pageMatches, cfg, sesskey, currentCmid, cfg.allMatches || null, cfg.scannedCount || 1);
         return true;
       }
@@ -2177,6 +2262,9 @@
               en: m.en || '',
               date: m.date || '',
               grade: m.grade || '',
+              score: typeof m.score === 'number' ? m.score : null,
+              maxGrade: typeof m.maxGrade === 'number' ? m.maxGrade : null,
+              isFullScore: !!m.isFullScore,
             })),
             scannedCount: 1,
           };
@@ -2185,10 +2273,13 @@
 
         const allMatches = scanResult.allMatches || [];
         const scannedCount = scanResult.scannedCount || 1;
-        const matchedPages = Array.from(new Set(allMatches.map((m) => m.pageNum))).sort((a, b) => a - b);
+        const preferredList = cfg.onlyNotFull ? allMatches.filter((m) => !m.isFullScore) : allMatches;
+        const targetPool = preferredList.length > 0 ? preferredList : allMatches;
+        const matchedPages = Array.from(new Set(targetPool.map((m) => m.pageNum))).sort((a, b) => a - b);
+        const hasTargetOnCurrent = targetPool.some((m) => m.pageNum === currentPage);
 
-        // If employee is NOT on current page, jump directly in 1 hop to their first matched page!
-        if (pageMatches.length === 0 && matchedPages.length > 0) {
+        // If target attempt is NOT on current page, jump directly in 1 hop to their first matched page!
+        if (!hasTargetOnCurrent && matchedPages.length > 0) {
           const nextCfg = Object.assign({}, cfg, {
             cmid: String(currentCmid),
             scannedAll: true,
@@ -2201,14 +2292,14 @@
 
         // Otherwise stay on current page, tick rows here, and expose ALL cross-page matches in the Delete bar
         saveCleanerPending(null);
-        highlightAndTickReportMatches(pageMatches);
+        highlightAndTickReportMatches(pageMatches, !!cfg.onlyNotFull);
         showCleanerReportActionBar(pageMatches, cfg, sesskey, currentCmid, allMatches, scannedCount);
         return true;
       }
 
       // Single-page report
       saveCleanerPending(null);
-      highlightAndTickReportMatches(pageMatches);
+      highlightAndTickReportMatches(pageMatches, !!cfg.onlyNotFull);
       showCleanerReportActionBar(pageMatches, cfg, sesskey, currentCmid, null, 1);
       return true;
     }
@@ -2243,16 +2334,25 @@
 
     // 4. On Course Search page: find course link matching cfg.code and jump to course/view.php
     if (isCourseSearchPage && cfg.code) {
-      const links = Array.from(document.querySelectorAll('a[href*="/course/view.php?id="]'));
-      const matched = links.find((a) => cleanText(a.textContent || '').toUpperCase().indexOf(cfg.code) !== -1) || links[0];
-      if (matched) {
-        const cid = extractCourseIdFromHref(matched.getAttribute('href') || '');
-        if (cid) {
-          const nextCfg = Object.assign({}, cfg, { courseId: cid });
-          saveCleanerPending(nextCfg);
-          location.replace(MOODLE_BASE + '/course/view.php?id=' + encodeURIComponent(cid) + buildCleanerHash(nextCfg));
-          return true;
+      const codeUp = normCode(cfg.code);
+      const links = Array.from(document.querySelectorAll('.coursebox a[href*="course/view.php"], .courses a[href*="course/view.php"], a[href*="/course/view.php?"]'));
+      let matched =
+        links.find((a) => cleanText(a.textContent || '').toUpperCase().indexOf('(' + codeUp + ')') !== -1) ||
+        links.find((a) => cleanText(a.textContent || '').toUpperCase().indexOf(codeUp) !== -1) ||
+        links[0];
+      let cid = matched ? extractCourseIdFromHref(matched.getAttribute('href') || '') : '';
+      if (!cid) {
+        const box = document.querySelector('.coursebox[data-courseid]');
+        if (box) {
+          const dc = String(box.getAttribute('data-courseid') || '').trim();
+          if (/^\d+$/.test(dc)) cid = dc;
         }
+      }
+      if (cid) {
+        const nextCfg = Object.assign({}, cfg, { courseId: cid });
+        saveCleanerPending(nextCfg);
+        location.replace(MOODLE_BASE + '/course/view.php?id=' + encodeURIComponent(cid) + buildCleanerHash(nextCfg));
+        return true;
       }
       saveCleanerPending(null);
       return true;

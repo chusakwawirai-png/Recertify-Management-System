@@ -28,14 +28,19 @@
     'COURSE-1737': '1737'
   };
 
+  const K_ONLY_NOT_FULL = 'utl_cleaner_only_not_full_v1';
+  const HR_PHOTO_BASE = 'https://th1srhrweb01.th.utacgroup.com/hrci/personpicture/';
+
   const DEFAULT_QUIZ_CMID_MAP = {
     AZCL1010: '77429',
-    AZ5S1010: '65204'
+    AZ5S1010: '65204',
+    HB3OS020: '25564'
   };
 
   let apiMode = 'php';
   let enLookupTimer = 0;
   let enLookupSeq = 0;
+  let statusToastTimer = 0;
 
   const el = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
@@ -208,13 +213,27 @@
     sessionLogs: []
   };
 
-  function showStatus(msg, tone) {
+  function hideStatus() {
+    const bar = el('statusBanner');
+    if (bar) bar.classList.remove('show');
+    if (statusToastTimer) {
+      window.clearTimeout(statusToastTimer);
+      statusToastTimer = 0;
+    }
+  }
+
+  function showStatus(msg, tone, durationMs) {
     const bar = el('statusBanner');
     const txt = el('statusBannerText');
     if (!bar || !txt) return;
-    bar.className = 'notice-bar ' + (tone === 'ok' ? 'is-ok' : tone === 'err' ? 'is-err' : 'is-info');
+    bar.className = 'toast-bar show ' + (tone === 'ok' ? 'is-ok' : tone === 'err' ? 'is-err' : 'is-info');
     txt.textContent = msg;
-    bar.style.display = 'flex';
+    if (statusToastTimer) window.clearTimeout(statusToastTimer);
+    const ms = typeof durationMs === 'number' ? durationMs : (tone === 'err' ? 4500 : 3200);
+    statusToastTimer = window.setTimeout(() => {
+      bar.classList.remove('show');
+      statusToastTimer = 0;
+    }, ms);
   }
 
   function hydrateFromLocalCache() {
@@ -474,12 +493,44 @@
       deptEl.style.display = 'none';
     }
 
-    const avatarEl = el('empAvatar');
-    const photoUrl = state.companyEmp ? safeHttpUrl(state.companyEmp.photoUrl || state.companyEmp.photo) : '';
-    if (photoUrl) {
-      avatarEl.innerHTML = '<img src="' + esc(photoUrl) + '" alt="รูปพนักงาน" referrerpolicy="no-referrer">';
-    } else {
-      avatarEl.textContent = (displayName && displayName !== 'ยังไม่ได้ระบุพนักงาน') ? displayName.charAt(0).toUpperCase() : 'U';
+    const avatarInitEl = el('empAvatarInitial');
+    const avatarImgEl = el('empAvatarImg');
+    const fallbackInit = (displayName && displayName !== 'ยังไม่ได้ระบุพนักงาน') ? displayName.charAt(0).toUpperCase() : 'U';
+    if (avatarInitEl) avatarInitEl.textContent = fallbackInit;
+
+    const empPic = state.companyEmp
+      ? safeHttpUrl(state.companyEmp.picture || state.companyEmp.photoUrl || state.companyEmp.photo)
+      : '';
+    const enForPic = String(state.ctx.en || '').trim();
+    const photoUrl = empPic || (enForPic && enForPic !== '-' && enForPic !== 'ไม่ระบุ'
+      ? (HR_PHOTO_BASE + encodeURIComponent(enForPic) + '.jpg')
+      : '');
+
+    if (avatarImgEl) {
+      if (photoUrl) {
+        if (avatarImgEl.dataset.src !== photoUrl) {
+          avatarImgEl.dataset.src = photoUrl;
+          avatarImgEl.style.display = 'none';
+          if (avatarInitEl) avatarInitEl.style.display = '';
+          avatarImgEl.onload = () => {
+            avatarImgEl.style.display = 'block';
+            if (avatarInitEl) avatarInitEl.style.display = 'none';
+          };
+          avatarImgEl.onerror = () => {
+            avatarImgEl.style.display = 'none';
+            if (avatarInitEl) avatarInitEl.style.display = '';
+          };
+          avatarImgEl.src = photoUrl;
+        } else if (avatarImgEl.complete && avatarImgEl.naturalWidth > 0) {
+          avatarImgEl.style.display = 'block';
+          if (avatarInitEl) avatarInitEl.style.display = 'none';
+        }
+      } else {
+        avatarImgEl.style.display = 'none';
+        avatarImgEl.removeAttribute('src');
+        avatarImgEl.dataset.src = '';
+        if (avatarInitEl) avatarInitEl.style.display = '';
+      }
     }
   }
 
@@ -525,41 +576,12 @@
 
     const chipRow = el('codesChipRow');
     const toolbarRow = el('codesToolbarRow');
-    if (allCodes.length) {
-      let html = '<button type="button" class="code-chip' + (!state.activeCodeFilter ? ' active' : '') + '" data-code="">ทั้งหมด (' + allCodes.length + ' วิชา)</button>';
-      allCodes.forEach((c) => {
-        const active = state.activeCodeFilter === c ? ' active' : '';
-        const titleTip = state.titles[c] ? (' title="' + esc(state.titles[c]) + ' — คลิกเพื่อไปหน้าลบใน Moodle"') : '';
-        html += '<button type="button" class="code-chip mono' + active + '" data-code="' + esc(c) + '"' + titleTip + '>⚡ ' + esc(c) + '</button>';
-      });
-      chipRow.innerHTML = html;
-      chipRow.style.display = 'flex';
-      if (toolbarRow) toolbarRow.style.display = 'flex';
-      chipRow.querySelectorAll('.code-chip').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const code = normCode(btn.dataset.code || '');
-          state.activeCodeFilter = code;
-          el('courseCodeInput').value = code;
-          updateCourseHintAndLink(code);
-          renderHeaderContextChipsOnly();
-          syncQuizReportLink();
-          const autoCheck = el('autoJumpOnChipCheck');
-          if (code && autoCheck && autoCheck.checked) {
-            triggerAutoGoMoodleDelete(code, '');
-          }
-        });
-      });
-    } else {
-      chipRow.style.display = 'none';
-      if (toolbarRow) toolbarRow.style.display = 'none';
-    }
+    if (chipRow) chipRow.style.display = 'none';
+    if (toolbarRow) toolbarRow.style.display = 'none';
   }
 
   function renderHeaderContextChipsOnly() {
-    el('codesChipRow').querySelectorAll('.code-chip').forEach((btn) => {
-      const c = normCode(btn.dataset.code || '');
-      btn.classList.toggle('active', c === state.activeCodeFilter);
-    });
+    // Course chip row intentionally kept hidden per clean 3-field UI
   }
 
   function resolveCourseId(code) {
@@ -592,6 +614,11 @@
     return extractQuizId(state.quizCmidMap[nc] || '');
   }
 
+  function isOnlyNotFullEnabled() {
+    const cb = el('onlyNotFullCheck');
+    return cb ? !!cb.checked : true;
+  }
+
   function buildMoodleAutoDeleteUrl(codeOverride, quizIdOverride) {
     const code = normCode(codeOverride != null ? codeOverride : (el('courseCodeInput').value || state.activeCodeFilter));
     const explicitQuizId = extractQuizId(quizIdOverride != null ? quizIdOverride : el('quizIdInput').value);
@@ -611,6 +638,7 @@
     if (quizId) hashP.set('cmid', quizId);
     if (ini.first) hashP.set('tifirst', ini.first);
     if (ini.last) hashP.set('tilast', ini.last);
+    if (isOnlyNotFullEnabled()) hashP.set('onlyNotFull', '1');
     hashP.set('returnUrl', returnUrl);
     const hashStr = '#' + hashP.toString();
 
@@ -741,10 +769,42 @@
     el('authModal').classList.remove('open');
   }
 
+  function resetAllFields() {
+    if (enLookupTimer) {
+      window.clearTimeout(enLookupTimer);
+      enLookupTimer = 0;
+    }
+    enLookupSeq++;
+    state.activeCodeFilter = '';
+    state.ctx.en = '';
+    state.ctx.uid = '';
+    state.ctx.user = '';
+    state.companyEmp = null;
+
+    const codeEl = el('courseCodeInput');
+    const enEl = el('empEnInput');
+    const tiFirstEl = el('tiFirstInput');
+    const tiLastEl = el('tiLastInput');
+    const qEl = el('quizIdInput');
+
+    if (codeEl) codeEl.value = '';
+    if (enEl) enEl.value = '';
+    if (tiFirstEl) { tiFirstEl.value = ''; delete tiFirstEl.dataset.userEdited; }
+    if (tiLastEl) { tiLastEl.value = ''; delete tiLastEl.dataset.userEdited; }
+    if (qEl) { qEl.value = ''; delete qEl.dataset.userEdited; }
+
+    if (el('empLookupHint')) {
+      el('empLookupHint').textContent = 'พิมพ์ EN ระบบจะค้นหาชื่อและดึงตัวอักษรชื่อ/นามสกุลให้อัตโนมัติ';
+    }
+    updateCourseHintAndLink('');
+    renderEmployeeStripOnly();
+    syncQuizReportLink();
+    if (codeEl) codeEl.focus();
+    showStatus('ล้างข้อมูลเรียบร้อยแล้ว', 'info', 2200);
+  }
+
   function bindEvents() {
-    el('statusBannerClose').addEventListener('click', () => {
-      el('statusBanner').style.display = 'none';
-    });
+    el('statusBannerClose').addEventListener('click', hideStatus);
 
     el('themeBtn').addEventListener('click', () => {
       state.dark = !state.dark;
@@ -808,6 +868,24 @@
       }
     });
 
+    const resetBtn = el('resetFieldsBtn');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', resetAllFields);
+    }
+
+    const onlyNotFullCb = el('onlyNotFullCheck');
+    if (onlyNotFullCb) {
+      try {
+        const savedPref = localStorage.getItem(K_ONLY_NOT_FULL);
+        if (savedPref === '0') onlyNotFullCb.checked = false;
+        else onlyNotFullCb.checked = true;
+      } catch (_e) {}
+      onlyNotFullCb.addEventListener('change', () => {
+        try { localStorage.setItem(K_ONLY_NOT_FULL, onlyNotFullCb.checked ? '1' : '0'); } catch (_e) {}
+        syncQuizReportLink();
+      });
+    }
+
     const autoGoBtn = el('autoGoMoodleDeleteBtn');
     if (autoGoBtn) {
       autoGoBtn.addEventListener('click', (e) => {
@@ -815,12 +893,13 @@
         const quizId = extractQuizId(el('quizIdInput').value);
         if (!code && !quizId) {
           e.preventDefault();
-          showStatus('กรุณากรอกรหัสวิชา (หรือคลิกชิปด้านบน) ก่อนไปหน้าลบข้อสอบ', 'err');
+          showStatus('กรุณากรอกรหัสวิชา ก่อนไปหน้าลบข้อสอบ', 'err');
           el('courseCodeInput').focus();
           return;
         }
         syncQuizReportLink();
-        showStatus('กำลังเปิดหน้าลบข้อสอบใน Moodle (กรองชื่อ/สกุล + สแกนทุกหน้าพร้อมกัน + ติ๊กเลือกข้อสอบอัตโนมัติ)...', 'ok');
+        const modeText = isOnlyNotFullEnabled() ? ' (เฉพาะคะแนนไม่เต็ม)' : ' (ทุกรายการ)';
+        showStatus('กำลังเปิดหน้าลบข้อสอบใน Moodle' + modeText + '...', 'ok', 2800);
       });
     }
 
@@ -946,6 +1025,13 @@
     applyTheme();
     if (window.location.protocol === 'https:' && MOODLE_BASE.indexOf('http://') === 0) {
       el('mixedContentNotice').style.display = 'flex';
+    }
+    const onlyNotFullCb = el('onlyNotFullCheck');
+    if (onlyNotFullCb) {
+      try {
+        const savedPref = localStorage.getItem(K_ONLY_NOT_FULL);
+        if (savedPref === '0') onlyNotFullCb.checked = false;
+      } catch (_e) {}
     }
     hydrateFromLocalCache();
     renderHeaderContext();
