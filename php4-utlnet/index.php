@@ -8961,6 +8961,225 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             height: 17px;
             display: block;
         }
+
+        /* ==============================================================
+           Thai New Year 2027 Mandatory Re-login Notice & Greeting Modal
+           Royal Navy (#0b1b3a) & Brushed Gold (#d4af37) Theme
+           ============================================================== */
+        .login-ny2027-notice {
+            display: none;
+            margin-bottom: 1rem;
+            padding: 0.78rem 0.95rem;
+            border-radius: 12px;
+            background: linear-gradient(135deg, rgba(11, 27, 58, 0.94) 0%, rgba(23, 47, 94, 0.92) 100%);
+            border: 1px solid rgba(232, 196, 106, 0.62);
+            box-shadow: 0 10px 24px -12px rgba(2, 6, 23, 0.75), inset 0 1px 0 rgba(255, 238, 186, 0.22);
+            color: #fef3c7;
+            font-size: 0.85rem;
+            line-height: 1.5;
+            text-align: center;
+        }
+        .login-ny2027-notice-title {
+            display: block;
+            font-weight: 700;
+            font-size: 0.88rem;
+            color: #f6d57a;
+            margin-bottom: 0.18rem;
+            letter-spacing: 0.01em;
+        }
+
+        .ny2027-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 12000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 72px 20px 24px;
+            background: radial-gradient(circle at 50% 35%, rgba(16, 36, 78, 0.68), rgba(5, 11, 26, 0.82));
+            -webkit-backdrop-filter: blur(5px);
+            backdrop-filter: blur(5px);
+            opacity: 0;
+            transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .ny2027-overlay.open {
+            display: flex;
+            opacity: 1;
+        }
+
+        .ny2027-dialog {
+            position: relative;
+            width: min(690px, 94vw);
+            max-height: calc(100vh - 96px);
+            display: flex;
+            flex-direction: column;
+            border-radius: 20px;
+            background: linear-gradient(155deg, #0a1836 0%, #132955 52%, #09152e 100%);
+            border: 1.5px solid rgba(232, 196, 106, 0.72);
+            box-shadow:
+                0 32px 72px -18px rgba(2, 6, 23, 0.82),
+                0 0 0 4px rgba(10, 24, 54, 0.75),
+                0 0 0 5px rgba(232, 196, 106, 0.28),
+                inset 0 1px 0 rgba(255, 240, 196, 0.32);
+            overflow: hidden;
+            transform: translateY(10px) scale(0.97);
+            transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .ny2027-overlay.open .ny2027-dialog {
+            transform: translateY(0) scale(1);
+        }
+
+        .ny2027-topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 11px 16px;
+            background: linear-gradient(90deg, rgba(8, 20, 46, 0.96) 0%, rgba(21, 44, 92, 0.94) 55%, rgba(8, 20, 46, 0.96) 100%);
+            border-bottom: 1px solid rgba(232, 196, 106, 0.38);
+            flex-shrink: 0;
+        }
+        .ny2027-topbar-title {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            min-width: 0;
+            color: #fae5a5;
+            font-size: 0.92rem;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .ny2027-topbar-ornament {
+            width: 22px;
+            height: 22px;
+            flex-shrink: 0;
+            color: #f3ce6f;
+        }
+        .ny2027-close-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 1px solid rgba(232, 196, 106, 0.55);
+            background: rgba(10, 24, 54, 0.85);
+            color: #fae5a5;
+            font-size: 1.25rem;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease, border-color 0.16s ease;
+        }
+        .ny2027-close-btn:hover,
+        .ny2027-close-btn:focus-visible {
+            background: linear-gradient(135deg, #f3d27a, #cfa037);
+            color: #0a1836;
+            border-color: #fde68a;
+            transform: scale(1.06);
+            outline: none;
+        }
+
+        .ny2027-banner-stage {
+            position: relative;
+            padding: 12px 14px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 0;
+            flex: 1 1 auto;
+            overflow: hidden;
+            background: radial-gradient(ellipse at 50% 0%, rgba(232, 196, 106, 0.12), transparent 68%);
+        }
+        .ny2027-banner-frame {
+            position: relative;
+            width: 100%;
+            border-radius: 13px;
+            overflow: hidden;
+            border: 1.5px solid rgba(232, 196, 106, 0.65);
+            box-shadow: 0 14px 30px -14px rgba(2, 6, 23, 0.72);
+            background: #fdf9ee;
+            cursor: pointer;
+        }
+        .ny2027-banner-img {
+            display: block;
+            width: 100%;
+            max-height: calc(100vh - 250px);
+            object-fit: contain;
+            background: #fdf9ee;
+        }
+
+        .ny2027-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 12px 18px 14px;
+            background: linear-gradient(90deg, rgba(8, 20, 46, 0.98) 0%, rgba(18, 39, 82, 0.96) 50%, rgba(8, 20, 46, 0.98) 100%);
+            border-top: 1px solid rgba(232, 196, 106, 0.38);
+            flex-shrink: 0;
+        }
+        .ny2027-footer-note {
+            color: rgba(241, 229, 194, 0.88);
+            font-size: 0.82rem;
+            line-height: 1.4;
+        }
+        .ny2027-footer-note strong {
+            color: #fae5a5;
+            font-weight: 600;
+        }
+        .ny2027-enter-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 22px;
+            border-radius: 10px;
+            border: 1px solid #fde68a;
+            background: linear-gradient(135deg, #f7dd8c 0%, #dca93a 52%, #b8841c 100%);
+            color: #091633;
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            white-space: nowrap;
+            cursor: pointer;
+            box-shadow: 0 10px 24px -10px rgba(212, 164, 56, 0.72), inset 0 1px 0 rgba(255, 251, 235, 0.65);
+            transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), filter 0.16s ease, box-shadow 0.16s ease;
+        }
+        .ny2027-enter-btn:hover,
+        .ny2027-enter-btn:focus-visible {
+            filter: brightness(1.06);
+            transform: translateY(-1px);
+            box-shadow: 0 14px 28px -10px rgba(232, 196, 106, 0.85), inset 0 1px 0 rgba(255, 251, 235, 0.8);
+            outline: none;
+        }
+
+        @media (max-width: 640px) {
+            .ny2027-overlay {
+                padding: 16px 12px;
+            }
+            .ny2027-footer {
+                flex-direction: column;
+                align-items: stretch;
+                text-align: center;
+                gap: 10px;
+            }
+            .ny2027-enter-btn {
+                width: 100%;
+            }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .ny2027-overlay,
+            .ny2027-dialog,
+            .ny2027-enter-btn,
+            .ny2027-close-btn {
+                transition: none !important;
+            }
+        }
     </style>
 </head>
 <body>
@@ -8993,6 +9212,10 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 </div>
                 <h1 class="login-title">Certification System 2.0</h1>
                 <p class="login-subtitle">Tech Trainer Portal</p>
+            </div>
+            <div id="loginNy2027Notice" class="login-ny2027-notice" role="status" aria-live="polite">
+                <span class="login-ny2027-notice-title">สวัสดีปีใหม่ไทย ๒๕๗๐ (2027)</span>
+                <span id="loginNy2027NoticeText">กรุณาเข้าสู่ระบบใหม่อีกครั้งเพื่อรับคำอวยพรปีใหม่ไทย 2027</span>
             </div>
             <div id="loginError" class="alert alert-error" style="display: none;"></div>
             <form id="setupForm" style="display: none;">
@@ -11137,6 +11360,34 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             <div class="moodle-guide-footer">
                 <span>💡 คลิกที่รูปภาพเพื่อขยาย / ย่อ หรือกด ESC เพื่อปิดหน้าต่าง</span>
                 <button type="button" id="moodleInstallGuideDoneBtn" class="moodle-guide-done-btn">ปิด</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Thai New Year 2027 Greeting Modal -->
+    <?php $ny2027ImgVer = @filemtime(dirname(__FILE__) . '/ny2027-thai-banner.webp'); if (!$ny2027ImgVer) { $ny2027ImgVer = 1; } ?>
+    <div id="ny2027GreetingModal" class="ny2027-overlay" role="dialog" aria-modal="true" aria-labelledby="ny2027ModalTitle">
+        <div class="ny2027-dialog">
+            <div class="ny2027-topbar">
+                <div id="ny2027ModalTitle" class="ny2027-topbar-title">
+                    <svg class="ny2027-topbar-ornament" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 5.2L20 9.6l-5.6 2.4L12 17.2 9.6 12 4 9.6l5.6-2.4L12 2z"/><circle cx="12" cy="20.5" r="1.2"/></svg>
+                    <span>สวัสดีปีใหม่ไทย ๒๕๗๐ · ต้อนรับปี 2027</span>
+                </div>
+                <button type="button" id="ny2027CloseBtn" class="ny2027-close-btn" aria-label="ปิดหน้าต่างคำอวยพร" title="ปิด">&times;</button>
+            </div>
+            <div class="ny2027-banner-stage">
+                <div id="ny2027BannerFrame" class="ny2027-banner-frame" title="คลิกเพื่อเข้าสู่หน้า Dashboard">
+                    <img id="ny2027BannerImg" class="ny2027-banner-img" src="ny2027-thai-banner.webp?v=<?php echo $ny2027ImgVer; ?>" alt="สวัสดีปีใหม่ไทย ๒๕๗๐ ต้อนรับปี 2027 Certification System 2.0">
+                </div>
+            </div>
+            <div class="ny2027-footer">
+                <div class="ny2027-footer-note">
+                    <strong id="ny2027WelcomeUser">Certification System 2.0</strong> · ขอให้มีความสุข สุขภาพแข็งแรง ตลอดปี 2027
+                </div>
+                <button type="button" id="ny2027EnterDashboardBtn" class="ny2027-enter-btn">
+                    <span>เข้าสู่ระบบ (Dashboard)</span>
+                    <span aria-hidden="true">→</span>
+                </button>
             </div>
         </div>
     </div>

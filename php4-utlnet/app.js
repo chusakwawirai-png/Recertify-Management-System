@@ -176,7 +176,12 @@
     if (!response.ok) {
       const message = typeof data.error === "string" ? data.error : `Request failed (${response.status})`;
       if (response.status === 401 && authToken) {
-        handleForceLogout(message);
+        if (data && data.code === "NY_2027_RELOGIN_REQUIRED") {
+          NY2027Guard.syncServerState(data.ny2027);
+          NY2027Guard.enforceMandatoryLogout(message);
+        } else {
+          handleForceLogout(message);
+        }
       }
       throw new Error(message);
     }
@@ -677,6 +682,318 @@
   }
   var AUTH_TOKEN_KEY = "cs2_auth_token";
   var ACTIVE_PAGE_KEY = "cs2_active_page";
+
+  /* =========================================================================
+   * Thai New Year 2027 Auth/Session Guard & Greeting Popup Controller
+   * Isolated from general business logic for clarity and safe testing.
+   * ========================================================================= */
+  var NY_2027_CONFIG = {
+    TARGET_YEAR: 2027,
+    CUTOFF_ISO: "2027-01-01T00:00:00",
+    FORCE_NY_2027_TEST: false,
+    RELOGIN_MESSAGE: "\u0E01\u0E23\u0E38\u0E13\u0E32\u0E40\u0E02\u0E49\u0E32\u0E2A\u0E39\u0E48\u0E23\u0E30\u0E1A\u0E1A\u0E43\u0E2B\u0E21\u0E48\u0E2D\u0E35\u0E01\u0E04\u0E23\u0E31\u0E49\u0E07\u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E23\u0E31\u0E1A\u0E04\u0E33\u0E2D\u0E27\u0E22\u0E1E\u0E23\u0E1B\u0E35\u0E43\u0E2B\u0E21\u0E48\u0E44\u0E17\u0E22 2027",
+    RELOGIN_DONE_KEY: "cs2_ny2027_relogin_done_v1",
+    SESSION_POPUP_SHOWN_KEY: "cs2_ny2027_popup_shown_session"
+  };
+
+  var NY2027Guard = (function () {
+    var serverActive = null;
+    var serverTestMode = false;
+    var modalEventsBound = false;
+    var activeModalToken = "";
+    var isForcingLogout = false;
+    var rolloverTimer = null;
+
+    function hasUrlTestFlag() {
+      try {
+        var params = new URLSearchParams(window.location.search || "");
+        var v = String(params.get("ny2027_test") || "").trim().toLowerCase();
+        return v === "1" || v === "true" || v === "yes";
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function isTestModeEnabled() {
+      return Boolean(NY_2027_CONFIG.FORCE_NY_2027_TEST || serverTestMode || hasUrlTestFlag());
+    }
+
+    function isClientDateActive() {
+      var now = new Date();
+      var cutoff = new Date(NY_2027_CONFIG.CUTOFF_ISO);
+      if (!isNaN(cutoff.getTime()) && now.getTime() >= cutoff.getTime()) {
+        return true;
+      }
+      return now.getFullYear() >= NY_2027_CONFIG.TARGET_YEAR;
+    }
+
+    function isActive() {
+      if (isTestModeEnabled()) return true;
+      if (serverActive === true) return true;
+      return isClientDateActive();
+    }
+
+    function syncServerState(meta) {
+      if (!meta || typeof meta !== "object") return;
+      if (typeof meta.active === "boolean") serverActive = meta.active;
+      if (typeof meta.testMode === "boolean") serverTestMode = meta.testMode;
+      if (typeof meta.reloginMessage === "string" && meta.reloginMessage.trim()) {
+        NY_2027_CONFIG.RELOGIN_MESSAGE = meta.reloginMessage.trim();
+      }
+    }
+
+    function getReloginKeyForUser(username) {
+      var modeTag = isTestModeEnabled() ? "test" : String(NY_2027_CONFIG.TARGET_YEAR);
+      var cleanUser = String(username || "").trim().toLowerCase();
+      return modeTag + "::" + cleanUser;
+    }
+
+    function hasCompletedRelogin(username, serverReloginDone) {
+      if (serverReloginDone === true) return true;
+      try {
+        var raw = window.localStorage.getItem(NY_2027_CONFIG.RELOGIN_DONE_KEY) || "";
+        if (!raw) return false;
+        var parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return false;
+        return Boolean(parsed[getReloginKeyForUser(username)]);
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function markReloginCompleted(username) {
+      if (!username || !isActive()) return;
+      try {
+        var raw = window.localStorage.getItem(NY_2027_CONFIG.RELOGIN_DONE_KEY) || "";
+        var parsed = {};
+        if (raw) {
+          try {
+            var existing = JSON.parse(raw);
+            if (existing && typeof existing === "object") parsed = existing;
+          } catch (e2) {
+            parsed = {};
+          }
+        }
+        parsed[getReloginKeyForUser(username)] = Date.now();
+        window.localStorage.setItem(NY_2027_CONFIG.RELOGIN_DONE_KEY, JSON.stringify(parsed));
+      } catch (e) {
+      }
+    }
+
+    function clearRelatedCookies() {
+      try {
+        var cookies = document.cookie ? document.cookie.split(";") : [];
+        var authCookieNames = [AUTH_TOKEN_KEY, "PHPSESSID", "cs2_session"];
+        for (var i = 0; i < cookies.length; i++) {
+          var part = cookies[i].trim();
+          var eqPos = part.indexOf("=");
+          var name = eqPos > -1 ? part.slice(0, eqPos).trim() : part;
+          if (authCookieNames.indexOf(name) >= 0) {
+            document.cookie = name + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
+          }
+        }
+      } catch (e) {
+      }
+    }
+
+    function clearSessionPopupFlag() {
+      try {
+        window.sessionStorage.removeItem(NY_2027_CONFIG.SESSION_POPUP_SHOWN_KEY);
+      } catch (e) {
+      }
+    }
+
+    function hasShownPopupThisLogin(token) {
+      try {
+        var shownToken = window.sessionStorage.getItem(NY_2027_CONFIG.SESSION_POPUP_SHOWN_KEY) || "";
+        return Boolean(token && shownToken === token);
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function markPopupShownThisLogin(token) {
+      try {
+        if (token) {
+          window.sessionStorage.setItem(NY_2027_CONFIG.SESSION_POPUP_SHOWN_KEY, token);
+        }
+      } catch (e) {
+      }
+    }
+
+    function showLoginReloginNotice(message) {
+      var box = optEl("loginNy2027Notice");
+      var textEl = optEl("loginNy2027NoticeText");
+      if (textEl) {
+        textEl.textContent = message || NY_2027_CONFIG.RELOGIN_MESSAGE;
+      }
+      if (box) {
+        box.style.display = "block";
+      }
+      var errEl = optEl("loginError");
+      if (errEl) {
+        errEl.style.display = "none";
+      }
+    }
+
+    function hideLoginReloginNotice() {
+      var box = optEl("loginNy2027Notice");
+      if (box) box.style.display = "none";
+    }
+
+    function closeGreetingModal(navigateToDashboard) {
+      var modal = optEl("ny2027GreetingModal");
+      if (modal) {
+        modal.classList.remove("open");
+      }
+      if (activeModalToken) {
+        markPopupShownThisLogin(activeModalToken);
+      }
+      if (navigateToDashboard && currentUserRole && isPageAllowedForRole("dashboard", currentUserRole)) {
+        switchPage("dashboard", true);
+      }
+    }
+
+    function bindModalEvents() {
+      if (modalEventsBound) return;
+      modalEventsBound = true;
+      var modal = optEl("ny2027GreetingModal");
+      var closeBtn = optEl("ny2027CloseBtn");
+      var enterBtn = optEl("ny2027EnterDashboardBtn");
+      var bannerFrame = optEl("ny2027BannerFrame");
+      if (closeBtn) {
+        closeBtn.addEventListener("click", function () {
+          closeGreetingModal(false);
+        });
+      }
+      if (enterBtn) {
+        enterBtn.addEventListener("click", function () {
+          closeGreetingModal(true);
+        });
+      }
+      if (bannerFrame) {
+        bannerFrame.addEventListener("click", function () {
+          closeGreetingModal(true);
+        });
+      }
+      if (modal) {
+        modal.addEventListener("click", function (evt) {
+          if (evt.target === modal) {
+            closeGreetingModal(false);
+          }
+        });
+      }
+      document.addEventListener("keydown", function (evt) {
+        if (evt.key === "Escape") {
+          var m = optEl("ny2027GreetingModal");
+          if (m && m.classList.contains("open")) {
+            closeGreetingModal(false);
+          }
+        }
+      });
+    }
+
+    function openGreetingModal(username, userData, token) {
+      bindModalEvents();
+      var modal = optEl("ny2027GreetingModal");
+      if (!modal) return;
+      activeModalToken = token || authToken || "";
+      var welcomeEl = optEl("ny2027WelcomeUser");
+      if (welcomeEl) {
+        var displayName = (userData && userData.fullName) ? userData.fullName : (username || "Certification System 2.0");
+        welcomeEl.textContent = "\u0E22\u0E34\u0E19\u0E14\u0E35\u0E15\u0E49\u0E2D\u0E19\u0E23\u0E31\u0E1A " + displayName;
+      }
+      modal.classList.add("open");
+      var enterBtn = optEl("ny2027EnterDashboardBtn");
+      if (enterBtn) {
+        window.setTimeout(function () {
+          try { enterBtn.focus(); } catch (e) {}
+        }, 60);
+      }
+    }
+
+    function enforceMandatoryLogout(customMessage) {
+      /* Guard against infinite redirect loops and duplicate concurrent 401 triggers */
+      if (isForcingLogout) return;
+      isForcingLogout = true;
+      try {
+        closeGreetingModal(false);
+        stopEventStream();
+        clearStoredSession();
+        clearSessionPopupFlag();
+        clearRelatedCookies();
+        authToken = null;
+        currentUser = null;
+        currentUserRole = null;
+        var loginContainer = optEl("loginContainer");
+        var appContainer = optEl("appContainer");
+        if (loginContainer) loginContainer.style.display = "flex";
+        if (appContainer) appContainer.style.display = "none";
+        var loginForm = optEl("loginForm");
+        if (loginForm) loginForm.reset();
+        showLoginReloginNotice(customMessage || NY_2027_CONFIG.RELOGIN_MESSAGE);
+        void checkAuthStatus(true);
+      } finally {
+        window.setTimeout(function () {
+          isForcingLogout = false;
+        }, 400);
+      }
+    }
+
+    function onAuthenticatedTransition(username, userData, token, isRestore, serverReloginDone) {
+      if (!isActive()) return true;
+      if (isRestore) {
+        if (!hasCompletedRelogin(username, serverReloginDone)) {
+          enforceMandatoryLogout(NY_2027_CONFIG.RELOGIN_MESSAGE);
+          return false;
+        }
+        return true;
+      }
+      /* Fresh Login (logged-out -> logged-in): always show popup in 2027 */
+      hideLoginReloginNotice();
+      markReloginCompleted(username);
+      clearSessionPopupFlag();
+      if (!hasShownPopupThisLogin(token)) {
+        openGreetingModal(username, userData, token);
+      }
+      return true;
+    }
+
+    function startRolloverWatcher() {
+      if (rolloverTimer) return;
+      var checkActiveSession = function () {
+        if (!authToken || !currentUser) return;
+        if (isActive() && !hasCompletedRelogin(currentUser, false)) {
+          enforceMandatoryLogout(NY_2027_CONFIG.RELOGIN_MESSAGE);
+        }
+      };
+      rolloverTimer = window.setInterval(checkActiveSession, 60000);
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) checkActiveSession();
+      });
+    }
+
+    startRolloverWatcher();
+
+    return {
+      config: NY_2027_CONFIG,
+      isActive: isActive,
+      isTestModeEnabled: isTestModeEnabled,
+      syncServerState: syncServerState,
+      hasCompletedRelogin: hasCompletedRelogin,
+      markReloginCompleted: markReloginCompleted,
+      clearSessionPopupFlag: clearSessionPopupFlag,
+      clearRelatedCookies: clearRelatedCookies,
+      showLoginReloginNotice: showLoginReloginNotice,
+      hideLoginReloginNotice: hideLoginReloginNotice,
+      openGreetingModal: openGreetingModal,
+      closeGreetingModal: closeGreetingModal,
+      enforceMandatoryLogout: enforceMandatoryLogout,
+      onAuthenticatedTransition: onAuthenticatedTransition
+    };
+  })();
+  window.NY2027Guard = NY2027Guard;
+
   function getStoredToken() {
     try {
       return window.localStorage.getItem(AUTH_TOKEN_KEY) || window.sessionStorage.getItem(AUTH_TOKEN_KEY) || "";
@@ -705,6 +1022,7 @@
     try {
       window.sessionStorage.removeItem(AUTH_TOKEN_KEY);
       window.sessionStorage.removeItem(ACTIVE_PAGE_KEY);
+      window.sessionStorage.removeItem(NY_2027_CONFIG.SESSION_POPUP_SHOWN_KEY);
     } catch (e) {
     }
   }
@@ -729,16 +1047,35 @@
       headers.set("Authorization", `Bearer ${savedToken}`);
       headers.set("X-Auth-Token", savedToken);
       const res = await fetch("api.php?action=me", { method: "GET", headers });
+      const text = await res.text();
+      let data = {};
+      if (text) {
+        try {
+          data = JSON.parse(text);
+        } catch (parseErr) {
+          data = {};
+        }
+      }
+      if (data && data.ny2027) {
+        NY2027Guard.syncServerState(data.ny2027);
+      }
       if (res.status === 401 || res.status === 403) {
         clearStoredSession();
+        NY2027Guard.clearRelatedCookies();
+        if (data && data.code === "NY_2027_RELOGIN_REQUIRED") {
+          NY2027Guard.showLoginReloginNotice(data.error || NY_2027_CONFIG.RELOGIN_MESSAGE);
+        }
         return false;
       }
       if (!res.ok) return false;
-      const text = await res.text();
-      if (!text) return false;
-      const data = JSON.parse(text);
       if (data && data.user && data.user.username) {
-        enterApp(data.user.username, data.user, savedToken, true, data.menuPermissions);
+        if (NY2027Guard.isActive() && !NY2027Guard.hasCompletedRelogin(data.user.username, data.ny2027ReloginDone)) {
+          clearStoredSession();
+          NY2027Guard.clearRelatedCookies();
+          NY2027Guard.showLoginReloginNotice(NY_2027_CONFIG.RELOGIN_MESSAGE);
+          return false;
+        }
+        enterApp(data.user.username, data.user, savedToken, true, data.menuPermissions, data.ny2027, data.ny2027ReloginDone);
         return true;
       }
       clearStoredSession();
@@ -757,6 +1094,9 @@
     }
     try {
       const status = await apiRequest("/api/auth/status");
+      if (status && status.ny2027) {
+        NY2027Guard.syncServerState(status.ny2027);
+      }
       if (status.dbError) {
         setupForm.style.display = "none";
         loginForm.style.display = "block";
@@ -777,7 +1117,14 @@
       loginForm.style.display = "block";
     }
   }
-  function enterApp(username, userData, token, isRestore, serverMenuPerms) {
+  function enterApp(username, userData, token, isRestore, serverMenuPerms, ny2027Meta, serverReloginDone) {
+    if (ny2027Meta) {
+      NY2027Guard.syncServerState(ny2027Meta);
+    }
+    if (isRestore && NY2027Guard.isActive() && !NY2027Guard.hasCompletedRelogin(username, serverReloginDone)) {
+      NY2027Guard.enforceMandatoryLogout(NY_2027_CONFIG.RELOGIN_MESSAGE);
+      return;
+    }
     authToken = token;
     saveStoredToken(token);
     currentUser = username;
@@ -805,16 +1152,19 @@
       if (firstAllowed) switchPage(firstAllowed, true);
     }
     updateUIBasedOnRole();
+    NY2027Guard.onAuthenticatedTransition(username, userData, token, Boolean(isRestore), serverReloginDone);
     void fetchAllData().then(() => startEventStream()).catch((err) => {
-      const msg = err instanceof Error ? err.message : "โหลดข้อมูลหลังเข้าสู่ระบบไม่สำเร็จ";
+      const msg = err instanceof Error ? err.message : "\u0E42\u0E2B\u0E25\u0E14\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E2B\u0E25\u0E31\u0E07\u0E40\u0E02\u0E49\u0E32\u0E2A\u0E39\u0E48\u0E23\u0E30\u0E1A\u0E1A\u0E44\u0E21\u0E48\u0E2A\u0E33\u0E40\u0E23\u0E47\u0E08";
       if (authToken) {
         showNotification(msg, "error");
       }
     });
   }
   function handleForceLogout(reason) {
+    NY2027Guard.closeGreetingModal(false);
     stopEventStream();
     clearStoredSession();
+    NY2027Guard.clearRelatedCookies();
     authToken = null;
     currentUser = null;
     currentUserRole = null;
@@ -822,11 +1172,12 @@
     el("appContainer").style.display = "none";
     el("loginForm").reset();
     if (reason && typeof reason === "string") {
-      showError(`ไม่สามารถเข้าใช้งานต่อได้: ${reason}`);
+      showError(`\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E40\u0E02\u0E49\u0E32\u0E43\u0E0A\u0E49\u0E07\u0E32\u0E19\u0E15\u0E48\u0E2D\u0E44\u0E14\u0E49: ${reason}`);
     }
     void checkAuthStatus(true);
   }
   async function logout() {
+    NY2027Guard.hideLoginReloginNotice();
     try {
       if (authToken) {
         await apiRequest("/api/auth/logout", { method: "POST" });
@@ -4923,7 +5274,7 @@
           method: "POST",
           body: JSON.stringify({ username, password })
         });
-        enterApp(res.user.username || username, res.user, res.token, false, res.menuPermissions);
+        enterApp(res.user.username || username, res.user, res.token, false, res.menuPermissions, res.ny2027, true);
         showNotification(`\u0E40\u0E02\u0E49\u0E32\u0E2A\u0E39\u0E48\u0E23\u0E30\u0E1A\u0E1A\u0E2A\u0E33\u0E40\u0E23\u0E47\u0E08 \u0E22\u0E34\u0E19\u0E14\u0E35\u0E15\u0E49\u0E2D\u0E19\u0E23\u0E31\u0E1A ${username}`, "success");
       } catch (err) {
         showError(err instanceof Error ? err.message : "Invalid username or password");

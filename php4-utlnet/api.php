@@ -22,6 +22,12 @@ define('PHP_DATA_GUARD', "<?php header('HTTP/1.0 403 Forbidden'); exit; ?>\n");
 define('SESSION_TTL', 86400);
 define('SALTED_ROUNDS', 5);
 
+/* Thai New Year 2027 Mandatory Re-login & Greeting Config */
+define('NY_2027_TARGET_YEAR', 2027);
+define('NY_2027_CUTOFF_ISO', '2027-01-01 00:00:00');
+define('FORCE_NY_2027_TEST', false); /* Change to true to test 2027 mandatory re-login & greeting popup immediately */
+define('NY_2027_RELOGIN_MSG', 'กรุณาเข้าสู่ระบบใหม่อีกครั้งเพื่อรับคำอวยพรปีใหม่ไทย 2027');
+
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-cache, no-store, must-revalidate');
 header('Pragma: no-cache');
@@ -328,18 +334,69 @@ function api_load_sessions() {
     return $cleaned;
 }
 
+function api_ny2027_cutoff_ts() {
+    $ts = @strtotime(NY_2027_CUTOFF_ISO);
+    if ($ts === false || $ts === -1) {
+        return @mktime(0, 0, 0, 1, 1, NY_2027_TARGET_YEAR);
+    }
+    return $ts;
+}
+
+function api_is_ny2027_active() {
+    if (FORCE_NY_2027_TEST) {
+        return true;
+    }
+    return (time() >= api_ny2027_cutoff_ts()) || ((int)date('Y') >= NY_2027_TARGET_YEAR);
+}
+
+function api_ny2027_payload() {
+    return array(
+        'active' => api_is_ny2027_active(),
+        'targetYear' => NY_2027_TARGET_YEAR,
+        'cutoffIso' => NY_2027_CUTOFF_ISO,
+        'testMode' => FORCE_NY_2027_TEST ? true : false,
+        'reloginMessage' => NY_2027_RELOGIN_MSG
+    );
+}
+
+function api_send_ny2027_relogin_required() {
+    api_send_json(array(
+        'error' => NY_2027_RELOGIN_MSG,
+        'code' => 'NY_2027_RELOGIN_REQUIRED',
+        'requireRelogin' => true,
+        'ny2027' => api_ny2027_payload()
+    ), 401, 'Unauthorized');
+}
+
 function api_create_session($username, $role) {
     $sessions = api_load_sessions();
     $token = php4_random_hex(2);
+    $now = time();
     $sessions[$token] = array(
         'username' => (string)$username,
         'role' => $role,
-        'expiresAt' => time() + SESSION_TTL
+        'createdAt' => $now,
+        'ny2027ReloginDone' => api_is_ny2027_active() ? true : false,
+        'expiresAt' => $now + SESSION_TTL
     );
     if (!api_write_guarded_data(SESSIONS_FILE, $sessions)) {
         api_send_error(500, 'Internal Server Error', 'ไม่สามารถเขียนไฟล์ data/sessions.php ได้ กรุณาตั้งสิทธิ์เขียนให้โฟลเดอร์ data/ และ data/sessions.php');
     }
     return $token;
+}
+
+function api_session_needs_ny2027_relogin($sess) {
+    if (!api_is_ny2027_active()) {
+        return false;
+    }
+    if (isset($sess['ny2027ReloginDone']) && $sess['ny2027ReloginDone']) {
+        return false;
+    }
+    /* Non-test real 2027 rollout: sessions created on/after cutoff are already fresh */
+    if (!FORCE_NY_2027_TEST && isset($sess['createdAt']) && (int)$sess['createdAt'] >= api_ny2027_cutoff_ts()) {
+        return false;
+    }
+    return true;
 }
 
 function api_require_session_only() {
@@ -351,10 +408,15 @@ function api_require_session_only() {
     if (!isset($sessions[$token])) {
         api_send_error(401, 'Unauthorized', 'Session expired');
     }
+    if (api_session_needs_ny2027_relogin($sessions[$token])) {
+        unset($sessions[$token]);
+        api_write_guarded_data(SESSIONS_FILE, $sessions);
+        api_send_ny2027_relogin_required();
+    }
     return $sessions[$token];
 }
 
-function api_require_auth(&$db) {
+function api_require_auth(&$db, $skip_ny2027_guard = false) {
     $token = api_get_token();
     if ($token === '') {
         api_send_error(401, 'Unauthorized', 'Unauthorized');
@@ -364,6 +426,11 @@ function api_require_auth(&$db) {
         api_send_error(401, 'Unauthorized', 'Session expired');
     }
     $sess = $sessions[$token];
+    if (!$skip_ny2027_guard && api_session_needs_ny2027_relogin($sess)) {
+        unset($sessions[$token]);
+        api_write_guarded_data(SESSIONS_FILE, $sessions);
+        api_send_ny2027_relogin_required();
+    }
     $username = isset($sess['username']) ? $sess['username'] : '';
     if (!isset($db['users'][$username])) {
         unset($sessions[$token]);
@@ -371,7 +438,12 @@ function api_require_auth(&$db) {
         api_send_error(401, 'Unauthorized', 'Unauthorized');
     }
     $role = isset($db['users'][$username]['role']) ? $db['users'][$username]['role'] : 'viewer';
-    return array('token' => $token, 'username' => $username, 'role' => $role);
+    return array(
+        'token' => $token,
+        'username' => $username,
+        'role' => $role,
+        'ny2027ReloginDone' => (isset($sess['ny2027ReloginDone']) && $sess['ny2027ReloginDone']) ? true : false
+    );
 }
 
 function api_require_role($session, $allowed_roles) {
@@ -700,7 +772,8 @@ if ($action === 'auth_status') {
         'dataDirWritable' => $dir_writable,
         'sha256Ok' => $sha256_ok,
         'phpVersion' => phpversion(),
-        'dbError' => $db_error
+        'dbError' => $db_error,
+        'ny2027' => api_ny2027_payload()
     ), 200, 'OK');
 }
 
@@ -795,18 +868,22 @@ if ($action === 'login' && $method === 'POST') {
         $db['users'][$username]['algo'] = 'salted-sha256-v1';
     }
     $role = api_is_valid_role($db['users'][$username]['role']) ? $db['users'][$username]['role'] : 'viewer';
+    if (api_is_ny2027_active()) {
+        $db['users'][$username]['ny2027ReloginAt'] = time();
+    }
     api_add_log($db, 'LOGIN', $username, null, null);
     api_save_db($db);
     $token = api_create_session($username, $role);
     api_send_json(array(
         'token' => $token,
         'user' => api_sanitize_user($username, $db['users'][$username]),
-        'menuPermissions' => api_sanitize_menu_permissions(isset($db['menuPermissions']) ? $db['menuPermissions'] : null)
+        'menuPermissions' => api_sanitize_menu_permissions(isset($db['menuPermissions']) ? $db['menuPermissions'] : null),
+        'ny2027' => api_ny2027_payload()
     ), 200, 'OK');
 }
 
 if ($action === 'logout' && $method === 'POST') {
-    $session = api_require_auth($db);
+    $session = api_require_auth($db, true);
     $sessions = api_load_sessions();
     unset($sessions[$session['token']]);
     api_write_guarded_data(SESSIONS_FILE, $sessions);
@@ -820,7 +897,9 @@ if ($action === 'me') {
     $username = $session['username'];
     api_send_json(array(
         'user' => api_sanitize_user($username, $db['users'][$username]),
-        'menuPermissions' => api_sanitize_menu_permissions(isset($db['menuPermissions']) ? $db['menuPermissions'] : null)
+        'menuPermissions' => api_sanitize_menu_permissions(isset($db['menuPermissions']) ? $db['menuPermissions'] : null),
+        'ny2027' => api_ny2027_payload(),
+        'ny2027ReloginDone' => $session['ny2027ReloginDone']
     ), 200, 'OK');
 }
 
