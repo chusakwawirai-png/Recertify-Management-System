@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         UTL Moodle Login -> Exam Dashboard Redirect
 // @namespace    http://utlnet/
-// @version      2.7.0
-// @description  ดึงผลสอบครบทุกวิชา รองรับคอร์สที่มีหลายแบบทดสอบ (เช่น 15-50 ห้องสอบต่อวิชา) + อ่านคะแนนตรงจากหน้า quiz view ทันที
+// @version      2.8.0
+// @description  ดึงผลสอบครบทุกวิชา + ระบบดึงและพาไปหน้าลบข้อสอบ (Attempt Cleaner Auto) บน Moodle อัตโนมัติ
 // @match        http://th1srelearning/moodle/*
 // @run-at       document-idle
 // @grant        none
@@ -49,6 +49,11 @@
   const isQuizSummaryPage = /\/mod\/quiz\/summary\.php$/i.test(path);
   const isQuizAttemptPage = /\/mod\/quiz\/attempt\.php$/i.test(path);
   const isQuizPostSubmitPage = /\/mod\/quiz\/(review|view)\.php$/i.test(path);
+  const isCourseViewPage = /\/course\/view\.php$/i.test(path);
+  const isCourseSearchPage = /\/course\/search\.php$/i.test(path);
+  const isQuizReportPage = /\/mod\/quiz\/report\.php$/i.test(path);
+  const CLEANER_PENDING_KEY = 'utl_cleaner_auto_v1';
+  const CLEANER_TTL_MS = 10 * 60 * 1000;
 
   function cleanupLegacyCaches(uid) {
     try {
@@ -1547,12 +1552,481 @@
     }
   }
 
+  // ==================== Attempt Cleaner Auto-Flow (v2.8.0) ====================
+  function readCleanerPending() {
+    try {
+      const raw = sessionStorage.getItem(CLEANER_PENDING_KEY);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      if (!obj || typeof obj !== 'object') return null;
+      if (obj.ts && Date.now() - Number(obj.ts) > CLEANER_TTL_MS) {
+        sessionStorage.removeItem(CLEANER_PENDING_KEY);
+        return null;
+      }
+      return obj;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function saveCleanerPending(obj) {
+    try {
+      if (!obj) {
+        sessionStorage.removeItem(CLEANER_PENDING_KEY);
+        return;
+      }
+      sessionStorage.setItem(CLEANER_PENDING_KEY, JSON.stringify(Object.assign({}, obj, { ts: Date.now() })));
+    } catch (_err) {}
+  }
+
+  function readCleanerFromHash() {
+    const h = parseHashParams();
+    if (h.get('utl_cleaner_auto') !== '1') return null;
+    const ret = String(h.get('returnUrl') || '').trim();
+    const safeReturn = /^https?:\/\/[^/]+\/.*attempt_cleaner/i.test(ret) ? ret : '';
+    const cmidRaw = String(h.get('cmid') || '').trim();
+    const courseIdRaw = String(h.get('courseId') || '').trim();
+    return {
+      en: String(h.get('en') || '').trim().toUpperCase(),
+      name: cleanText(h.get('name') || ''),
+      code: normCode(h.get('code') || ''),
+      courseId: /^\d+$/.test(courseIdRaw) ? courseIdRaw : '',
+      cmid: /^\d+$/.test(cmidRaw) ? cmidRaw : '',
+      tifirst: String(h.get('tifirst') || '').trim().slice(0, 1),
+      tilast: String(h.get('tilast') || '').trim().slice(0, 1),
+      returnUrl: safeReturn,
+      ts: Date.now(),
+    };
+  }
+
+  function buildCleanerHash(cfg) {
+    const p = new URLSearchParams();
+    p.set('utl_cleaner_auto', '1');
+    if (cfg.en) p.set('en', cfg.en);
+    if (cfg.name) p.set('name', cfg.name);
+    if (cfg.code) p.set('code', cfg.code);
+    if (cfg.courseId) p.set('courseId', cfg.courseId);
+    if (cfg.cmid) p.set('cmid', cfg.cmid);
+    if (cfg.tifirst) p.set('tifirst', cfg.tifirst);
+    if (cfg.tilast) p.set('tilast', cfg.tilast);
+    if (cfg.returnUrl) p.set('returnUrl', cfg.returnUrl);
+    return '#' + p.toString();
+  }
+
+  function buildMoodleReportAutoUrl(cmid, cfg, pageNum) {
+    const p = new URLSearchParams();
+    p.set('id', String(cmid));
+    p.set('mode', 'overview');
+    p.set('attempts', 'enrolled_with');
+    p.set('onlygraded', '0');
+    p.set('onlyregraded', '0');
+    p.set('slotmarks', '0');
+    p.set('tifirst', cfg.tifirst || '');
+    p.set('tilast', cfg.tilast || '');
+    if (typeof pageNum === 'number' && pageNum > 0) {
+      p.set('page', String(pageNum));
+    }
+    const nextCfg = Object.assign({}, cfg, { cmid: String(cmid) });
+    saveCleanerPending(nextCfg);
+    return MOODLE_BASE + '/mod/quiz/report.php?' + p.toString() + buildCleanerHash(nextCfg);
+  }
+
+  function extractSesskeyFromDoc(doc) {
+    try {
+      if (doc === document && window.M && window.M.cfg && window.M.cfg.sesskey) {
+        return String(window.M.cfg.sesskey).trim();
+      }
+    } catch (_err) {}
+    const inp = doc.querySelector('input[name="sesskey"]');
+    if (inp && inp.value) return String(inp.value).trim();
+    const logoutLink = doc.querySelector('a[href*="logout.php"][href*="sesskey="]');
+    if (logoutLink) {
+      const m = String(logoutLink.getAttribute('href') || '').match(/[?&]sesskey=([A-Za-z0-9]+)/i);
+      if (m) return m[1];
+    }
+    const html = doc.documentElement ? doc.documentElement.innerHTML : '';
+    const m2 = html.match(/"sesskey"\s*:\s*"([A-Za-z0-9]{6,32})"/);
+    return m2 ? m2[1] : '';
+  }
+
+  function extractQuizzesFromCourseDoc(doc) {
+    const list = [];
+    const seen = new Set();
+    doc.querySelectorAll('a[href*="/mod/quiz/view.php"]').forEach((a) => {
+      const href = String(a.getAttribute('href') || '');
+      const m = href.match(/[?&]id=(\d+)/i);
+      if (!m || seen.has(m[1])) return;
+      seen.add(m[1]);
+      const rawTitle = cleanText(a.textContent || '');
+      const title = rawTitle.replace(/\s*แบบทดสอบ$/i, '').trim() || ('Quiz #' + m[1]);
+      list.push({ cmid: m[1], title });
+    });
+    return list;
+  }
+
+  function normPersonName(s) {
+    return cleanText(s)
+      .toUpperCase()
+      .replace(/^(?:MR\.?|MRS\.?|MS\.?|MISS|DR\.?|TRAINER|ADMIN|นาย|นางสาว|น\.ส\.|นาง)\s+/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function scanReportDocForEmployee(doc, targetEn, targetName) {
+    const wantEn = String(targetEn || '').trim().toUpperCase();
+    const wantName = normPersonName(targetName);
+    const matches = [];
+    const table = doc.querySelector('#attempts') || doc.querySelector('table.generaltable');
+    if (!table) return matches;
+
+    let lastEn = '';
+    let lastName = '';
+    table.querySelectorAll('tbody tr').forEach((tr) => {
+      if (tr.classList.contains('emptyrow') || tr.classList.contains('avg')) return;
+      const cb = tr.querySelector('input[name="attemptid[]"]');
+      if (!cb) return;
+      const attemptId = String(cb.value || cb.getAttribute('value') || '').trim();
+      if (!/^\d+$/.test(attemptId)) return;
+
+      const cells = Array.from(tr.querySelectorAll('td'));
+      const rowText = cleanText(tr.textContent || '');
+      const nameLink = tr.querySelector('a[href*="/user/view.php"], a[href*="/user/profile.php"]');
+      let rowName = nameLink ? normPersonName(nameLink.textContent || '') : '';
+      if (!rowName && cells.length >= 3) {
+        const cloneText = cleanText((cells[2] && cells[2].textContent) || '').replace(/Review attempt/gi, '').trim();
+        rowName = normPersonName(cloneText);
+      }
+
+      let rowEn = '';
+      for (let i = 0; i < cells.length; i++) {
+        const ct = cleanText(cells[i].textContent || '').toUpperCase();
+        if (/^[A-Z0-9]{4,12}$/.test(ct) && /\d{4,}/.test(ct)) {
+          rowEn = ct;
+          break;
+        }
+      }
+
+      if (rowEn) {
+        lastEn = rowEn;
+        if (rowName) lastName = rowName;
+      } else if (rowName && lastName && rowName === lastName) {
+        rowEn = lastEn;
+      } else if (rowName && !rowEn) {
+        lastName = rowName;
+        lastEn = '';
+      }
+
+      const enMatched = !!(wantEn && (rowEn === wantEn || (rowText.toUpperCase().indexOf(wantEn) !== -1 && (!rowEn || rowEn === wantEn))));
+      const nameMatched = !!(wantName && rowName && (rowName === wantName || rowName.indexOf(wantName) !== -1 || wantName.indexOf(rowName) !== -1));
+
+      if (enMatched || nameMatched) {
+        const dateCell = cells.find((c) => /\d{4}/.test(c.textContent || '') && /(AM|PM|\d{1,2}:\d{2})/i.test(c.textContent || ''));
+        const gradeCell = cells[cells.length - 1];
+        matches.push({
+          attemptId,
+          checkbox: cb,
+          tr,
+          name: rowName || targetName || '',
+          en: rowEn || wantEn || '',
+          date: dateCell ? cleanText(dateCell.textContent || '') : '',
+          grade: gradeCell ? cleanText(gradeCell.textContent || '') : '',
+        });
+      }
+    });
+    return matches;
+  }
+
+  function showCleanerQuizPickerOverlay(quizzes, cfg) {
+    const existing = document.getElementById('utl-cleaner-picker');
+    if (existing) existing.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'utl-cleaner-picker';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,0.68);display:flex;align-items:center;justify-content:center;padding:16px;font-family:"IBM Plex Sans Thai","Segoe UI",sans-serif;';
+
+    const card = document.createElement('div');
+    card.style.cssText = 'width:min(540px,95vw);max-height:86vh;overflow:auto;background:#ffffff;color:#0f172a;border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,0.45);';
+
+    const title = document.createElement('div');
+    title.style.cssText = 'font-size:16px;font-weight:800;margin-bottom:4px;color:#0f172a;';
+    title.textContent = 'เลือกแบบทดสอบที่ต้องการเข้าไปลบ (' + (cfg.code || 'รายวิชา') + ')';
+    card.appendChild(title);
+
+    const sub = document.createElement('div');
+    sub.style.cssText = 'font-size:12.5px;color:#475569;margin-bottom:14px;';
+    sub.textContent = 'พบ ' + quizzes.length + ' แบบทดสอบในวิชานี้ · เลือกอันที่ต้องการ ระบบจะพาไปหน้าลบพร้อมติ๊กเลือกพนักงาน EN ' + (cfg.en || '-') + ' ให้อัตโนมัติ';
+    card.appendChild(sub);
+
+    const listBox = document.createElement('div');
+    listBox.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
+    quizzes.forEach((q) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.style.cssText = 'text-align:left;padding:10px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:13px;font-weight:700;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;';
+      const left = document.createElement('span');
+      left.textContent = q.title + ' (ID: ' + q.cmid + ')';
+      const right = document.createElement('span');
+      right.style.cssText = 'color:#e11d48;white-space:nowrap;font-size:12px;';
+      right.textContent = 'ไปหน้าลบ →';
+      btn.appendChild(left);
+      btn.appendChild(right);
+      btn.addEventListener('click', () => {
+        location.href = buildMoodleReportAutoUrl(q.cmid, cfg, 0);
+      });
+      listBox.appendChild(btn);
+    });
+    card.appendChild(listBox);
+
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.textContent = 'ยกเลิก';
+    cancel.style.cssText = 'margin-top:14px;padding:7px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#475569;font-weight:600;cursor:pointer;';
+    cancel.addEventListener('click', () => {
+      saveCleanerPending(null);
+      wrap.remove();
+    });
+    card.appendChild(cancel);
+
+    wrap.appendChild(card);
+    document.body.appendChild(wrap);
+  }
+
+  function showCleanerReportActionBar(matches, cfg, sesskey, cmid) {
+    const existing = document.getElementById('utl-cleaner-bar');
+    if (existing) existing.remove();
+
+    const bar = document.createElement('div');
+    bar.id = 'utl-cleaner-bar';
+    bar.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;z-index:2147483647;background:#0f172a;color:#f8fafc;border:2px solid #f43f5e;border-radius:14px;padding:12px 16px;box-shadow:0 20px 50px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-family:"IBM Plex Sans Thai","Segoe UI",sans-serif;';
+
+    const infoDiv = document.createElement('div');
+    infoDiv.style.cssText = 'font-size:13px;line-height:1.4;';
+    const strong = document.createElement('strong');
+    strong.style.color = '#fda4af';
+    if (matches.length > 0) {
+      strong.textContent = 'พบข้อสอบของ ' + (cfg.name || cfg.en || 'พนักงาน') + (cfg.en ? ' (EN ' + cfg.en + ')' : '') + ' จำนวน ' + matches.length + ' รายการ — ติ๊กเลือกให้แล้ว!';
+    } else {
+      strong.textContent = 'ไม่พบข้อสอบของ ' + (cfg.name || cfg.en || 'พนักงาน') + (cfg.en ? ' (EN ' + cfg.en + ')' : '') + ' ในแบบทดสอบนี้ (Quiz ID: ' + cmid + ')';
+    }
+    infoDiv.appendChild(strong);
+    const sub = document.createElement('div');
+    sub.style.cssText = 'font-size:11.5px;color:#cbd5e1;margin-top:2px;';
+    sub.textContent = matches.length > 0
+      ? ('Attempt IDs: ' + matches.map((m) => m.attemptId).join(', ') + ' · กดปุ่มลบสีแดงด้านขวาเพื่อลบได้ทันที')
+      : 'คุณสามารถตรวจสอบตัวกรอง ชื่อ/นามสกุล ด้านบน หรือเปลี่ยนหน้าเพื่อค้นหาเพิ่มเติม';
+    infoDiv.appendChild(sub);
+    bar.appendChild(infoDiv);
+
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
+
+    if (matches.length > 0) {
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.textContent = 'ลบข้อสอบที่เลือก (' + matches.length + ' รายการ)';
+      delBtn.style.cssText = 'padding:8px 14px;border-radius:9px;border:none;background:#e11d48;color:#fff;font-size:13px;font-weight:700;cursor:pointer;';
+      delBtn.addEventListener('click', () => {
+        const nativeDel =
+          document.getElementById('deleteattemptsbutton') ||
+          document.querySelector('input[name="delete"], button[name="delete"]') ||
+          document.querySelector('#attemptsform input[type="submit"][value*="Delete"], #attemptsform input[type="submit"][value*="ลบ"]');
+        if (nativeDel) {
+          nativeDel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          nativeDel.click();
+        } else {
+          const form = document.getElementById('attemptsform');
+          if (form) {
+            const hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.name = 'delete';
+            hidden.value = '1';
+            form.appendChild(hidden);
+            form.submit();
+          }
+        }
+      });
+      actions.appendChild(delBtn);
+    }
+
+    if (cfg.returnUrl) {
+      const backBtn = document.createElement('button');
+      backBtn.type = 'button';
+      backBtn.textContent = 'ส่งข้อมูลกลับ Attempt Cleaner';
+      backBtn.style.cssText = 'padding:8px 12px;border-radius:9px;border:1px solid #6366f1;background:#4f46e5;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;';
+      backBtn.addEventListener('click', () => {
+        const resParams = new URLSearchParams();
+        resParams.set('utl_cleaner_result', '1');
+        if (cmid) resParams.set('cmid', String(cmid));
+        if (cfg.code) resParams.set('code', cfg.code);
+        if (cfg.en) resParams.set('en', cfg.en);
+        if (cfg.name) resParams.set('user', cfg.name);
+        if (sesskey) resParams.set('sesskey', sesskey);
+        if (matches.length) {
+          resParams.set('attempts', JSON.stringify(matches.map((m) => ({
+            attemptId: m.attemptId,
+            code: cfg.code || '-',
+            date: m.date,
+            grade: m.grade,
+          }))));
+        }
+        const baseRet = cfg.returnUrl.split('#')[0];
+        location.href = baseRet + '#' + resParams.toString();
+      });
+      actions.appendChild(backBtn);
+    }
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = 'ปิด';
+    closeBtn.style.cssText = 'padding:8px 12px;border-radius:9px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.08);color:#e2e8f0;font-size:12.5px;font-weight:600;cursor:pointer;';
+    closeBtn.addEventListener('click', () => bar.remove());
+    actions.appendChild(closeBtn);
+
+    bar.appendChild(actions);
+    document.body.appendChild(bar);
+  }
+
+  async function handleCleanerAutoFlow(info) {
+    const hashCfg = readCleanerFromHash();
+    if (hashCfg) saveCleanerPending(hashCfg);
+    const cfg = hashCfg || readCleanerPending();
+    if (!cfg) return false;
+
+    if (!info) {
+      // Not logged in yet; pending config is already saved in sessionStorage and will resume right after login.
+      return true;
+    }
+
+    // 1. On Quiz Report page: find employee rows (including auto-pagination), check them, highlight, and show delete bar
+    if (isQuizReportPage) {
+      const qs = new URLSearchParams(location.search || '');
+      const currentCmid = qs.get('id') || cfg.cmid || '';
+      const sesskey = extractSesskeyFromDoc(document);
+      const matches = scanReportDocForEmployee(document, cfg.en, cfg.name);
+
+      if (matches.length > 0) {
+        saveCleanerPending(null);
+        matches.forEach((m) => {
+          m.checkbox.checked = true;
+          try { m.checkbox.dispatchEvent(new Event('change', { bubbles: true })); } catch (_e) {}
+          m.tr.style.outline = '2px solid #e11d48';
+          m.tr.style.backgroundColor = 'rgba(244, 63, 94, 0.14)';
+        });
+        try {
+          matches[0].tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch (_e) {}
+        showCleanerReportActionBar(matches, cfg, sesskey, currentCmid);
+        return true;
+      }
+
+      // Check pagination links if employee wasn't on current page
+      const currentPage = parseInt(qs.get('page') || '0', 10) || 0;
+      const pageNums = [];
+      document.querySelectorAll('.paging a[href*="page="], nav.pagination a[href*="page="]').forEach((a) => {
+        const pm = String(a.getAttribute('href') || '').match(/[?&]page=(\d+)/i);
+        if (pm) {
+          const n = parseInt(pm[1], 10);
+          if (n !== currentPage && pageNums.indexOf(n) === -1 && pageNums.length < 8) {
+            pageNums.push(n);
+          }
+        }
+      });
+
+      if (pageNums.length > 0 && currentPage === 0 && currentCmid) {
+        const ov = createOverlay('กำลังค้นหาพนักงาน EN ' + (cfg.en || cfg.name) + ' ในหน้าถัดไป...');
+        try {
+          for (let i = 0; i < pageNums.length; i++) {
+            const pNum = pageNums[i];
+            ov.setSub('ตรวจสอบหน้า ' + (pNum + 1) + '...');
+            const targetUrl = buildMoodleReportAutoUrl(currentCmid, cfg, pNum).split('#')[0];
+            const res = await fetchWithTimeout(targetUrl, { credentials: 'same-origin' });
+            if (!res.ok) continue;
+            const html = await res.text();
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const found = scanReportDocForEmployee(doc, cfg.en, cfg.name);
+            if (found.length > 0) {
+              ov.remove();
+              location.replace(buildMoodleReportAutoUrl(currentCmid, cfg, pNum));
+              return true;
+            }
+          }
+        } catch (_err) {}
+        ov.remove();
+      }
+
+      saveCleanerPending(null);
+      showCleanerReportActionBar([], cfg, sesskey, currentCmid);
+      return true;
+    }
+
+    // 2. If cmid is already known, jump straight to report.php
+    if (cfg.cmid) {
+      location.replace(buildMoodleReportAutoUrl(cfg.cmid, cfg, 0));
+      return true;
+    }
+
+    // 3. On Course View page: discover quiz cmid(s) automatically
+    if (isCourseViewPage) {
+      const quizzes = extractQuizzesFromCourseDoc(document);
+      if (quizzes.length === 1) {
+        location.replace(buildMoodleReportAutoUrl(quizzes[0].cmid, cfg, 0));
+        return true;
+      }
+      if (quizzes.length > 1) {
+        const codeMatches = cfg.code
+          ? quizzes.filter((q) => q.title.toUpperCase().indexOf(cfg.code) !== -1)
+          : [];
+        if (codeMatches.length === 1) {
+          location.replace(buildMoodleReportAutoUrl(codeMatches[0].cmid, cfg, 0));
+          return true;
+        }
+        showCleanerQuizPickerOverlay(quizzes, cfg);
+        return true;
+      }
+      saveCleanerPending(null);
+      return true;
+    }
+
+    // 4. On Course Search page: find course link matching cfg.code and jump to course/view.php
+    if (isCourseSearchPage && cfg.code) {
+      const links = Array.from(document.querySelectorAll('a[href*="/course/view.php?id="]'));
+      const matched = links.find((a) => cleanText(a.textContent || '').toUpperCase().indexOf(cfg.code) !== -1) || links[0];
+      if (matched) {
+        const cid = extractCourseIdFromHref(matched.getAttribute('href') || '');
+        if (cid) {
+          const nextCfg = Object.assign({}, cfg, { courseId: cid });
+          saveCleanerPending(nextCfg);
+          location.replace(MOODLE_BASE + '/course/view.php?id=' + encodeURIComponent(cid) + buildCleanerHash(nextCfg));
+          return true;
+        }
+      }
+      saveCleanerPending(null);
+      return true;
+    }
+
+    // 5. On any other Moodle page right after login: resume directly to courseId or search by code
+    if (cfg.courseId) {
+      location.replace(MOODLE_BASE + '/course/view.php?id=' + encodeURIComponent(cfg.courseId) + buildCleanerHash(cfg));
+      return true;
+    }
+    if (cfg.code) {
+      location.replace(MOODLE_BASE + '/course/search.php?search=' + encodeURIComponent(cfg.code) + buildCleanerHash(cfg));
+      return true;
+    }
+    saveCleanerPending(null);
+    return false;
+  }
+
   // ติดตั้งตัวจับปุ่มส่งคำตอบข้อสอบบนหน้า summary.php / attempt.php
   if (isQuizSummaryPage || isQuizAttemptPage) {
     setupQuizSubmitWatcher();
   }
 
   if (isLoginPage) {
+    const cleanerHash = readCleanerFromHash();
+    if (cleanerHash) {
+      saveCleanerPending(cleanerHash);
+      return;
+    }
     const h = parseHashParams();
     if (h.get('utl_exam_flow') === '1') {
       try {
@@ -1572,6 +2046,12 @@
 
   const info = getLoggedInUserInfo();
   if (!info) return;
+
+  // กรณีที่ 0: โหมด Attempt Cleaner Auto (เลือกวิชา -> ดึง Quiz -> เปิดหน้า Report -> ติ๊กเลือกพนักงานให้อัตโนมัติ)
+  if (readCleanerFromHash() || readCleanerPending()) {
+    void handleCleanerAutoFlow(info);
+    return;
+  }
 
   // กรณีที่ 1: เพิ่งกดยืนยัน "ส่งคำตอบแล้วสิ้นสุดการทำแบบทดสอบ" และเด้งมาหน้า review.php หรือ view.php
   if (isQuizPostSubmitPage) {

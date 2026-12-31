@@ -381,7 +381,14 @@ tbody tr.is-selected { background: var(--rose-soft); }
         <span id="roleBadge" class="badge">ดูอย่างเดียว</span>
       </div>
     </div>
-    <div id="codesChipRow" class="codes-row" style="display:none;"></div>
+    <div id="codesToolbarRow" style="display:none;margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+      <label style="display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--indigo-text);cursor:pointer;">
+        <input type="checkbox" id="autoJumpOnChipCheck" checked>
+        <span>⚡ คลิกชื่อวิชาด้านล่างแล้วดึง Auto + พาไปหน้าลบใน Moodle ทันที (ติ๊กข้อสอบของพนักงานนี้ให้อัตโนมัติ)</span>
+      </label>
+      <span class="field-hint">ต้องอัปเดต UTL Moodle Extension เป็น v2.8.0 (กด Reload ในหน้า Extensions)</span>
+    </div>
+    <div id="codesChipRow" class="codes-row" style="display:none;margin-top:8px;padding-top:0;border-top:none;"></div>
   </section>
 
   <!-- Target Quiz & Moodle Session Parameters -->
@@ -389,10 +396,11 @@ tbody tr.is-selected { background: var(--rose-soft); }
     <div class="panel-head">
       <div>
         <h2 class="panel-title">1. ข้อมูลแบบทดสอบ &amp; เซสชัน Moodle</h2>
-        <p class="panel-sub">ระบบไม่เก็บหรือส่งรหัสผ่าน Moodle โดยเด็ดขาด — ใช้เซสชันจากแท็บ Moodle ที่คุณล็อกอินไว้แล้วร่วมกับค่า <code>sesskey</code></p>
+        <p class="panel-sub">เลือกวิชาด้านบนแล้วกด <b>ไปหน้าลบใน Moodle อัตโนมัติ</b> ได้เลย — ระบบจะดึง Quiz, กรองชื่อ/สกุล และติ๊กเลือกข้อสอบของพนักงานให้เอง (ไม่เก็บหรือส่งรหัสผ่าน Moodle)</p>
       </div>
       <div class="btn-row">
         <a id="openCourseBtn" class="btn sm" href="#" target="utl_moodle_window" rel="noopener" style="display:none;">เปิดหน้าวิชาใน Moodle ↗</a>
+        <a id="autoGoMoodleDeleteBtn" class="btn danger sm" href="http://th1srelearning/moodle/login/index.php" target="utl_moodle_window" rel="noopener">⚡ ไปหน้าลบใน Moodle อัตโนมัติ ↗</a>
         <a id="openQuizReportBtn" class="btn primary sm" href="http://th1srelearning/moodle/mod/quiz/report.php" target="utl_moodle_window" rel="noopener">เปิด Quiz Report ↗</a>
       </div>
     </div>
@@ -483,10 +491,11 @@ tbody tr.is-selected { background: var(--rose-soft); }
             <th>วันที่สอบ</th>
             <th>คะแนน</th>
             <th>สถานะ</th>
+            <th style="width:120px;">ไปหน้าลบ</th>
           </tr>
         </thead>
         <tbody id="attemptsTbody">
-          <tr><td colspan="7" class="empty-cell">กำลังโหลดข้อมูลจากแคช...</td></tr>
+          <tr><td colspan="8" class="empty-cell">กำลังโหลดข้อมูลจากแคช...</td></tr>
         </tbody>
       </table>
     </div>

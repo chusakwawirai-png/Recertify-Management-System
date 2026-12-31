@@ -13,6 +13,20 @@
   const K_CE_CACHE = 'utl_company_emp_cache_v1';
   const K_AUTH = 'cs2_auth_token';
 
+  const COURSE_ID_CATALOG = {
+    AZ8W1010: '8413', AZCL1010: '8408', AZSR1010: '7476', AZCC1010: '5160',
+    AZSO1010: '5293', AZED1010: '5292', AZCR1010: '3933', AZAU1010: '3932',
+    AZ5S1010: '8286', HBPCS030: '5242', HBPCM030: '5243', HBLBS030: '2009',
+    HBLBS070: '3925', HBLBS040: '7819', HBLBS060: '2012', HBLBS080: '5033',
+    HBLBM030: '2017', HBLBM070: '3926', HBLBM040: '2018', HBLBM060: '2021',
+    HBLBM080: '5034', OPLT0001: '5993', LAPCT040: '5240', LAPDT030: '3943',
+    LALBT010: '1616', LALBQ010: '1633', LALBP010: '1639', LALBG010: '4500',
+    LALBW010: '3929', LZST1010: '5346', LZON1010: '5305', LZMC1010: '4796',
+    LZCU1010: '4997', LZPA1010: '5089', LZLA1010: '8134', LZBG1010: '8171',
+    LZOL1010: '1415', LZQMT010: '5473', LZAU2010: '32', LUSY0001: '8873',
+    'COURSE-1737': '1737'
+  };
+
   let apiMode = 'php';
 
   const el = (id) => document.getElementById(id);
@@ -160,7 +174,11 @@
       block: pick('block'),
       certify: pick('certify').toUpperCase(),
       codes,
-      quizId: extractQuizId(pick('quizId') || pick('cmid') || pick('id'))
+      quizId: extractQuizId(pick('quizId') || pick('cmid') || pick('id')),
+      incomingCode: normCode(pick('code')),
+      incomingSesskey: (hp.get('utl_cleaner_result') === '1') ? (hp.get('sesskey') || '').trim() : '',
+      incomingAttemptsRaw: (hp.get('utl_cleaner_result') === '1') ? (hp.get('attempts') || '').trim() : '',
+      hasCleanerResult: hp.get('utl_cleaner_result') === '1'
     };
   }
 
@@ -402,15 +420,17 @@
     }).join('');
 
     const chipRow = el('codesChipRow');
+    const toolbarRow = el('codesToolbarRow');
     if (allCodes.length) {
       let html = '<button type="button" class="code-chip' + (!state.activeCodeFilter ? ' active' : '') + '" data-code="">ทั้งหมด (' + allCodes.length + ' วิชา)</button>';
       allCodes.forEach((c) => {
         const active = state.activeCodeFilter === c ? ' active' : '';
-        const titleTip = state.titles[c] ? (' title="' + esc(state.titles[c]) + '"') : '';
-        html += '<button type="button" class="code-chip mono' + active + '" data-code="' + esc(c) + '"' + titleTip + '>' + esc(c) + '</button>';
+        const titleTip = state.titles[c] ? (' title="' + esc(state.titles[c]) + ' — คลิกเพื่อไปหน้าลบใน Moodle"') : '';
+        html += '<button type="button" class="code-chip mono' + active + '" data-code="' + esc(c) + '"' + titleTip + '>⚡ ' + esc(c) + '</button>';
       });
       chipRow.innerHTML = html;
       chipRow.style.display = 'flex';
+      if (toolbarRow) toolbarRow.style.display = 'flex';
       chipRow.querySelectorAll('.code-chip').forEach((btn) => {
         btn.addEventListener('click', () => {
           const code = normCode(btn.dataset.code || '');
@@ -419,10 +439,16 @@
           updateCourseHintAndLink(code);
           renderHeaderContextChipsOnly();
           renderTable();
+          syncQuizReportLink();
+          const autoCheck = el('autoJumpOnChipCheck');
+          if (code && autoCheck && autoCheck.checked) {
+            triggerAutoGoMoodleDelete(code, '');
+          }
         });
       });
     } else {
       chipRow.style.display = 'none';
+      if (toolbarRow) toolbarRow.style.display = 'none';
     }
   }
 
@@ -433,21 +459,38 @@
     });
   }
 
-  function getReportInitials() {
-    const first = sanitizeInitial(el('tiFirstInput') ? el('tiFirstInput').value : '');
-    const last = sanitizeInitial(el('tiLastInput') ? el('tiLastInput').value : '');
-    return { first, last };
+  function resolveCourseId(code) {
+    const nc = normCode(code);
+    if (!nc) return '';
+    const cachedUrl = String(state.urls[nc] || '').trim();
+    if (/^\d+$/.test(cachedUrl)) return cachedUrl;
+    const m = cachedUrl.match(/[?&]id=(\d+)/i);
+    if (m) return m[1];
+    if (COURSE_ID_CATALOG[nc]) return COURSE_ID_CATALOG[nc];
+    const cm = nc.match(/^COURSE-(\d+)$/i);
+    return cm ? cm[1] : '';
   }
 
-  function syncQuizReportLink() {
-    const btn = el('openQuizReportBtn');
-    if (!btn) return;
-    const quizId = extractQuizId(el('quizIdInput').value);
+  function buildMoodleAutoDeleteUrl(codeOverride, quizIdOverride) {
+    const code = normCode(codeOverride != null ? codeOverride : (el('courseCodeInput').value || state.activeCodeFilter));
+    const quizId = extractQuizId(quizIdOverride != null ? quizIdOverride : el('quizIdInput').value);
+    const courseId = resolveCourseId(code);
+    const en = String(el('empEnInput').value || state.ctx.en || '').trim().toUpperCase();
+    const name = String((state.companyEmp && state.companyEmp.name) || state.ctx.user || '').trim();
     const ini = getReportInitials();
-    const filterTag = (ini.first || ini.last)
-      ? (' (' + [ini.first ? ('ชื่อ: ' + ini.first) : '', ini.last ? ('สกุล: ' + ini.last) : ''].filter(Boolean).join(' · ') + ')')
-      : '';
-    btn.textContent = 'เปิด Quiz Report' + filterTag + ' ↗';
+    const returnUrl = window.location.origin + window.location.pathname + window.location.search;
+
+    const hashP = new URLSearchParams();
+    hashP.set('utl_cleaner_auto', '1');
+    if (en) hashP.set('en', en);
+    if (name && !looksLikeCourse(name)) hashP.set('name', name);
+    if (code) hashP.set('code', code);
+    if (courseId) hashP.set('courseId', courseId);
+    if (quizId) hashP.set('cmid', quizId);
+    if (ini.first) hashP.set('tifirst', ini.first);
+    if (ini.last) hashP.set('tilast', ini.last);
+    hashP.set('returnUrl', returnUrl);
+    const hashStr = '#' + hashP.toString();
 
     if (quizId) {
       const p = new URLSearchParams();
@@ -459,9 +502,75 @@
       p.set('slotmarks', '0');
       p.set('tifirst', ini.first);
       p.set('tilast', ini.last);
-      btn.setAttribute('href', MOODLE_REPORT_URL + '?' + p.toString());
-    } else {
-      btn.setAttribute('href', MOODLE_LOGIN_URL);
+      return MOODLE_REPORT_URL + '?' + p.toString() + hashStr;
+    }
+    if (courseId) {
+      return MOODLE_BASE + '/course/view.php?id=' + encodeURIComponent(courseId) + hashStr;
+    }
+    if (code) {
+      return MOODLE_BASE + '/course/search.php?search=' + encodeURIComponent(code) + hashStr;
+    }
+    return '';
+  }
+
+  function triggerAutoGoMoodleDelete(codeOverride, quizIdOverride) {
+    const url = buildMoodleAutoDeleteUrl(codeOverride, quizIdOverride);
+    if (!url) {
+      showStatus('กรุณาเลือกรหัสวิชาหรือกรอก Quiz Module ID ก่อน', 'err');
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = 'utl_moodle_window';
+    a.rel = 'noopener';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+
+    const code = normCode(codeOverride || el('courseCodeInput').value || state.activeCodeFilter);
+    const en = String(el('empEnInput').value || state.ctx.en || '').trim().toUpperCase();
+    showStatus('กำลังเปิด Moodle วิชา ' + (code || 'ที่เลือก') + ' เพื่อค้นหาแบบทดสอบและติ๊กเลือกข้อสอบของ EN ' + (en || '-') + ' อัตโนมัติ...', 'ok');
+  }
+
+  function getReportInitials() {
+    const first = sanitizeInitial(el('tiFirstInput') ? el('tiFirstInput').value : '');
+    const last = sanitizeInitial(el('tiLastInput') ? el('tiLastInput').value : '');
+    return { first, last };
+  }
+
+  function syncQuizReportLink() {
+    const btn = el('openQuizReportBtn');
+    const autoBtn = el('autoGoMoodleDeleteBtn');
+    const quizId = extractQuizId(el('quizIdInput').value);
+    const code = normCode(el('courseCodeInput').value || state.activeCodeFilter);
+    const ini = getReportInitials();
+    const filterTag = (ini.first || ini.last)
+      ? (' (' + [ini.first ? ('ชื่อ: ' + ini.first) : '', ini.last ? ('สกุล: ' + ini.last) : ''].filter(Boolean).join(' · ') + ')')
+      : '';
+
+    if (btn) {
+      btn.textContent = 'เปิด Quiz Report' + filterTag + ' ↗';
+      if (quizId) {
+        const p = new URLSearchParams();
+        p.set('id', quizId);
+        p.set('mode', 'overview');
+        p.set('attempts', 'enrolled_with');
+        p.set('onlygraded', '0');
+        p.set('onlyregraded', '0');
+        p.set('slotmarks', '0');
+        p.set('tifirst', ini.first);
+        p.set('tilast', ini.last);
+        btn.setAttribute('href', MOODLE_REPORT_URL + '?' + p.toString());
+      } else {
+        btn.setAttribute('href', MOODLE_LOGIN_URL);
+      }
+    }
+
+    if (autoBtn) {
+      const autoUrl = buildMoodleAutoDeleteUrl(code, quizId);
+      autoBtn.textContent = '⚡ ไปหน้าลบใน Moodle อัตโนมัติ' + (code ? (' · ' + code) : '') + ' ↗';
+      autoBtn.setAttribute('href', autoUrl || MOODLE_LOGIN_URL);
     }
   }
 
@@ -507,7 +616,7 @@
     el('tableCountBadge').textContent = filtered.length + ' รายการ';
     const tbody = el('attemptsTbody');
     if (!filtered.length) {
-      tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">ไม่พบประวัติการสอบในแคชสำหรับเงื่อนไขนี้ — คุณสามารถเพิ่ม Attempt ID เอง หรือวาง HTML จากหน้า Moodle report.php ได้ที่ช่องตัวช่วยด้านบน</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="empty-cell">ไม่พบประวัติการสอบในแคชสำหรับเงื่อนไขนี้ — คุณสามารถคลิกชื่อวิชาด้านบนเพื่อเปิดหน้าลบใน Moodle อัตโนมัติ หรือเพิ่ม Attempt ID เองได้</td></tr>';
       el('masterCheckbox').checked = false;
       updateSelectedSummary();
       return;
@@ -520,6 +629,8 @@
         : (r.status === 'failed'
           ? '<span class="badge fail">ไม่ผ่าน</span>'
           : '<span class="badge">' + (r.source === 'manual' ? 'เพิ่มเอง' : 'ไม่ระบุ') + '</span>');
+      const rowCode = (r.code && r.code !== '-') ? r.code : '';
+      const rowAutoUrl = rowCode ? buildMoodleAutoDeleteUrl(rowCode, '') : '';
 
       return '<tr class="' + (checked ? 'is-selected' : '') + '" data-row-key="' + esc(r.key) + '">' +
         '<td><input type="checkbox" class="row-check" data-key="' + esc(r.key) + '"' + (checked ? ' checked' : '') + '></td>' +
@@ -531,6 +642,10 @@
         '<td style="white-space:nowrap;">' + esc(r.date) + '</td>' +
         '<td class="mono" style="white-space:nowrap;">' + esc(r.grade) + '</td>' +
         '<td>' + statusBadge + '</td>' +
+        '<td>' + (rowAutoUrl
+          ? ('<a class="btn danger sm row-auto-go" href="' + esc(rowAutoUrl) + '" target="utl_moodle_window" rel="noopener">⚡ ไปหน้าลบ ↗</a>')
+          : '<span style="color:var(--muted);">-</span>') +
+        '</td>' +
       '</tr>';
     }).join('');
 
@@ -854,8 +969,25 @@
       state.activeCodeFilter = code;
       updateCourseHintAndLink(code);
       renderHeaderContextChipsOnly();
+      syncQuizReportLink();
       renderTable();
     });
+
+    const autoGoBtn = el('autoGoMoodleDeleteBtn');
+    if (autoGoBtn) {
+      autoGoBtn.addEventListener('click', (e) => {
+        const code = normCode(el('courseCodeInput').value || state.activeCodeFilter);
+        const quizId = extractQuizId(el('quizIdInput').value);
+        if (!code && !quizId) {
+          e.preventDefault();
+          showStatus('กรุณาคลิกเลือกรหัสวิชาด้านบน หรือกรอก Quiz Module ID ก่อน', 'err');
+          el('courseCodeInput').focus();
+          return;
+        }
+        syncQuizReportLink();
+        showStatus('กำลังเปิด Moodle เพื่อค้นหาแบบทดสอบและติ๊กเลือกข้อสอบของพนักงานอัตโนมัติ...', 'ok');
+      });
+    }
 
     el('quizIdInput').addEventListener('input', syncQuizReportLink);
     el('quizIdInput').addEventListener('blur', () => {
@@ -871,6 +1003,7 @@
         tiFirstEl.dataset.userEdited = '1';
         tiFirstEl.value = sanitizeInitial(tiFirstEl.value);
         syncQuizReportLink();
+        renderTable();
       });
     }
     if (tiLastEl) {
@@ -878,6 +1011,7 @@
         tiLastEl.dataset.userEdited = '1';
         tiLastEl.value = sanitizeInitial(tiLastEl.value);
         syncQuizReportLink();
+        renderTable();
       });
     }
     const clearInitialsBtn = el('clearInitialsBtn');
@@ -886,6 +1020,7 @@
         if (tiFirstEl) { tiFirstEl.value = ''; tiFirstEl.dataset.userEdited = '1'; }
         if (tiLastEl) { tiLastEl.value = ''; tiLastEl.dataset.userEdited = '1'; }
         syncQuizReportLink();
+        renderTable();
       });
     }
 
@@ -895,6 +1030,8 @@
       const backHref = buildBackExamHref();
       el('backExamBtn').setAttribute('href', backHref);
       el('backLogoLink').setAttribute('href', backHref);
+      syncQuizReportLink();
+      renderTable();
     });
 
     el('openQuizReportBtn').addEventListener('click', (e) => {
@@ -983,6 +1120,60 @@
     });
   }
 
+  function applyIncomingCleanerResult() {
+    if (!state.ctx.hasCleanerResult) return;
+    if (state.ctx.incomingCode) {
+      state.activeCodeFilter = state.ctx.incomingCode;
+      el('courseCodeInput').value = state.ctx.incomingCode;
+      updateCourseHintAndLink(state.ctx.incomingCode);
+    }
+    if (state.ctx.quizId) {
+      el('quizIdInput').value = state.ctx.quizId;
+    }
+    if (state.ctx.incomingSesskey) {
+      el('sesskeyInput').value = state.ctx.incomingSesskey;
+    }
+    let importedCount = 0;
+    if (state.ctx.incomingAttemptsRaw) {
+      try {
+        const arr = JSON.parse(state.ctx.incomingAttemptsRaw);
+        if (Array.isArray(arr)) {
+          arr.forEach((it, idx) => {
+            const aid = String((it && it.attemptId) || '').trim();
+            if (!/^\d{1,12}$/.test(aid)) return;
+            const code = normCode((it && it.code) || state.ctx.incomingCode || '-');
+            const existing = state.rows.find((r) => r.attemptId === aid);
+            if (existing) {
+              state.selectedKeys.add(existing.key);
+              importedCount++;
+              return;
+            }
+            const key = 'moodle_' + aid + '_' + idx;
+            state.rows.unshift({
+              key,
+              code: code || '-',
+              title: (code && state.titles[code]) ? String(state.titles[code]) : '',
+              quiz: 'Attempt #' + aid,
+              attemptId: aid,
+              date: String((it && it.date) || '').trim() || 'จาก Moodle Report',
+              grade: String((it && it.grade) || '').trim() || '-',
+              status: 'unknown',
+              source: 'moodle'
+            });
+            state.selectedKeys.add(key);
+            importedCount++;
+          });
+        }
+      } catch (_e) {}
+    }
+    // Strip sensitive sesskey from address bar hash immediately after hydrating memory
+    try {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    } catch (_e) {}
+    syncQuizReportLink();
+    showStatus('รับข้อมูลจาก Moodle อัตโนมัติแล้ว (Quiz ID: ' + (state.ctx.quizId || '-') + (state.ctx.incomingSesskey ? ' · ได้ sesskey แล้ว' : '') + ' · ' + importedCount + ' รายการ)', 'ok');
+  }
+
   function init() {
     applyTheme();
     if (window.location.protocol === 'https:' && MOODLE_BASE.indexOf('http://') === 0) {
@@ -990,6 +1181,8 @@
     }
     hydrateFromLocalCache();
     renderHeaderContext();
+    applyIncomingCleanerResult();
+    renderHeaderContextChipsOnly();
     renderTable();
     renderSessionLogs();
     bindEvents();
