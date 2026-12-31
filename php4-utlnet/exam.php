@@ -2672,7 +2672,15 @@ html.dark .hist-recent-tag {
         if (blockCodes.length) cParams.set('codes', blockCodes.join(','));
       }
       const cQs = cParams.toString();
-      attemptCleanerBtn.setAttribute('href', 'attempt_cleaner/index.php' + (cQs ? '?' + cQs : ''));
+      const cleanerRel = 'attempt_cleaner/index.php' + (cQs ? '?' + cQs : '');
+      let cleanerAbs = cleanerRel;
+      try {
+        cleanerAbs = new URL(cleanerRel, window.location.href).href;
+      } catch (_e) {}
+      const loginParams = new URLSearchParams();
+      loginParams.set('utl_cleaner_login', '1');
+      loginParams.set('returnUrl', cleanerAbs);
+      attemptCleanerBtn.setAttribute('href', MOODLE_BASE + '/login/index.php#' + loginParams.toString());
     }
 
     document.getElementById('stAll').textContent = 'ทั้งหมด (' + byCat.length + ')';

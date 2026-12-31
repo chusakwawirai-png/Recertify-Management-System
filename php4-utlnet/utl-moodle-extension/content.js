@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         UTL Moodle Login -> Exam Dashboard Redirect
 // @namespace    http://utlnet/
-// @version      2.8.0
-// @description  ดึงผลสอบครบทุกวิชา + ระบบดึงและพาไปหน้าลบข้อสอบ (Attempt Cleaner Auto) บน Moodle อัตโนมัติ
+// @version      2.9.0
+// @description  ดึงผลสอบครบทุกวิชา + ระบบล็อกอิน Moodle ก่อนเข้าหน้าลบข้อสอบและดึง/ติ๊กข้อสอบอัตโนมัติ
 // @match        http://th1srelearning/moodle/*
 // @run-at       document-idle
 // @grant        none
@@ -53,6 +53,7 @@
   const isCourseSearchPage = /\/course\/search\.php$/i.test(path);
   const isQuizReportPage = /\/mod\/quiz\/report\.php$/i.test(path);
   const CLEANER_PENDING_KEY = 'utl_cleaner_auto_v1';
+  const CLEANER_LOGIN_RETURN_KEY = 'utl_cleaner_login_return_v1';
   const CLEANER_TTL_MS = 10 * 60 * 1000;
 
   function cleanupLegacyCaches(uid) {
@@ -2016,18 +2017,102 @@
     return false;
   }
 
+  function readCleanerLoginReturn() {
+    try {
+      const raw = sessionStorage.getItem(CLEANER_LOGIN_RETURN_KEY);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      if (!obj || !obj.returnUrl) return null;
+      if (obj.ts && Date.now() - Number(obj.ts) > CLEANER_TTL_MS) {
+        sessionStorage.removeItem(CLEANER_LOGIN_RETURN_KEY);
+        return null;
+      }
+      if (!/^https?:\/\/[^/]+\/.*attempt_cleaner/i.test(String(obj.returnUrl))) {
+        sessionStorage.removeItem(CLEANER_LOGIN_RETURN_KEY);
+        return null;
+      }
+      return obj;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function saveCleanerLoginReturn(returnUrl) {
+    try {
+      if (!returnUrl) {
+        sessionStorage.removeItem(CLEANER_LOGIN_RETURN_KEY);
+        return;
+      }
+      if (!/^https?:\/\/[^/]+\/.*attempt_cleaner/i.test(String(returnUrl))) return;
+      sessionStorage.setItem(CLEANER_LOGIN_RETURN_KEY, JSON.stringify({ returnUrl: String(returnUrl), ts: Date.now() }));
+      sessionStorage.removeItem(FLAG_KEY);
+    } catch (_err) {}
+  }
+
+  function buildCleanerLoginBackUrl(baseReturnUrl, trainerName) {
+    const cleanBase = String(baseReturnUrl || '').split('#')[0];
+    const p = new URLSearchParams();
+    p.set('utl_moodle_logged', '1');
+    if (trainerName) p.set('trainer', trainerName);
+    return cleanBase + '#' + p.toString();
+  }
+
+  function showCleanerLoginBanner(returnUrl, loggedInfo) {
+    const old = document.getElementById('utl-cleaner-login-bar');
+    if (old) old.remove();
+    const bar = document.createElement('div');
+    bar.id = 'utl-cleaner-login-bar';
+    bar.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;max-width:94vw;background:#0f172a;color:#f8fafc;border:2px solid #6366f1;border-radius:12px;padding:10px 16px;box-shadow:0 16px 40px rgba(0,0,0,0.45);display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-family:"IBM Plex Sans Thai","Segoe UI",sans-serif;font-size:13px;';
+
+    const msg = document.createElement('span');
+    if (loggedInfo && loggedInfo.user) {
+      msg.textContent = 'เข้าสู่ระบบ Moodle เป็น "' + loggedInfo.user + '" อยู่แล้ว — กดไปหน้าลบข้อสอบได้เลย หรือออกจากระบบเพื่อสลับบัญชี Trainer';
+    } else {
+      msg.textContent = 'กรุณาล็อกอินบัญชี Trainer บน Moodle — เมื่อเข้าสู่ระบบเสร็จ ระบบจะพากลับหน้าลบข้อสอบให้อัตโนมัติ';
+    }
+    bar.appendChild(msg);
+
+    if (loggedInfo && returnUrl) {
+      const goBtn = document.createElement('button');
+      goBtn.type = 'button';
+      goBtn.textContent = 'ไปหน้าลบข้อสอบเลย →';
+      goBtn.style.cssText = 'padding:6px 12px;border-radius:8px;border:none;background:#4f46e5;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;white-space:nowrap;';
+      goBtn.addEventListener('click', () => {
+        saveCleanerLoginReturn(null);
+        location.replace(buildCleanerLoginBackUrl(returnUrl, loggedInfo.user || ''));
+      });
+      bar.appendChild(goBtn);
+    }
+
+    document.body.appendChild(bar);
+  }
+
   // ติดตั้งตัวจับปุ่มส่งคำตอบข้อสอบบนหน้า summary.php / attempt.php
   if (isQuizSummaryPage || isQuizAttemptPage) {
     setupQuizSubmitWatcher();
   }
 
   if (isLoginPage) {
+    const h = parseHashParams();
+    if (h.get('utl_cleaner_login') === '1') {
+      const retUrl = String(h.get('returnUrl') || '').trim();
+      if (retUrl) saveCleanerLoginReturn(retUrl);
+      const savedRet = readCleanerLoginReturn();
+      if (savedRet) {
+        showCleanerLoginBanner(savedRet.returnUrl, getLoggedInUserInfo());
+      }
+      return;
+    }
+    const existingLoginRet = readCleanerLoginReturn();
+    if (existingLoginRet) {
+      showCleanerLoginBanner(existingLoginRet.returnUrl, getLoggedInUserInfo());
+      return;
+    }
     const cleanerHash = readCleanerFromHash();
     if (cleanerHash) {
       saveCleanerPending(cleanerHash);
       return;
     }
-    const h = parseHashParams();
     if (h.get('utl_exam_flow') === '1') {
       try {
         sessionStorage.setItem(FLAG_KEY, '1');
@@ -2046,6 +2131,14 @@
 
   const info = getLoggedInUserInfo();
   if (!info) return;
+
+  // กรณีที่ -1: เพิ่งล็อกอิน Moodle เสร็จจากการกดปุ่ม "ลบข้อสอบ" -> พากลับไปหน้า attempt_cleaner ทันที
+  const pendingLoginRet = readCleanerLoginReturn();
+  if (pendingLoginRet && pendingLoginRet.returnUrl) {
+    saveCleanerLoginReturn(null);
+    location.replace(buildCleanerLoginBackUrl(pendingLoginRet.returnUrl, info.user || ''));
+    return;
+  }
 
   // กรณีที่ 0: โหมด Attempt Cleaner Auto (เลือกวิชา -> ดึง Quiz -> เปิดหน้า Report -> ติ๊กเลือกพนักงานให้อัตโนมัติ)
   if (readCleanerFromHash() || readCleanerPending()) {

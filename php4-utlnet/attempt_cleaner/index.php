@@ -384,80 +384,81 @@ tbody tr.is-selected { background: var(--rose-soft); }
     <div id="codesToolbarRow" style="display:none;margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
       <label style="display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--indigo-text);cursor:pointer;">
         <input type="checkbox" id="autoJumpOnChipCheck" checked>
-        <span>⚡ คลิกชื่อวิชาด้านล่างแล้วดึง Auto + พาไปหน้าลบใน Moodle ทันที (ติ๊กข้อสอบของพนักงานนี้ให้อัตโนมัติ)</span>
+        <span>⚡ คลิกชื่อวิชาด้านล่างแล้วพาไปหน้าลบใน Moodle ทันที (กรองชื่อ/สกุล + ติ๊กข้อสอบให้เลย)</span>
       </label>
-      <span class="field-hint">ต้องอัปเดต UTL Moodle Extension เป็น v2.8.0 (กด Reload ในหน้า Extensions)</span>
+      <span class="field-hint">อัปเดต UTL Moodle Extension เป็น v2.9.0 (รัน .bat แล้วกด Reload ↻)</span>
     </div>
     <div id="codesChipRow" class="codes-row" style="display:none;margin-top:8px;padding-top:0;border-top:none;"></div>
   </section>
 
-  <!-- Target Quiz & Moodle Session Parameters -->
-  <section class="panel" aria-label="ตั้งค่าการเชื่อมต่อไปยัง Moodle Quiz Report">
+  <!-- Target Quiz & Moodle Session Parameters (3-Step Streamlined Flow) -->
+  <section class="panel" aria-label="กรอกข้อมูลเพื่อไปหน้าลบข้อสอบใน Moodle">
     <div class="panel-head">
       <div>
-        <h2 class="panel-title">1. ข้อมูลแบบทดสอบ &amp; เซสชัน Moodle</h2>
-        <p class="panel-sub">เลือกวิชาด้านบนแล้วกด <b>ไปหน้าลบใน Moodle อัตโนมัติ</b> ได้เลย — ระบบจะดึง Quiz, กรองชื่อ/สกุล และติ๊กเลือกข้อสอบของพนักงานให้เอง (ไม่เก็บหรือส่งรหัสผ่าน Moodle)</p>
+        <h2 class="panel-title">1. กรอกรหัสวิชาและรหัสพนักงาน เพื่อไปหน้าลบข้อสอบใน Moodle</h2>
+        <p class="panel-sub">ใส่ <b>① รหัสวิชา</b> → <b>② รหัสพนักงาน (EN)</b> → ระบบดึง <b>③ ชื่อตัวแรก / นามสกุลตัวแรก</b> ให้อัตโนมัติ แล้วกดไปหน้าลบของวิชานั้นได้เลย</p>
       </div>
       <div class="btn-row">
-        <a id="openCourseBtn" class="btn sm" href="#" target="utl_moodle_window" rel="noopener" style="display:none;">เปิดหน้าวิชาใน Moodle ↗</a>
-        <a id="autoGoMoodleDeleteBtn" class="btn danger sm" href="http://th1srelearning/moodle/login/index.php" target="utl_moodle_window" rel="noopener">⚡ ไปหน้าลบใน Moodle อัตโนมัติ ↗</a>
-        <a id="openQuizReportBtn" class="btn primary sm" href="http://th1srelearning/moodle/mod/quiz/report.php" target="utl_moodle_window" rel="noopener">เปิด Quiz Report ↗</a>
+        <a id="openCourseBtn" class="btn sm" href="#" target="utl_moodle_window" rel="noopener" style="display:none;">เปิดหน้าวิชา ↗</a>
+        <a id="autoGoMoodleDeleteBtn" class="btn danger" href="http://th1srelearning/moodle/login/index.php" target="utl_moodle_window" rel="noopener">🗑️ ไปหน้าลบข้อสอบใน Moodle ↗</a>
       </div>
     </div>
 
-    <div class="form-grid">
+    <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));">
       <div class="field">
-        <label for="courseCodeInput">รหัสวิชา (Course Code)</label>
-        <input type="text" id="courseCodeInput" list="courseCodeList" class="mono" placeholder="เช่น HBLBS030 หรือเลือกจากชิปด้านบน">
+        <label for="courseCodeInput">① รหัสวิชา (Course Code)</label>
+        <input type="text" id="courseCodeInput" list="courseCodeList" class="mono" placeholder="เช่น AZCL1010, HBLBS080 หรือคลิกชิปด้านบน">
         <datalist id="courseCodeList"></datalist>
-        <span class="field-hint" id="courseTitleHint">เลือกวิชาเพื่อกรองตารางประวัติการสอบ</span>
+        <span class="field-hint" id="courseTitleHint">เลือกหรือพิมพ์รหัสวิชาที่ต้องการเข้าไปลบข้อสอบ</span>
       </div>
 
       <div class="field">
-        <label for="quizIdInput">Quiz Module ID (cmid บน report.php?id=...)</label>
-        <input type="text" id="quizIdInput" class="mono" placeholder="เช่น 12345 หรือวางลิงก์ report.php">
-        <span class="field-hint">วาง URL เต็มของหน้า Moodle Quiz/Report ได้ ระบบจะดึงเลข id ให้อัตโนมัติ</span>
-      </div>
-
-      <div class="field">
-        <label for="empEnInput">EN พนักงาน</label>
-        <input type="text" id="empEnInput" class="mono" placeholder="เช่น 181865">
-        <span class="field-hint">ใช้ค้นหาในรายงานและแนบลง Log การลบ</span>
-      </div>
-
-      <div class="field">
-        <label for="sesskeyInput">Moodle sesskey (จากแท็บที่ล็อกอินแล้ว)</label>
-        <input type="text" id="sesskeyInput" class="mono" autocomplete="off" placeholder="เช่น aBcDeFgHiJ">
-        <span class="field-hint">ดูได้จากลิงก์ Logout ใน Moodle (?sesskey=...) หรือวางโค้ดหน้า Report ด้านล่าง</span>
+        <label for="empEnInput">② รหัสพนักงาน (EN พนักงาน)</label>
+        <input type="text" id="empEnInput" class="mono" placeholder="พิมพ์ EN เช่น 435866, 372642">
+        <span class="field-hint" id="empLookupHint">พิมพ์ EN ระบบจะค้นหาชื่อและดึงตัวอักษรชื่อ/นามสกุลให้อัตโนมัติ</span>
       </div>
 
       <div class="field">
         <label for="tiFirstInput">
-          <span>ตัวกรองชื่อ / นามสกุลบน Moodle Report</span>
+          <span>③ ตัวอักษรชื่อตัวแรก / นามสกุลตัวแรก</span>
           <button type="button" id="clearInitialsBtn" class="btn sm" style="padding:2px 7px;font-size:10.5px;">ทั้งหมด</button>
         </label>
         <div style="display:flex;gap:8px;align-items:center;">
-          <input type="text" id="tiFirstInput" class="mono" maxlength="1" placeholder="ชื่อ (A-Z)" style="text-align:center;font-weight:700;text-transform:uppercase;" title="ตัวอักษรขึ้นต้นชื่อ (tifirst)">
+          <input type="text" id="tiFirstInput" class="mono" maxlength="1" placeholder="ชื่อ" style="text-align:center;font-weight:700;text-transform:uppercase;" title="ตัวอักษรขึ้นต้นชื่อ (tifirst)">
           <span style="color:var(--muted);font-weight:700;">/</span>
-          <input type="text" id="tiLastInput" class="mono" maxlength="1" placeholder="สกุล (A-Z)" style="text-align:center;font-weight:700;text-transform:uppercase;" title="ตัวอักษรขึ้นต้นนามสกุล (tilast)">
+          <input type="text" id="tiLastInput" class="mono" maxlength="1" placeholder="สกุล" style="text-align:center;font-weight:700;text-transform:uppercase;" title="ตัวอักษรขึ้นต้นนามสกุล (tilast)">
         </div>
-        <span class="field-hint">เลือกให้อัตโนมัติจากชื่อพนักงาน (ส่งค่า <code>tifirst</code> &amp; <code>tilast</code> ให้หน้า Report ทันที)</span>
+        <span class="field-hint">อัปเดตอัตโนมัติตาม EN (ส่ง <code>tifirst</code> &amp; <code>tilast</code> เข้าหน้า Report ทันที)</span>
       </div>
     </div>
 
     <details class="helper-box viewer-hidden">
-      <summary>+ ตัวช่วยดึง Attempt ID และ sesskey จากหน้า Moodle Quiz Report (วาง HTML หรือกรอกรหัสเอง)</summary>
+      <summary>⚙️ ตั้งค่าขั้นสูง: กำหนด Quiz Module ID (cmid) / Moodle sesskey / วาง HTML จาก Report</summary>
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="field">
+          <label for="quizIdInput">Quiz Module ID (cmid บน report.php?id=...)</label>
+          <input type="text" id="quizIdInput" class="mono" placeholder="เช่น 77429 หรือวางลิงก์ report.php">
+          <span class="field-hint">หากว่างไว้ ส่วนขยายจะดึงเลข Quiz ID จากหน้าวิชานั้นให้อัตโนมัติ</span>
+        </div>
+        <div class="field">
+          <label for="sesskeyInput">Moodle sesskey (ใช้เฉพาะกรณีส่งฟอร์มลบจากหน้านี้โดยตรง)</label>
+          <input type="text" id="sesskeyInput" class="mono" autocomplete="off" placeholder="เช่น aBcDeFgHiJ">
+          <div class="btn-row" style="margin-top:4px;">
+            <a id="openQuizReportBtn" class="btn primary sm" href="http://th1srelearning/moodle/mod/quiz/report.php" target="utl_moodle_window" rel="noopener">เปิด Quiz Report ด้วย Quiz ID ↗</a>
+          </div>
+        </div>
+      </div>
       <div class="form-grid" style="margin-top:10px;">
         <div class="field">
           <label for="manualAttemptInput">เพิ่ม Attempt ID แบบกำหนดเอง (คั่นด้วยจุลภาคหรือขึ้นบรรทัดใหม่)</label>
-          <textarea id="manualAttemptInput" rows="3" class="mono" placeholder="เช่น 45120, 45121"></textarea>
+          <textarea id="manualAttemptInput" rows="2" class="mono" placeholder="เช่น 45120, 45121"></textarea>
           <div class="btn-row" style="margin-top:4px;">
             <button type="button" id="addManualAttemptsBtn" class="btn sm">+ เพิ่มลงตาราง</button>
           </div>
         </div>
         <div class="field">
-          <label for="pasteReportHtmlInput">วาง HTML / Source จากหน้า Moodle report.php (ดึง sesskey + attemptid[] อัตโนมัติ)</label>
-          <textarea id="pasteReportHtmlInput" rows="3" placeholder="คัดลอก Outer HTML ของตารางหรือฟอร์มจาก DevTools แล้ววางที่นี่ (ประมวลผลเฉพาะในเบราว์เซอร์)"></textarea>
+          <label for="pasteReportHtmlInput">วาง HTML จากหน้า Moodle report.php (ดึง sesskey + attemptid[] อัตโนมัติ)</label>
+          <textarea id="pasteReportHtmlInput" rows="2" placeholder="คัดลอก HTML จากหน้า Moodle Report แล้ววางที่นี่"></textarea>
           <div class="btn-row" style="margin-top:4px;">
             <button type="button" id="parseReportHtmlBtn" class="btn sm">ดึงค่า sesskey &amp; Attempt IDs</button>
           </div>
