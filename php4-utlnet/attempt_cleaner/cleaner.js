@@ -5,7 +5,6 @@
   const MOODLE_REPORT_URL = MOODLE_BASE + '/mod/quiz/report.php';
   const MOODLE_LOGIN_URL = MOODLE_BASE + '/login/index.php';
 
-  const K_THEME = 'utl_theme_v1';
   const K_TITLES = 'utl_course_titles_v1';
   const K_URLS = 'utl_course_urls_v1';
   const K_EXAMS = 'utl_cached_exams_v1';
@@ -210,7 +209,7 @@
     search: '',
     currentUser: null,
     canEdit: false,
-    dark: localStorage.getItem(K_THEME) === 'dark',
+    dark: false,
     sessionLogs: []
   };
 
@@ -320,10 +319,8 @@
   }
 
   function applyTheme() {
-    document.documentElement.classList.toggle('dark', state.dark);
-    const btn = el('themeBtn');
-    if (btn) btn.textContent = state.dark ? 'โหมดสว่าง' : 'โหมดมืด';
-    try { localStorage.setItem(K_THEME, state.dark ? 'dark' : 'light'); } catch (_e) {}
+    state.dark = false;
+    document.documentElement.classList.remove('dark');
   }
 
   function applyAuthUi() {
@@ -1010,14 +1007,6 @@
   function bindEvents() {
     const statusClose = el('statusBannerClose');
     if (statusClose) statusClose.addEventListener('click', hideStatus);
-
-    const themeBtn = el('themeBtn');
-    if (themeBtn) {
-      themeBtn.addEventListener('click', () => {
-        state.dark = !state.dark;
-        applyTheme();
-      });
-    }
 
     const authBtn = el('authBtn');
     if (authBtn) {
