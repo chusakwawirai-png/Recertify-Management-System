@@ -422,6 +422,19 @@ tbody tr.is-selected { background: var(--rose-soft); }
         <input type="text" id="sesskeyInput" class="mono" autocomplete="off" placeholder="เช่น aBcDeFgHiJ">
         <span class="field-hint">ดูได้จากลิงก์ Logout ใน Moodle (?sesskey=...) หรือวางโค้ดหน้า Report ด้านล่าง</span>
       </div>
+
+      <div class="field">
+        <label for="tiFirstInput">
+          <span>ตัวกรองชื่อ / นามสกุลบน Moodle Report</span>
+          <button type="button" id="clearInitialsBtn" class="btn sm" style="padding:2px 7px;font-size:10.5px;">ทั้งหมด</button>
+        </label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="text" id="tiFirstInput" class="mono" maxlength="1" placeholder="ชื่อ (A-Z)" style="text-align:center;font-weight:700;text-transform:uppercase;" title="ตัวอักษรขึ้นต้นชื่อ (tifirst)">
+          <span style="color:var(--muted);font-weight:700;">/</span>
+          <input type="text" id="tiLastInput" class="mono" maxlength="1" placeholder="สกุล (A-Z)" style="text-align:center;font-weight:700;text-transform:uppercase;" title="ตัวอักษรขึ้นต้นนามสกุล (tilast)">
+        </div>
+        <span class="field-hint">เลือกให้อัตโนมัติจากชื่อพนักงาน (ส่งค่า <code>tifirst</code> &amp; <code>tilast</code> ให้หน้า Report ทันที)</span>
+      </div>
     </div>
 
     <details class="helper-box viewer-hidden">

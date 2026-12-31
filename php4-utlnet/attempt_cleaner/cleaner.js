@@ -42,6 +42,26 @@
     const m = s.match(/[?&](?:id|cmid)=(\d{1,12})\b/i);
     return m ? m[1] : '';
   };
+  const sanitizeInitial = (raw) => {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    const ch = s.charAt(0);
+    if (/[A-Za-z]/.test(ch)) return ch.toUpperCase();
+    if (/[\u0E01-\u0E2E]/.test(ch)) return ch;
+    return '';
+  };
+  const extractNameInitials = (fullName) => {
+    let s = String(fullName || '').replace(/\s+/g, ' ').trim();
+    if (!s || looksLikeCourse(s) || s === 'ยังไม่ได้ระบุพนักงาน' || s === 'พนักงาน UTL') {
+      return { first: '', last: '' };
+    }
+    s = s.replace(/^(?:MR\.?|MRS\.?|MS\.?|MISS|DR\.?|TRAINER|ADMIN|นาย|นางสาว|น\.ส\.|นาง|ว่าที่ร้อยตรี)\s+/i, '').trim();
+    const parts = s.split(/\s+/).filter(Boolean);
+    if (!parts.length) return { first: '', last: '' };
+    const first = sanitizeInitial(parts[0]);
+    const last = parts.length >= 2 ? sanitizeInitial(parts[parts.length - 1]) : '';
+    return { first, last };
+  };
   const parseGradePct = (raw) => {
     if (raw == null) return null;
     const s = String(raw).trim();
@@ -304,6 +324,24 @@
       state.canEdit = false;
     }
     applyAuthUi();
+    if (state.canEdit && state.ctx.en && !state.companyEmp) {
+      void lookupCompanyEmpForInitials();
+    }
+  }
+
+  async function lookupCompanyEmpForInitials() {
+    if (!state.ctx.en) return;
+    try {
+      const data = await apiCall('company_lookup', { query: 'en=' + encodeURIComponent(state.ctx.en) });
+      const emp = data && (data.employee || data.data || data);
+      if (emp && typeof emp === 'object' && (emp.name || emp.en)) {
+        state.companyEmp = emp;
+        if (!state.ctx.user && emp.name && !looksLikeCourse(emp.name)) {
+          state.ctx.user = String(emp.name).trim();
+        }
+        renderHeaderContext();
+      }
+    } catch (_e) {}
   }
 
   function renderHeaderContext() {
@@ -342,6 +380,15 @@
 
     el('empEnInput').value = state.ctx.en || '';
     if (state.ctx.quizId) el('quizIdInput').value = state.ctx.quizId;
+    const detected = extractNameInitials(displayName);
+    const tiFirstEl = el('tiFirstInput');
+    const tiLastEl = el('tiLastInput');
+    if (tiFirstEl && !tiFirstEl.dataset.userEdited && detected.first) {
+      tiFirstEl.value = detected.first;
+    }
+    if (tiLastEl && !tiLastEl.dataset.userEdited && detected.last) {
+      tiLastEl.value = detected.last;
+    }
     syncQuizReportLink();
 
     const allCodes = Array.from(new Set(
@@ -386,12 +433,33 @@
     });
   }
 
+  function getReportInitials() {
+    const first = sanitizeInitial(el('tiFirstInput') ? el('tiFirstInput').value : '');
+    const last = sanitizeInitial(el('tiLastInput') ? el('tiLastInput').value : '');
+    return { first, last };
+  }
+
   function syncQuizReportLink() {
     const btn = el('openQuizReportBtn');
     if (!btn) return;
     const quizId = extractQuizId(el('quizIdInput').value);
+    const ini = getReportInitials();
+    const filterTag = (ini.first || ini.last)
+      ? (' (' + [ini.first ? ('ชื่อ: ' + ini.first) : '', ini.last ? ('สกุล: ' + ini.last) : ''].filter(Boolean).join(' · ') + ')')
+      : '';
+    btn.textContent = 'เปิด Quiz Report' + filterTag + ' ↗';
+
     if (quizId) {
-      btn.setAttribute('href', MOODLE_REPORT_URL + '?id=' + encodeURIComponent(quizId) + '&mode=overview');
+      const p = new URLSearchParams();
+      p.set('id', quizId);
+      p.set('mode', 'overview');
+      p.set('attempts', 'enrolled_with');
+      p.set('onlygraded', '0');
+      p.set('onlyregraded', '0');
+      p.set('slotmarks', '0');
+      p.set('tifirst', ini.first);
+      p.set('tilast', ini.last);
+      btn.setAttribute('href', MOODLE_REPORT_URL + '?' + p.toString());
     } else {
       btn.setAttribute('href', MOODLE_LOGIN_URL);
     }
@@ -598,8 +666,14 @@
       form.appendChild(inp);
     };
 
+    const ini = getReportInitials();
     addField('id', quizId);
     addField('mode', 'overview');
+    addField('attempts', 'enrolled_with');
+    addField('onlygraded', '0');
+    addField('onlyregraded', '0');
+    addField('tifirst', ini.first);
+    addField('tilast', ini.last);
     addField('sesskey', sesskey);
     addField('delete', '1');
     attemptIds.forEach((aid) => addField('attemptid[]', aid));
@@ -789,6 +863,31 @@
       if (extracted) el('quizIdInput').value = extracted;
       syncQuizReportLink();
     });
+
+    const tiFirstEl = el('tiFirstInput');
+    const tiLastEl = el('tiLastInput');
+    if (tiFirstEl) {
+      tiFirstEl.addEventListener('input', () => {
+        tiFirstEl.dataset.userEdited = '1';
+        tiFirstEl.value = sanitizeInitial(tiFirstEl.value);
+        syncQuizReportLink();
+      });
+    }
+    if (tiLastEl) {
+      tiLastEl.addEventListener('input', () => {
+        tiLastEl.dataset.userEdited = '1';
+        tiLastEl.value = sanitizeInitial(tiLastEl.value);
+        syncQuizReportLink();
+      });
+    }
+    const clearInitialsBtn = el('clearInitialsBtn');
+    if (clearInitialsBtn) {
+      clearInitialsBtn.addEventListener('click', () => {
+        if (tiFirstEl) { tiFirstEl.value = ''; tiFirstEl.dataset.userEdited = '1'; }
+        if (tiLastEl) { tiLastEl.value = ''; tiLastEl.dataset.userEdited = '1'; }
+        syncQuizReportLink();
+      });
+    }
 
     el('empEnInput').addEventListener('input', () => {
       state.ctx.en = el('empEnInput').value.trim().toUpperCase();
