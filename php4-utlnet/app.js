@@ -258,6 +258,8 @@
     { key: "company", icon: "🏢", label: "Company Employees", desc: "ฐานข้อมูลพนักงานบริษัท" }
   ];
   var FEATURE_PERM_META = [
+    { key: "employees_pending_expire", icon: "✅", label: "รออัปเดตวันหมดอายุ (Employee Management)", desc: "แสดงปุ่มและเปิดดูรายชื่อพนักงานที่สอบผ่านครบและรออัปเดตวันหมดอายุในหน้า Employee Management" },
+    { key: "employees_edit_history", icon: "🕒", label: "ประวัติการแก้ไข (Employee Management)", desc: "แสดงปุ่มและเปิดดูประวัติการแก้ไขพนักงานทั้งหมดในหน้า Employee Management" },
     { key: "expire_exam", icon: "📝", label: "Exam (Expiring Certifications)", desc: "แสดงคอลัมน์และปุ่มเข้าสอบ Exam ในหน้า Expiring Certifications" },
     { key: "expire_moodle_bat", icon: "⬇️", label: "ดาวน์โหลด .BAT (Expiring Certifications)", desc: "แสดงปุ่มและอนุญาตให้ดาวน์โหลดไฟล์ Install_UTL_Moodle_Redirect.bat ในหน้า Expiring Certifications" },
     { key: "company_resigned", icon: "🚪", label: "พนักงานออก (Current Employee)", desc: "แสดงปุ่มตรวจสอบและลบประวัติพนักงานที่ออกจากบริษัทในหน้า Current Employee" }
@@ -267,6 +269,8 @@
   var DEFAULT_MENU_PERMISSIONS = {
     dashboard: ["admin", "editor", "user", "viewer"],
     employees: ["admin", "editor", "user", "viewer"],
+    employees_pending_expire: ["admin", "editor", "user", "viewer"],
+    employees_edit_history: ["admin", "editor", "user", "viewer"],
     expire: ["admin", "editor", "user", "viewer"],
     expire_exam: ["admin", "editor", "user", "viewer"],
     expire_moodle_bat: ["admin"],
@@ -277,6 +281,9 @@
   };
   var menuPermissions = sanitizeMenuPermissions(DEFAULT_MENU_PERMISSIONS);
   var menuPermDraft = null;
+  function isAdminLockedPermKey(key) {
+    return key === "users" || key === "company_resigned" || key === "expire_moodle_bat" || key === "employees_pending_expire" || key === "employees_edit_history";
+  }
   function sanitizeMenuPermissions(raw) {
     const src = raw && typeof raw === "object" ? raw : null;
     const out = {};
@@ -291,6 +298,8 @@
     if (out.users.indexOf("admin") < 0) out.users.unshift("admin");
     if (out.company_resigned.indexOf("admin") < 0) out.company_resigned.unshift("admin");
     if (out.expire_moodle_bat.indexOf("admin") < 0) out.expire_moodle_bat.unshift("admin");
+    if (out.employees_pending_expire.indexOf("admin") < 0) out.employees_pending_expire.unshift("admin");
+    if (out.employees_edit_history.indexOf("admin") < 0) out.employees_edit_history.unshift("admin");
     return out;
   }
   function isPageAllowedForRole(pageName, role) {
@@ -373,6 +382,18 @@
       }
     }
     updateTableActionButtons();
+    const canSeePendingExpire = isFeatureAllowedForRole("employees_pending_expire", currentUserRole);
+    const pendingExpBtn = optEl("pendingExpireBtn");
+    if (pendingExpBtn) {
+      pendingExpBtn.style.display = canSeePendingExpire ? "" : "none";
+    }
+    if (!canSeePendingExpire) closePendingExpireModal();
+    const canSeeAllEditHistory = isFeatureAllowedForRole("employees_edit_history", currentUserRole);
+    const allEditHistBtn = optEl("allEditHistoryBtn");
+    if (allEditHistBtn) {
+      allEditHistBtn.style.display = canSeeAllEditHistory ? "" : "none";
+    }
+    if (!canSeeAllEditHistory) closeAllEditHistoryModal();
     const canSeeExpireExam = isFeatureAllowedForRole("expire_exam", currentUserRole);
     document.querySelectorAll("#expire th.expire-exam-col").forEach((th) => {
       th.style.display = canSeeExpireExam ? "" : "none";
@@ -393,7 +414,7 @@
     const rolesForPage = menuPermDraft[m.key] || [];
     const cells = MENU_ROLE_ORDER.map((r) => {
       const checked = rolesForPage.indexOf(r) >= 0;
-      const locked = (m.key === "users" || m.key === "company_resigned" || m.key === "expire_moodle_bat") && r === "admin";
+      const locked = isAdminLockedPermKey(m.key) && r === "admin";
       return `<td>
           <label class="menu-perm-switch" title="${escapeHtml(m.label)} - ${escapeHtml(r)}${locked ? " (ล็อกไว้เพื่อความปลอดภัย)" : ""}">
             <input type="checkbox" data-menu-perm-page="${escapeHtml(m.key)}" data-menu-perm-role="${escapeHtml(r)}"${checked ? " checked" : ""}${locked ? " disabled" : ""}>
@@ -401,7 +422,7 @@
           </label>
         </td>`;
     }).join("");
-    const lockBadge = (m.key === "users" || m.key === "company_resigned" || m.key === "expire_moodle_bat") ? `<span class="menu-perm-lock-hint">Admin ล็อกไว้</span>` : "";
+    const lockBadge = isAdminLockedPermKey(m.key) ? `<span class="menu-perm-lock-hint">Admin ล็อกไว้</span>` : "";
     return `<tr>
         <td class="menu-perm-page-cell">
           <div class="menu-perm-page-name"><span>${m.icon}</span><span>${escapeHtml(m.label)}</span>${lockBadge}</div>
@@ -427,7 +448,7 @@
         const idx = list.indexOf(role);
         if (inp.checked && idx < 0) list.push(role);
         else if (!inp.checked && idx >= 0) list.splice(idx, 1);
-        if ((page === "users" || page === "company_resigned" || page === "expire_moodle_bat") && list.indexOf("admin") < 0) list.unshift("admin");
+        if (isAdminLockedPermKey(page) && list.indexOf("admin") < 0) list.unshift("admin");
         menuPermDraft[page] = MENU_ROLE_ORDER.filter((rk) => list.indexOf(rk) >= 0);
       });
     });
@@ -465,9 +486,13 @@
       menuPermissions = sanitizeMenuPermissions(res.menuPermissions || payload);
       if (typeof res.version === "number") lastKnownVersion = res.version;
       updateUIBasedOnRole();
+      updateEmployeesTable();
       updateExpireTable();
+      if (isFeatureAllowedForRole("employees_pending_expire", currentUserRole)) {
+        void loadPendingExpireList();
+      }
       closeMenuPermissionsModal();
-      showNotification("บันทึกสิทธิ์เมนูและปุ่ม Exam เรียบร้อยแล้ว", "success");
+      showNotification("บันทึกสิทธิ์เมนูและปุ่มใช้งานเรียบร้อยแล้ว", "success");
       await fetchSections(["logs"]);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "ไม่สามารถบันทึกสิทธิ์เมนูได้";
@@ -572,6 +597,9 @@
     if (data.menuPermissions && typeof data.menuPermissions === "object") {
       menuPermissions = sanitizeMenuPermissions(data.menuPermissions);
     }
+    if (Array.isArray(data.pendingExpireItems) || Array.isArray(data.pendingExpireHiddenIds)) {
+      applyPendingExpireItems(data.pendingExpireItems || [], data.pendingExpireHiddenIds);
+    }
     updateUIBasedOnRole();
     populateDropdowns();
     updateDashboard();
@@ -581,7 +609,9 @@
     updateLogFilters();
     updateUsersTable();
     void syncCompanyPositions(false);
-    void loadPendingExpireList();
+    if (!Array.isArray(data.pendingExpireItems) && !Array.isArray(data.pendingExpireHiddenIds)) {
+      void loadPendingExpireList();
+    }
   }
   async function fetchAllData() {
     if (!authToken) return;
@@ -1417,13 +1447,14 @@
     const showDeleted = el("showDeleted").checked;
     const showHiddenEl = optEl("showHidden");
     const showHidden = Boolean(showHiddenEl && showHiddenEl.checked && hasPermission("edit_employee"));
-    const filteredEmployees = Object.entries(employees).filter(([, emp]) => {
+    const filteredEmployees = Object.entries(employees).filter(([id, emp]) => {
       if (showDeleted) {
         if (!emp.deleted) return false;
       } else if (showHidden) {
         if (emp.deleted || !emp.hidden) return false;
       } else {
         if (emp.deleted || emp.hidden) return false;
+        if (pendingExpireHiddenIdSet[id]) return false;
       }
       const daysLeft = calculateDaysLeft(emp.expire);
       const status = getStatus(daysLeft);
@@ -1438,11 +1469,13 @@
     }).sort(([, a], [, b]) => new Date(a.expire).getTime() - new Date(b.expire).getTime());
     const countEl = el("employeeCount");
     const totalCount = filteredEmployees.length;
-    const totalEmployees = Object.values(employees).filter((emp) => {
+    const totalEmployees = Object.entries(employees).filter(([id, emp]) => {
       if (showDeleted) return Boolean(emp.deleted);
       if (showHidden) return !emp.deleted && Boolean(emp.hidden);
-      return !emp.deleted && !emp.hidden;
+      return !emp.deleted && !emp.hidden && !pendingExpireHiddenIdSet[id];
     }).length;
+    const pendingHiddenCount = !showDeleted && !showHidden ? Object.keys(pendingExpireHiddenIdSet).length : 0;
+    const pendingNoteText = pendingHiddenCount > 0 ? ` (ซ่อนรออัปเดตวันหมดอายุ ${pendingHiddenCount} คน)` : "";
     const monthNames = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     if (searchTerm || statusFilter || supervisorFilter.length > 0 || expireYearFilter.length > 0 || expireMonthFilter.length > 0 || lineFilter.length > 0 || siteFilter || recertifyFilter.length > 0 || positionFilter) {
       const filterDetails = [];
@@ -1457,14 +1490,14 @@
       if (positionFilter) filterDetails.push(`Position: ${escapeHtml(positionFilter)}`);
       countEl.innerHTML = `
       <div style="font-size: 1rem; margin-bottom: 0.5rem;">
-        \u0E41\u0E2A\u0E14\u0E07\u0E1C\u0E25\u0E01\u0E32\u0E23\u0E04\u0E49\u0E19\u0E2B\u0E32: <strong>${totalCount}</strong> \u0E04\u0E19 \u0E08\u0E32\u0E01\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14 <strong>${totalEmployees}</strong> \u0E04\u0E19${showHidden ? " (\u0E17\u0E35\u0E48\u0E0B\u0E48\u0E2D\u0E19\u0E44\u0E27\u0E49)" : ""}
+        \u0E41\u0E2A\u0E14\u0E07\u0E1C\u0E25\u0E01\u0E32\u0E23\u0E04\u0E49\u0E19\u0E2B\u0E32: <strong>${totalCount}</strong> \u0E04\u0E19 \u0E08\u0E32\u0E01\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14 <strong>${totalEmployees}</strong> \u0E04\u0E19${showHidden ? " (\u0E17\u0E35\u0E48\u0E0B\u0E48\u0E2D\u0E19\u0E44\u0E27\u0E49)" : pendingNoteText}
       </div>
       <div style="font-size: 0.85rem; color: #6b7280; line-height: 1.4;">
         ${filterDetails.join(" | ")}
       </div>
     `;
     } else {
-      countEl.textContent = showHidden ? `\u0E08\u0E33\u0E19\u0E27\u0E19\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E17\u0E35\u0E48\u0E0B\u0E48\u0E2D\u0E19\u0E44\u0E27\u0E49: ${totalCount} \u0E04\u0E19` : `\u0E08\u0E33\u0E19\u0E27\u0E19\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14: ${totalCount} \u0E04\u0E19`;
+      countEl.textContent = showHidden ? `\u0E08\u0E33\u0E19\u0E27\u0E19\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E17\u0E35\u0E48\u0E0B\u0E48\u0E2D\u0E19\u0E44\u0E27\u0E49: ${totalCount} \u0E04\u0E19` : `\u0E08\u0E33\u0E19\u0E27\u0E19\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14: ${totalCount} \u0E04\u0E19${pendingNoteText}`;
     }
     const totalPages = Math.ceil(filteredEmployees.length / itemsPerPage);
     const startIndex = (employeesPage - 1) * itemsPerPage;
@@ -1796,8 +1829,22 @@
     lastKnownVersion = res.version;
     if (removeId) {
       delete employees[removeId];
+      if (pendingExpireHiddenIdSet[removeId]) {
+        delete pendingExpireHiddenIdSet[removeId];
+      }
+      if (pendingExpireByEmpId[removeId]) {
+        applyPendingExpireItems(pendingExpireItems.filter((it) => it && it.empId !== removeId));
+      }
     } else if (res.id && res.employee) {
       employees[res.id] = res.employee;
+      const pend = pendingExpireByEmpId[res.id];
+      const expUpd = Number(res.employee.expireUpdatedAt || 0);
+      if (res.employee.deleted || res.employee.hidden || (pend && expUpd > 0 && expUpd >= Number(pend.passedAt || 0)) || (!pend && pendingExpireHiddenIdSet[res.id] && expUpd > 0)) {
+        delete pendingExpireHiddenIdSet[res.id];
+        if (pend) {
+          applyPendingExpireItems(pendingExpireItems.filter((it) => it && it.empId !== res.id));
+        }
+      }
     }
     if (res.log && res.log.id && res.log.entry) {
       logs[res.log.id] = res.log.entry;
@@ -2617,6 +2664,10 @@
     renderAllEditHistoryModal();
   }
   function openAllEditHistoryModal() {
+    if (!isFeatureAllowedForRole("employees_edit_history", currentUserRole)) {
+      showNotification("คุณไม่มีสิทธิ์ดูประวัติการแก้ไขพนักงาน", "error");
+      return;
+    }
     const modal = optEl("allEditHistoryModal");
     if (!modal) return;
     populateAllHistFilterOptions();
@@ -2642,8 +2693,9 @@
     const siteFilter = el("expireSiteFilter").value;
     const recertifyFilter = Array.from(el("expireRecertifyFilter").selectedOptions).map((o) => o.value).filter((v) => v !== "");
     const positionFilter = el("expirePositionFilter").value;
-    const filteredEmployees = Object.entries(employees).filter(([, emp]) => {
+    const filteredEmployees = Object.entries(employees).filter(([id, emp]) => {
       if (emp.deleted || emp.hidden) return false;
+      if (pendingExpireHiddenIdSet[id]) return false;
       const daysLeft = calculateDaysLeft(emp.expire);
       const expireDate = new Date(emp.expire);
       let matchesRange = true;
@@ -2661,7 +2713,9 @@
     }).sort(([, a], [, b]) => calculateDaysLeft(a.expire) - calculateDaysLeft(b.expire));
     const expireCountEl = el("expireCount");
     const totalCount = filteredEmployees.length;
-    const totalExpiring = Object.values(employees).filter((emp) => !emp.deleted && !emp.hidden).length;
+    const totalExpiring = Object.entries(employees).filter(([id, emp]) => !emp.deleted && !emp.hidden && !pendingExpireHiddenIdSet[id]).length;
+    const pendingHiddenCount = Object.keys(pendingExpireHiddenIdSet).length;
+    const pendingNoteText = pendingHiddenCount > 0 ? ` (ซ่อนรออัปเดตวันหมดอายุ ${pendingHiddenCount} คน)` : "";
     const monthNames = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     if (searchTerm || rangeFilter !== "all" || supervisorFilter.length > 0 || expireYearFilter.length > 0 || expireMonthFilter.length > 0 || lineFilter || siteFilter || recertifyFilter.length > 0 || positionFilter) {
       const filterDetails = [];
@@ -2679,14 +2733,14 @@
       if (positionFilter) filterDetails.push(`Position: ${escapeHtml(positionFilter)}`);
       expireCountEl.innerHTML = `
       <div style="font-size: 1rem; margin-bottom: 0.5rem;">
-        \u0E41\u0E2A\u0E14\u0E07\u0E1C\u0E25\u0E01\u0E32\u0E23\u0E04\u0E49\u0E19\u0E2B\u0E32: <strong>${totalCount}</strong> \u0E04\u0E19 \u0E08\u0E32\u0E01\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14 <strong>${totalExpiring}</strong> \u0E04\u0E19
+        \u0E41\u0E2A\u0E14\u0E07\u0E1C\u0E25\u0E01\u0E32\u0E23\u0E04\u0E49\u0E19\u0E2B\u0E32: <strong>${totalCount}</strong> \u0E04\u0E19 \u0E08\u0E32\u0E01\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14 <strong>${totalExpiring}</strong> \u0E04\u0E19${pendingNoteText}
       </div>
       <div style="font-size: 0.85rem; color: #6b7280; line-height: 1.4;">
         ${filterDetails.join(" | ")}
       </div>
     `;
     } else {
-      expireCountEl.textContent = `\u0E08\u0E33\u0E19\u0E27\u0E19\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14: ${totalCount} \u0E04\u0E19`;
+      expireCountEl.textContent = `\u0E08\u0E33\u0E19\u0E27\u0E19\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14: ${totalCount} \u0E04\u0E19${pendingNoteText}`;
     }
     const totalPages = Math.ceil(filteredEmployees.length / expireItemsPerPage);
     const startIndex = (expirePage - 1) * expireItemsPerPage;
@@ -2895,6 +2949,7 @@
   }
   var pendingExpireItems = [];
   var pendingExpireByEmpId = {};
+  var pendingExpireHiddenIdSet = {};
   var pendingExpireSearchQuery = "";
   var pendingExpireLoading = false;
   function updatePendingExpireBadge() {
@@ -3011,20 +3066,21 @@
       const statusClass = String(statusText).toLowerCase().replace(" ", "-");
       const passedWhen = item.passedAt ? new Date(item.passedAt).toLocaleString("th-TH") : "-";
       const cycleBadge = item.recertify || item.cycleLabel || "-";
+      const daysSuffix = typeof daysVal === "number" ? ` · ${daysVal} วัน` : "";
       const actionHtml = canEditEmp
         ? `<button type="button" class="pending-expire-update-btn" data-pending-edit="${escapeHtml(item.empId)}">✏️ อัปเดตวันหมดอายุ</button>`
-        : `<span style="font-size:0.76rem;color:#64748b;">ดูอย่างเดียว</span>`;
+        : `<span style="font-size:0.74rem;color:#64748b;">ดูอย่างเดียว</span>`;
       return `<tr>
         <td><img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(item.name || item.en)}" class="employee-photo" referrerpolicy="no-referrer"></td>
-        <td><strong>${escapeHtml(item.en || "-")}</strong></td>
-        <td style="text-align:left;"><div style="font-weight:600;color:#0f172a;">${escapeHtml(item.name || "-")}</div>${info.sup ? `<div style="font-size:0.72rem;color:#64748b;margin-top:2px;">Sup: ${escapeHtml(info.sup)}</div>` : ""}</td>
-        <td><div style="font-weight:600;">${escapeHtml(info.site || "-")}</div><div style="font-size:0.75rem;color:#64748b;">${escapeHtml(info.line || "-")}</div></td>
-        <td><span class="${getRecertifyClass(cycleBadge)}">${escapeHtml(cycleBadge)}</span></td>
-        <td><span class="pending-expire-pass-pill">✓ ${escapeHtml(String(item.passed))}/${escapeHtml(String(item.total))} (100%)</span>${item.roundLabel ? `<div style="font-size:0.72rem;color:#64748b;margin-top:2px;">${escapeHtml(item.roundLabel)}</div>` : ""}</td>
-        <td style="font-size:0.8rem;color:#475569;white-space:nowrap;">${escapeHtml(passedWhen)}</td>
-        <td style="white-space:nowrap;font-weight:600;">${escapeHtml(formatDate(info.expire))}</td>
-        <td><span class="status-badge status-${escapeHtml(statusClass)}">${escapeHtml(statusText)}</span><div style="font-size:0.72rem;color:#64748b;margin-top:2px;">${typeof daysVal === "number" ? `${daysVal} วัน` : "-"}</div></td>
-        <td>${actionHtml}</td>
+        <td style="white-space:nowrap;"><strong>${escapeHtml(item.en || "-")}</strong></td>
+        <td style="text-align:left;"><div class="pe-name">${escapeHtml(item.name || "-")}</div>${info.sup ? `<div class="pe-sup" title="${escapeHtml(info.sup)}">Sup: ${escapeHtml(info.sup)}</div>` : ""}</td>
+        <td><div class="pe-site-line"><b>${escapeHtml(info.site || "-")}</b><br><span>${escapeHtml(info.line || "-")}</span></div></td>
+        <td style="white-space:nowrap;"><span class="${getRecertifyClass(cycleBadge)}">${escapeHtml(cycleBadge)}</span></td>
+        <td style="white-space:nowrap;"><span class="pending-expire-pass-pill">✓ ${escapeHtml(String(item.passed))}/${escapeHtml(String(item.total))} (100%)</span>${item.roundLabel ? `<div class="pe-round">${escapeHtml(item.roundLabel)}</div>` : ""}</td>
+        <td style="font-size:0.75rem;color:#475569;white-space:nowrap;">${escapeHtml(passedWhen)}</td>
+        <td style="white-space:nowrap;font-weight:600;font-size:0.78rem;">${escapeHtml(formatDate(info.expire))}</td>
+        <td style="white-space:nowrap;"><span class="status-badge status-${escapeHtml(statusClass)}">${escapeHtml(statusText)}${escapeHtml(daysSuffix)}</span></td>
+        <td style="white-space:nowrap;">${actionHtml}</td>
       </tr>`;
     }).join("");
     wrap.innerHTML = `<div class="pending-expire-table-wrap">
@@ -3053,19 +3109,35 @@
       });
     });
   }
+  function applyPendingExpireItems(items, hiddenIds) {
+    const list = Array.isArray(items) ? items : [];
+    pendingExpireItems = list;
+    const nextMap = {};
+    const nextHidden = {};
+    list.forEach((it) => {
+      if (it && it.empId) {
+        nextMap[it.empId] = it;
+        nextHidden[it.empId] = true;
+      }
+    });
+    if (Array.isArray(hiddenIds)) {
+      hiddenIds.forEach((hid) => {
+        if (hid) nextHidden[String(hid)] = true;
+      });
+    }
+    pendingExpireByEmpId = nextMap;
+    pendingExpireHiddenIdSet = nextHidden;
+    updatePendingExpireBadge();
+    populatePendingExpireFilterOptions();
+  }
   async function loadPendingExpireList() {
     if (!authToken) return;
-    if (currentUserRole && !isPageAllowedForRole("employees", currentUserRole)) return;
+    if (currentUserRole && !isFeatureAllowedForRole("employees_pending_expire", currentUserRole)) return;
     pendingExpireLoading = true;
     try {
       const res = await apiRequest("/api/employees/pending-expire");
       const items = res && Array.isArray(res.items) ? res.items : [];
-      pendingExpireItems = items;
-      const nextMap = {};
-      items.forEach((it) => {
-        if (it && it.empId) nextMap[it.empId] = it;
-      });
-      pendingExpireByEmpId = nextMap;
+      applyPendingExpireItems(items);
     } catch (e) {
     } finally {
       pendingExpireLoading = false;
@@ -3075,13 +3147,15 @@
       if (modal && modal.classList.contains("active")) {
         renderPendingExpireTable();
       }
-      const empPage = optEl("employees");
-      if (empPage && empPage.classList.contains("active")) {
-        updateEmployeesTable();
-      }
+      updateEmployeesTable();
+      updateExpireTable();
     }
   }
   function openPendingExpireModal() {
+    if (!isFeatureAllowedForRole("employees_pending_expire", currentUserRole)) {
+      showNotification("คุณไม่มีสิทธิ์ดูรายการรออัปเดตวันหมดอายุ", "error");
+      return;
+    }
     const modal = optEl("pendingExpireModal");
     if (!modal) return;
     populatePendingExpireFilterOptions();
@@ -3619,6 +3693,7 @@
       expirePage = 1;
       updateExpireTable();
       void syncCompanyPositions(false);
+      void loadPendingExpireList();
     } else if (pageName === "logs") {
       logsPage = 1;
       updateLogsTable();

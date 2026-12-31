@@ -499,6 +499,8 @@ function api_default_menu_permissions() {
     return array(
         'dashboard' => array('admin', 'editor', 'user', 'viewer'),
         'employees' => array('admin', 'editor', 'user', 'viewer'),
+        'employees_pending_expire' => array('admin', 'editor', 'user', 'viewer'),
+        'employees_edit_history' => array('admin', 'editor', 'user', 'viewer'),
         'expire' => array('admin', 'editor', 'user', 'viewer'),
         'expire_exam' => array('admin', 'editor', 'user', 'viewer'),
         'expire_moodle_bat' => array('admin'),
@@ -536,6 +538,12 @@ function api_sanitize_menu_permissions($raw) {
     if (!in_array('admin', $out['expire_moodle_bat'], true)) {
         array_unshift($out['expire_moodle_bat'], 'admin');
     }
+    if (!in_array('admin', $out['employees_pending_expire'], true)) {
+        array_unshift($out['employees_pending_expire'], 'admin');
+    }
+    if (!in_array('admin', $out['employees_edit_history'], true)) {
+        array_unshift($out['employees_edit_history'], 'admin');
+    }
     return $out;
 }
 
@@ -567,12 +575,22 @@ function api_output_full_data(&$db, $role) {
     $visible_employees = api_filter_employees_for_role($db['employees'], $role);
     $visible_users = api_filter_users_for_role($db['users'], $role);
     $menu_perms = api_sanitize_menu_permissions(isset($db['menuPermissions']) ? $db['menuPermissions'] : null);
+    $pending_map = api_compute_pending_expire_map($db);
+    $pending_hidden_ids = array_keys($pending_map);
+    $can_view_pending = isset($menu_perms['employees_pending_expire']) && is_array($menu_perms['employees_pending_expire']) && in_array($role, $menu_perms['employees_pending_expire'], true);
+    $pending_items = array();
+    if ($can_view_pending) {
+        $pending_items = array_values($pending_map);
+        usort($pending_items, 'api_sort_pending_expire_items');
+    }
     echo '{"version":' . php4_json_encode($db['version'])
         . ',"employees":' . php4_json_encode_object($visible_employees)
         . ',"lists":' . php4_json_encode($db['lists'])
         . ',"logs":' . php4_json_encode_object($db['logs'])
         . ',"users":' . php4_json_encode_object(api_sanitize_users_map($visible_users))
         . ',"menuPermissions":' . php4_json_encode_object($menu_perms)
+        . ',"pendingExpireHiddenIds":' . php4_json_encode($pending_hidden_ids)
+        . ',"pendingExpireItems":' . php4_json_encode($pending_items)
         . '}';
     exit;
 }
@@ -688,9 +706,13 @@ if ($action === 'public_expire') {
     if ($method !== 'GET') {
         api_send_error(405, 'Method Not Allowed', 'Method not allowed');
     }
+    $pending_map = api_compute_pending_expire_map($db);
     $public_employees = array();
     foreach ($db['employees'] as $id => $emp) {
         if (!is_array($emp) || (isset($emp['deleted']) && $emp['deleted']) || (isset($emp['hidden']) && $emp['hidden'])) {
+            continue;
+        }
+        if (isset($pending_map[(string)$id])) {
             continue;
         }
         $en = isset($emp['en']) ? (string)$emp['en'] : (isset($emp['EN']) ? (string)$emp['EN'] : '');
@@ -2146,14 +2168,7 @@ function api_sort_pending_expire_items($a, $b) {
     return ($pa > $pb) ? -1 : 1;
 }
 
-if ($action === 'exam_passed_pending') {
-    $session = api_require_auth($db);
-    $menu_perms = api_sanitize_menu_permissions(isset($db['menuPermissions']) ? $db['menuPermissions'] : null);
-    $allowed_emp_roles = isset($menu_perms['employees']) && is_array($menu_perms['employees']) ? $menu_perms['employees'] : array('admin', 'editor', 'user', 'viewer');
-    if (!in_array($session['role'], $allowed_emp_roles, true)) {
-        api_send_error(403, 'Forbidden', 'คุณไม่มีสิทธิ์ดูข้อมูลพนักงาน');
-    }
-
+function api_compute_pending_expire_map(&$db) {
     $emp_by_en = array();
     if (isset($db['employees']) && is_array($db['employees'])) {
         foreach ($db['employees'] as $emp_id => $emp) {
@@ -2182,6 +2197,9 @@ if ($action === 'exam_passed_pending') {
 
     $plans = api_load_exam_plans();
     $best_by_emp_id = array();
+    if (!isset($plans['byEmployee']) || !is_array($plans['byEmployee'])) {
+        return $best_by_emp_id;
+    }
     foreach ($plans['byEmployee'] as $pk => $rec) {
         if (!is_array($rec) || !isset($rec['history']) || !is_array($rec['history']) || count($rec['history']) === 0) {
             continue;
@@ -2289,7 +2307,17 @@ if ($action === 'exam_passed_pending') {
             }
         }
     }
+    return $best_by_emp_id;
+}
 
+if ($action === 'exam_passed_pending') {
+    $session = api_require_auth($db);
+    $menu_perms = api_sanitize_menu_permissions(isset($db['menuPermissions']) ? $db['menuPermissions'] : null);
+    $allowed_pending_roles = isset($menu_perms['employees_pending_expire']) && is_array($menu_perms['employees_pending_expire']) ? $menu_perms['employees_pending_expire'] : array('admin');
+    if (!in_array($session['role'], $allowed_pending_roles, true)) {
+        api_send_error(403, 'Forbidden', 'คุณไม่มีสิทธิ์ดูรายการรออัปเดตวันหมดอายุ');
+    }
+    $best_by_emp_id = api_compute_pending_expire_map($db);
     $items = array_values($best_by_emp_id);
     usort($items, 'api_sort_pending_expire_items');
     api_send_json(array('ok' => true, 'count' => count($items), 'items' => $items), 200, 'OK');

@@ -5589,29 +5589,44 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         }
 
         #pendingExpireModal .modal-content {
-            max-width: 1120px;
-            width: 95%;
-            max-height: 90vh;
+            max-width: 1180px;
+            width: 96%;
+            max-height: 92vh;
             padding: 0;
-            border-radius: 20px;
+            border-radius: 16px;
             overflow: visible;
             display: flex;
             flex-direction: column;
             border: none;
-            box-shadow: 0 30px 80px rgba(15, 23, 42, 0.38);
-            animation: modalPopIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+            box-shadow: 0 24px 64px rgba(15, 23, 42, 0.36);
+            animation: modalPopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
 
         #pendingExpireModal .emp-hist-topbar {
-            border-radius: 20px 20px 0 0;
+            border-radius: 16px 16px 0 0;
+            padding: 0.72rem 1.1rem;
+        }
+
+        #pendingExpireModal .emp-hist-title {
+            font-size: 1rem;
+        }
+
+        #pendingExpireModal .emp-hist-sub {
+            font-size: 0.76rem;
+        }
+
+        #pendingExpireModal .all-hist-filters {
+            padding: 0.65rem 1.1rem;
+            gap: 0.5rem;
         }
 
         #pendingExpireModal .emp-hist-footer {
-            border-radius: 0 0 20px 20px;
+            border-radius: 0 0 16px 16px;
+            padding: 0.6rem 1.1rem;
         }
 
         .pending-expire-body {
-            padding: 0.9rem 1.2rem 1rem;
+            padding: 0.65rem 1.1rem 0.75rem;
             overflow-y: auto;
             flex: 1;
             background: #f8fafc;
@@ -5619,11 +5634,11 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         .pending-expire-table-wrap {
             background: #ffffff;
-            border-radius: 14px;
+            border-radius: 12px;
             border: 1px solid #cbd5e1;
             overflow: auto;
-            max-height: 52vh;
-            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+            max-height: 60vh;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
         }
 
         .pending-expire-table {
@@ -5640,11 +5655,11 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             z-index: 2;
             background: linear-gradient(135deg, #4338ca 0%, #6366f1 100%) !important;
             color: #ffffff !important;
-            font-size: 0.76rem;
+            font-size: 0.72rem;
             font-weight: 700;
-            letter-spacing: 0.03em;
+            letter-spacing: 0.02em;
             text-align: center;
-            padding: 0.74rem 0.65rem;
+            padding: 0.48rem 0.5rem;
             border-bottom: 2px solid #3730a3;
             border-right: 1px solid rgba(255, 255, 255, 0.16);
             white-space: nowrap;
@@ -5657,11 +5672,76 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         .pending-expire-table tbody td {
             color: #1e293b;
-            font-size: 0.84rem;
-            padding: 0.68rem 0.65rem;
+            font-size: 0.79rem;
+            line-height: 1.25;
+            padding: 0.36rem 0.48rem;
             border-bottom: 1px solid #e2e8f0;
             text-align: center;
             vertical-align: middle;
+        }
+
+        .pending-expire-table .employee-photo {
+            width: 32px;
+            height: 32px;
+            border-width: 1.5px;
+            display: block;
+            margin: 0 auto;
+        }
+
+        .pending-expire-table .pe-name {
+            font-weight: 700;
+            color: #0f172a;
+            font-size: 0.8rem;
+            white-space: nowrap;
+        }
+
+        .pending-expire-table .pe-sup {
+            font-size: 0.7rem;
+            color: #64748b;
+            margin-top: 1px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 210px;
+        }
+
+        .pending-expire-table .pe-site-line {
+            white-space: nowrap;
+            font-size: 0.74rem;
+            line-height: 1.2;
+        }
+
+        .pending-expire-table .pe-site-line b {
+            color: #0f172a;
+            font-weight: 700;
+        }
+
+        .pending-expire-table .pe-site-line span {
+            color: #64748b;
+            font-size: 0.7rem;
+        }
+
+        .pending-expire-table .recertify-badge,
+        .pending-expire-table [class^="recertify-"] {
+            padding: 0.16rem 0.48rem;
+            font-size: 0.71rem;
+            line-height: 1.2;
+        }
+
+        .pending-expire-table .status-badge {
+            padding: 0.16rem 0.5rem;
+            font-size: 0.71rem;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .pending-expire-table .pe-round {
+            font-size: 0.69rem;
+            color: #64748b;
+            margin-top: 1px;
+            white-space: nowrap;
         }
 
         .pending-expire-table tbody tr:nth-child(even) td {
@@ -5677,22 +5757,22 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
         }
 
         .pending-expire-empty {
-            padding: 3rem 1rem;
+            padding: 2.4rem 1rem;
             text-align: center;
             color: #64748b;
-            font-size: 0.95rem;
+            font-size: 0.9rem;
             background: #fff;
-            border-radius: 14px;
+            border-radius: 12px;
             border: 1px dashed #cbd5e1;
         }
 
         .pending-expire-pass-pill {
             display: inline-flex;
             align-items: center;
-            gap: 0.25rem;
-            padding: 0.2rem 0.55rem;
+            gap: 0.2rem;
+            padding: 0.14rem 0.46rem;
             border-radius: 999px;
-            font-size: 0.76rem;
+            font-size: 0.72rem;
             font-weight: 700;
             background: #dcfce7;
             color: #166534;
@@ -5704,13 +5784,13 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             background: linear-gradient(135deg, #d97706 0%, #ea580c 100%);
             color: #fff;
             border: none;
-            border-radius: 8px;
-            padding: 0.42rem 0.78rem;
-            font-size: 0.78rem;
+            border-radius: 7px;
+            padding: 0.3rem 0.62rem;
+            font-size: 0.74rem;
             font-weight: 600;
             cursor: pointer;
             white-space: nowrap;
-            box-shadow: 0 2px 8px rgba(217, 119, 6, 0.26);
+            box-shadow: 0 2px 6px rgba(217, 119, 6, 0.24);
         }
 
         .pending-expire-update-btn:hover {
@@ -10633,15 +10713,15 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 <div class="menu-perm-header-title">
                     <div class="menu-perm-header-icon">🔐</div>
                     <div>
-                        <h3>กำหนดสิทธิ์เมนูและปุ่ม Exam ตาม Level</h3>
-                        <p class="menu-perm-subtitle">เลือกว่าแต่ละระดับผู้ใช้จะเห็นเมนูด้านบนและปุ่ม Exam ในหน้า Expiring Certifications ได้หรือไม่</p>
+                        <h3>กำหนดสิทธิ์เมนูและปุ่มใช้งานตาม Level</h3>
+                        <p class="menu-perm-subtitle">เลือกว่าแต่ละระดับผู้ใช้จะเห็นเมนูด้านบนและปุ่มใช้งานในแต่ละหน้าได้หรือไม่</p>
                     </div>
                 </div>
                 <button type="button" id="menuPermCloseBtn" class="menu-perm-close" aria-label="Close">&times;</button>
             </div>
             <div class="menu-perm-body">
                 <div class="menu-perm-note">
-                    💡 การตั้งค่านี้จะมีผลทันทีกับทุกบัญชีที่ล็อกอินอยู่ (รวมถึงการแสดง/ซ่อนคอลัมน์ <b>Exam</b> ในหน้า <b>Expiring Certifications</b>) ส่วนสิทธิ์การแก้ไข/ลบข้อมูลและจัดการผู้ใช้ยังคงจำกัดตามบทบาทเพื่อความปลอดภัย (ล็อกเมนู <b>User Management</b> ไว้ให้ Admin เสมอ)
+                    💡 การตั้งค่านี้จะมีผลทันทีกับทุกบัญชีที่ล็อกอินอยู่ (รวมถึงปุ่ม <b>รออัปเดตวันหมดอายุ</b>, <b>ประวัติการแก้ไข</b> และปุ่ม/คอลัมน์ในหน้าต่างๆ) ส่วนสิทธิ์การแก้ไข/ลบข้อมูลและจัดการผู้ใช้ยังคงจำกัดตามบทบาทเพื่อความปลอดภัย
                 </div>
                 <div class="menu-perm-table-wrap">
                     <table class="menu-perm-table">
