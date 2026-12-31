@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         UTL Moodle Login -> Exam Dashboard Redirect
 // @namespace    http://utlnet/
-// @version      2.11.0
-// @description  ดึงผลสอบครบทุกวิชา + ระบบล็อกอิน Moodle ก่อนเข้าหน้าลบข้อสอบ + สแกนทุกหน้า + เลือกเฉพาะคะแนนไม่เต็มอัตโนมัติ
+// @version      2.12.0
+// @description  ดึงผลสอบครบทุกวิชา + ระบบซิงค์ข้อสอบใหม่ไม่ติดแคช + ล็อกอิน Moodle ก่อนเข้าหน้าลบข้อสอบ + สแกนทุกหน้า + เลือกเฉพาะคะแนนไม่เต็มอัตโนมัติ
 // @match        http://th1srelearning/moodle/*
 // @run-at       document-idle
 // @grant        none
@@ -23,6 +23,7 @@
   const HINT_USER_KEY = 'utl_exam_hint_user';
   const HINT_PRIORITY_KEY = 'utl_exam_hint_priority';
   const HINT_FORCE_KEY = 'utl_exam_hint_force';
+  const HINT_RESYNC_KEY = 'utl_exam_hint_resync';
   const LAST_EN_PREFIX = 'utl_exam_last_en_';
   const LAST_USER_PREFIX = 'utl_exam_last_user_';
   const OVERVIEW_CACHE_PREFIX = 'utl_moodle_ov_v4_';
@@ -237,6 +238,7 @@
       try {
         const res = await fetch(url, {
           credentials: 'same-origin',
+          cache: 'no-store',
           signal: ctrl ? ctrl.signal : undefined,
         });
         if (!res.ok) {
@@ -1007,11 +1009,15 @@
     await Promise.all(runners);
   }
 
-  function buildDestinationUrl(uid, en, user, courses, exams) {
+  function buildDestinationUrl(uid, en, user, courses, exams, opts) {
+    const o = opts || {};
     const params = new URLSearchParams();
     if (uid) params.set('uid', uid);
     if (en) params.set('en', en);
     if (user) params.set('user', user);
+    if (o.syncMode) params.set('sync', o.syncMode);
+    if (o.forceFresh) params.set('resync', '1');
+    if (o.partialReplace) params.set('replace', '1');
 
     if (courses.length > 0) {
       const compactCourses = courses.map((c) => [c.code, c.title, c.id]);
@@ -1324,7 +1330,7 @@
           }
         } catch (_err) {}
         overlay.update('เสร็จเรียบร้อย! กำลังกลับไปหน้า UTL e-Learning...', 100);
-        const dest = buildDestinationUrl(info.uid, hintEn, info.user || hintUser, [direct.course], [direct.exam]);
+        const dest = buildDestinationUrl(info.uid, hintEn, info.user || hintUser, [direct.course], [direct.exam], { syncMode: 'partial' });
         location.replace(dest);
         return;
       }
@@ -1339,9 +1345,8 @@
             if (info.uid) {
               const fc = loadFullCache(info.uid);
               const cKey = normCode(courseInfo.code);
-              const prevList = Array.isArray(fc.attempts[cKey]) ? fc.attempts[cKey] : [];
               fc.attempts[cKey] = viewAttempts
-                .concat(prevList)
+                .slice()
                 .sort((a, b) => parseAttemptDateTs(b.date) - parseAttemptDateTs(a.date))
                 .slice(0, MAX_ATTEMPTS_PER_COURSE_CACHE);
               fc.checkedAt[cKey] = Date.now();
@@ -1349,7 +1354,7 @@
             }
           } catch (_err) {}
           overlay.update('เสร็จเรียบร้อย! กำลังกลับไปหน้า UTL e-Learning...', 100);
-          const dest = buildDestinationUrl(info.uid, hintEn, info.user || hintUser, [courseInfo], viewAttempts);
+          const dest = buildDestinationUrl(info.uid, hintEn, info.user || hintUser, [courseInfo], viewAttempts, { syncMode: 'partial', partialReplace: true });
           location.replace(dest);
           return;
         }
@@ -1374,7 +1379,7 @@
             saveFullCache(info.uid, fc);
           }
           overlay.update('เสร็จเรียบร้อย! กำลังกลับไปหน้า UTL e-Learning...', 100);
-          const dest = buildDestinationUrl(info.uid, hintEn, info.user || hintUser, [courseInfo], fetchRes.exams);
+          const dest = buildDestinationUrl(info.uid, hintEn, info.user || hintUser, [courseInfo], fetchRes.exams, { syncMode: 'partial', partialReplace: true });
           location.replace(dest);
           return;
         }
@@ -1399,6 +1404,13 @@
     let resolvedUser = info.user || hintUser;
 
     cleanupLegacyCaches(info.uid);
+    if (forceFresh && info.uid) {
+      try {
+        localStorage.removeItem(FULL_CACHE_PREFIX + info.uid);
+        localStorage.removeItem(OVERVIEW_CACHE_PREFIX + info.uid);
+        localStorage.removeItem(QUIZ_MAP_CACHE_KEY);
+      } catch (_err) {}
+    }
 
     // เก็บ EN / ชื่อไว้ใน sessionStorage ตาม uid เพื่อใช้ตอนกดส่งคำตอบข้อสอบแล้วเด้งกลับ
     try {
@@ -1545,13 +1557,19 @@
       } catch (_err) {}
 
       overlay.update('เสร็จเรียบร้อย! กำลังเปิดหน้า UTL e-Learning...', 100);
-      const dest = buildDestinationUrl(info.uid, finalEn, resolvedUser, courses, allExams);
+      const dest = buildDestinationUrl(info.uid, finalEn, resolvedUser, courses, allExams, {
+        syncMode: 'full',
+        forceFresh,
+      });
       location.replace(dest);
     } catch (_err) {
       overlay.remove();
       const courses = Array.from(courseMap.values());
       const fallbackEn = profileEn || hintEn;
-      location.replace(buildDestinationUrl(info.uid, fallbackEn, resolvedUser, courses, Array.from(overviewGrades.values())));
+      location.replace(buildDestinationUrl(info.uid, fallbackEn, resolvedUser, courses, Array.from(overviewGrades.values()), {
+        syncMode: 'full',
+        forceFresh,
+      }));
     }
   }
 
@@ -1750,7 +1768,22 @@
     return { allMatches, scannedCount: visited.size };
   }
 
+  function clearAllMoodleExamCaches() {
+    try {
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        if (k.indexOf(FULL_CACHE_PREFIX) === 0 || k.indexOf(OVERVIEW_CACHE_PREFIX) === 0 || k === QUIZ_MAP_CACHE_KEY) {
+          toRemove.push(k);
+        }
+      }
+      toRemove.forEach((k) => { try { localStorage.removeItem(k); } catch (_e) {} });
+    } catch (_err) {}
+  }
+
   function submitMultiPageMoodleDelete(cmid, sesskey, attemptIds, cfg) {
+    clearAllMoodleExamCaches();
     const srcForm = document.getElementById('attemptsform');
     const form = document.createElement('form');
     form.method = 'POST';
@@ -2151,6 +2184,7 @@
         delBtn.textContent = 'ลบข้อสอบที่เลือก (' + targetList.length + ' รายการ)';
         delBtn.style.cssText = 'padding:8px 14px;border-radius:9px;border:none;background:#e11d48;color:#fff;font-size:13px;font-weight:700;cursor:pointer;';
         delBtn.addEventListener('click', () => {
+          clearAllMoodleExamCaches();
           const nativeDel =
             document.getElementById('deleteattemptsbutton') ||
             document.querySelector('input[name="delete"], button[name="delete"]') ||
@@ -2468,16 +2502,86 @@
       return;
     }
     if (h.get('utl_exam_flow') === '1') {
+      const hEn = h.get('en') || '';
+      const hUser = h.get('user') || '';
+      const hPriority = h.get('priority') || '';
+      const hForce = h.get('force') === '1';
+      const hResync = h.get('resync') === '1';
+
+      // ถ้ากดปุ่ม "ซิงค์ข้อสอบใหม่" มาแล้วล็อกอิน Moodle อยู่แล้ว:
+      // - ถ้าชื่อบัญชีตรงกับพนักงานที่ดูอยู่ (หรือไม่ได้ระบุชื่อ) -> ซิงค์ใหม่ทั้งหมดทันทีไม่ต้องล็อกอินซ้ำ!
+      // - ถ้าล็อกอินค้างบัญชีอื่น (เช่น Trainer) -> แสดงแถบให้เลือกซิงค์ด้วยบัญชีนี้เลย หรือออกจากระบบเพื่อสลับบัญชี
+      const alreadyLogged = getLoggedInUserInfo();
+      if (alreadyLogged && hResync) {
+        const curName = normPersonName(alreadyLogged.user || '');
+        const wantName = normPersonName(hUser || '');
+        const samePerson = !wantName || !curName || curName === wantName || curName.indexOf(wantName) !== -1 || wantName.indexOf(curName) !== -1;
+        const pCodes = hPriority ? hPriority.split(',').map((c) => normCode(c)).filter(Boolean) : [];
+        if (samePerson) {
+          try {
+            sessionStorage.removeItem(FLAG_KEY);
+            sessionStorage.removeItem(HINT_EN_KEY);
+            sessionStorage.removeItem(HINT_USER_KEY);
+            sessionStorage.removeItem(HINT_PRIORITY_KEY);
+            sessionStorage.removeItem(HINT_FORCE_KEY);
+            sessionStorage.removeItem(HINT_RESYNC_KEY);
+          } catch (_err) {}
+          void syncAndRedirect(alreadyLogged, hEn, hUser, {
+            overlayTitle: 'กำลังซิงค์ผลสอบใหม่ทั้งหมดจาก Moodle...',
+            priorityCodes: pCodes,
+            forceFresh: true,
+          });
+          return;
+        }
+        // ต่างบัญชี: เก็บ flag ไว้เผื่อกดออกจากระบบแล้วล็อกอินใหม่ พร้อมโชว์แถบช่วย
+        try {
+          sessionStorage.setItem(FLAG_KEY, '1');
+          if (hEn) sessionStorage.setItem(HINT_EN_KEY, hEn);
+          else sessionStorage.removeItem(HINT_EN_KEY);
+          if (hUser) sessionStorage.setItem(HINT_USER_KEY, hUser);
+          else sessionStorage.removeItem(HINT_USER_KEY);
+          if (hPriority) sessionStorage.setItem(HINT_PRIORITY_KEY, hPriority);
+          else sessionStorage.removeItem(HINT_PRIORITY_KEY);
+          sessionStorage.setItem(HINT_FORCE_KEY, '1');
+          sessionStorage.setItem(HINT_RESYNC_KEY, '1');
+        } catch (_err) {}
+        const oldBar = document.getElementById('utl-resync-switch-bar');
+        if (oldBar) oldBar.remove();
+        const bar = document.createElement('div');
+        bar.id = 'utl-resync-switch-bar';
+        bar.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;max-width:94vw;background:#0f172a;color:#f8fafc;border:2px solid #10b981;border-radius:12px;padding:10px 16px;box-shadow:0 16px 40px rgba(0,0,0,0.45);display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-family:"IBM Plex Sans Thai","Segoe UI",sans-serif;font-size:13px;';
+        const msg = document.createElement('span');
+        msg.textContent = 'ขณะนี้ล็อกอินเป็น "' + (alreadyLogged.user || '-') + '" (ต่างจาก ' + hUser + ') — กดออกจากระบบเพื่อสลับบัญชีพนักงาน หรือกดซิงค์บัญชีนี้เลย';
+        bar.appendChild(msg);
+        const goNowBtn = document.createElement('button');
+        goNowBtn.type = 'button';
+        goNowBtn.textContent = '↻ ซิงค์ด้วยบัญชีนี้เลย';
+        goNowBtn.style.cssText = 'padding:6px 12px;border-radius:8px;border:none;background:#10b981;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;white-space:nowrap;';
+        goNowBtn.addEventListener('click', () => {
+          bar.remove();
+          void syncAndRedirect(alreadyLogged, '', alreadyLogged.user || '', {
+            overlayTitle: 'กำลังซิงค์ผลสอบใหม่ทั้งหมดจาก Moodle...',
+            priorityCodes: pCodes,
+            forceFresh: true,
+          });
+        });
+        bar.appendChild(goNowBtn);
+        document.body.appendChild(bar);
+        return;
+      }
+
       try {
         sessionStorage.setItem(FLAG_KEY, '1');
-        if (h.get('en')) sessionStorage.setItem(HINT_EN_KEY, h.get('en'));
+        if (hEn) sessionStorage.setItem(HINT_EN_KEY, hEn);
         else sessionStorage.removeItem(HINT_EN_KEY);
-        if (h.get('user')) sessionStorage.setItem(HINT_USER_KEY, h.get('user'));
+        if (hUser) sessionStorage.setItem(HINT_USER_KEY, hUser);
         else sessionStorage.removeItem(HINT_USER_KEY);
-        if (h.get('priority')) sessionStorage.setItem(HINT_PRIORITY_KEY, h.get('priority'));
+        if (hPriority) sessionStorage.setItem(HINT_PRIORITY_KEY, hPriority);
         else sessionStorage.removeItem(HINT_PRIORITY_KEY);
-        if (h.get('force') === '1') sessionStorage.setItem(HINT_FORCE_KEY, '1');
+        if (hForce || hResync) sessionStorage.setItem(HINT_FORCE_KEY, '1');
         else sessionStorage.removeItem(HINT_FORCE_KEY);
+        if (hResync) sessionStorage.setItem(HINT_RESYNC_KEY, '1');
+        else sessionStorage.removeItem(HINT_RESYNC_KEY);
       } catch (_err) {}
     }
     return;
@@ -2555,30 +2659,35 @@
   let hintUser = '';
   let hintPriority = '';
   let hintForce = '';
+  let hintResync = '';
   try {
     hintEn = sessionStorage.getItem(HINT_EN_KEY) || directHash.get('en') || '';
     hintUser = sessionStorage.getItem(HINT_USER_KEY) || directHash.get('user') || '';
     hintPriority = sessionStorage.getItem(HINT_PRIORITY_KEY) || directHash.get('priority') || '';
     hintForce = sessionStorage.getItem(HINT_FORCE_KEY) || directHash.get('force') || '';
+    hintResync = sessionStorage.getItem(HINT_RESYNC_KEY) || directHash.get('resync') || '';
     sessionStorage.removeItem(FLAG_KEY);
     sessionStorage.removeItem(HINT_EN_KEY);
     sessionStorage.removeItem(HINT_USER_KEY);
     sessionStorage.removeItem(HINT_PRIORITY_KEY);
     sessionStorage.removeItem(HINT_FORCE_KEY);
+    sessionStorage.removeItem(HINT_RESYNC_KEY);
   } catch (_err) {
     hintEn = directHash.get('en') || '';
     hintUser = directHash.get('user') || '';
     hintPriority = directHash.get('priority') || '';
     hintForce = directHash.get('force') || '';
+    hintResync = directHash.get('resync') || '';
   }
 
   const priorityCodes = hintPriority
     ? hintPriority.split(',').map((c) => normCode(c)).filter(Boolean)
     : [];
+  const isResync = hintResync === '1';
 
   void syncAndRedirect(info, hintEn, hintUser, {
-    overlayTitle: 'กำลังดึงรายวิชาและผลสอบจาก Moodle...',
+    overlayTitle: isResync ? 'กำลังซิงค์ผลสอบใหม่ทั้งหมดจาก Moodle...' : 'กำลังดึงรายวิชาและผลสอบจาก Moodle...',
     priorityCodes,
-    forceFresh: hintForce === '1',
+    forceFresh: hintForce === '1' || isResync,
   });
 })();

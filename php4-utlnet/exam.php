@@ -179,6 +179,8 @@ header::after {
 .hdr-btn.auth-out:hover { background: rgba(225, 29, 72, 0.4); border-color: rgba(251, 113, 133, 0.78); }
 .hdr-btn.primary { background: #4f46e5; border-color: #6366f1; color: #fff; }
 .hdr-btn.primary:hover { background: #4338ca; }
+.hdr-btn.resync-btn { background: rgba(16, 185, 129, 0.2); border-color: rgba(52, 211, 153, 0.52); color: #d1fae5; }
+.hdr-btn.resync-btn:hover { background: rgba(16, 185, 129, 0.36); border-color: rgba(52, 211, 153, 0.82); color: #fff; }
 .hdr-btn.danger { border-color: rgba(244, 63, 94, 0.48); background: rgba(225, 29, 72, 0.18); color: #ffe4e6; }
 .hdr-btn.danger:hover { background: rgba(225, 29, 72, 0.36); border-color: rgba(251, 113, 133, 0.78); color: #fff; }
 .hdr-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
@@ -1098,6 +1100,10 @@ html.dark .hist-recent-tag {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
         พิมพ์
       </button>
+      <a id="resyncExamsBtn" class="hdr-btn resync-btn" href="http://th1srelearning/moodle/login/index.php#utl_exam_flow=1&force=1&resync=1" target="utl_moodle_window" title="ล้างแคชเก่าและซิงค์ผลสอบทั้งหมดจาก Moodle ใหม่ทันที (ใช้หลังลบข้อสอบหรืออัปเดตประวัติ)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        ซิงค์ข้อสอบใหม่
+      </a>
       <a id="goMoodleBtn" class="hdr-btn primary viewer-hidden" href="http://th1srelearning/moodle/login/index.php#utl_exam_flow=1" target="utl_moodle_window" title="เปิดหน้าเข้าสู่ระบบ Moodle (ใช้แท็บเดิมซ้ำ)">ไปที่ Moodle ↗</a>
       <button id="themeBtn" class="hdr-btn" type="button" title="สลับโหมดสี">โหมดมืด</button>
       <button id="authBtn" class="hdr-btn auth-in" type="button" title="เข้าสู่ระบบเพื่อแก้ไขข้อมูล">เข้าสู่ระบบ</button>
@@ -1471,6 +1477,7 @@ html.dark .hist-recent-tag {
   const K_BLOCKS_CACHE = 'utl_exam_blocks_cache_v1';
   const K_EMP_VIEW = 'utl_hero_view_v2';
   const K_DEL_AUTOSIG = 'utl_exam_del_autosig_v1';
+  const K_PENDING_RESYNC = 'utl_exam_pending_resync_v1';
   const K_AUTH = 'cs2_auth_token';
 
   const CATALOG = {
@@ -1653,8 +1660,10 @@ html.dark .hist-recent-tag {
     if (uObj && typeof uObj === 'object' && !Array.isArray(uObj)) {
       Object.entries(uObj).forEach(([k, v]) => { const c = normCode(k); const u = toCourseUrl(v); if (c && u) urls[c] = u; });
     }
+    let coursesCount = 0;
     const cArr = tryJson(p.get('courses') || '');
     if (Array.isArray(cArr)) {
+      coursesCount = cArr.length;
       cArr.forEach((it) => {
         if (Array.isArray(it)) {
           const c = normCode(it[0]); if (!c) return; pushCode(c);
@@ -1677,14 +1686,38 @@ html.dark .hist-recent-tag {
       });
     }
 
+    const syncMode = String(p.get('sync') || '').trim().toLowerCase();
+    const resync = p.get('resync') === '1';
+    const partialReplace = p.get('replace') === '1';
+
     return {
       en: (p.get('en') || '').trim().toUpperCase() || 'ไม่ระบุ',
       user: (p.get('user') || '').trim() || 'พนักงาน UTL',
       uid: (p.get('uid') || '').trim() || '-',
       codes, titles, urls, exams,
+      coursesCount,
+      syncMode,
+      resync,
+      partialReplace,
       syncedAt: new Date().toISOString(),
       source: 'moodle_url'
     };
+  }
+
+  function hasPendingResyncFlag() {
+    try {
+      const ts = parseInt(localStorage.getItem(K_PENDING_RESYNC) || '0', 10) || 0;
+      if (!ts) return false;
+      if (Date.now() - ts > 10 * 60 * 1000) {
+        localStorage.removeItem(K_PENDING_RESYNC);
+        return false;
+      }
+      return true;
+    } catch { return false; }
+  }
+
+  function consumePendingResyncFlag() {
+    try { localStorage.removeItem(K_PENDING_RESYNC); } catch {}
   }
 
   function hydrate(incoming) {
@@ -1692,10 +1725,33 @@ html.dark .hist-recent-tag {
     const realUid = incoming.uid && incoming.uid !== '-';
     const uidKey = realUid ? incoming.uid : incoming.user;
     const examsCache = loadJson(K_EXAMS, {});
+    const pendingResync = hasPendingResyncFlag();
+    const hasMoodleData = Boolean(realUid || incoming.coursesCount > 0 || incoming.exams.length > 0 || incoming.syncMode);
+    const isFullSync =
+      incoming.syncMode === 'full' ||
+      incoming.resync === true ||
+      (pendingResync && hasMoodleData) ||
+      (incoming.syncMode !== 'partial' && (incoming.coursesCount >= 2 || incoming.codes.length >= 2));
+
     const mergedMap = new Map();
     const keyOf = (ex) => `${normCode(ex.code)}|${(ex.quiz || '').trim()}|${(ex.date || '').trim()}|${(ex.grade || '').trim()}`;
-    (examsCache[uidKey] || []).forEach((x) => mergedMap.set(keyOf(x), x));
-    incoming.exams.forEach((x) => mergedMap.set(keyOf(x), x));
+
+    if (isFullSync) {
+      // Full Moodle sync is authoritative: replace cached attempts so deleted Moodle attempts are immediately removed
+      incoming.exams.forEach((x) => mergedMap.set(keyOf(x), x));
+      if (pendingResync && hasMoodleData) consumePendingResyncFlag();
+    } else if (incoming.syncMode === 'partial' && incoming.partialReplace && incoming.codes.length > 0) {
+      // Single-course full-list refresh: replace only the refreshed course(s), keep other courses intact
+      const replacedCodes = new Set(incoming.codes.map(normCode));
+      (examsCache[uidKey] || []).forEach((x) => {
+        if (!replacedCodes.has(normCode(x.code))) mergedMap.set(keyOf(x), x);
+      });
+      incoming.exams.forEach((x) => mergedMap.set(keyOf(x), x));
+    } else {
+      (examsCache[uidKey] || []).forEach((x) => mergedMap.set(keyOf(x), x));
+      incoming.exams.forEach((x) => mergedMap.set(keyOf(x), x));
+    }
+
     const mergedExamsRaw = Array.from(mergedMap.values());
     const datedCodeGrade = new Set(
       mergedExamsRaw
@@ -1706,7 +1762,10 @@ html.dark .hist-recent-tag {
       if (String(x.date || '').trim() !== '') return true;
       return !datedCodeGrade.has(`${normCode(x.code)}|${String(x.grade || '').trim()}`);
     });
-    if (mergedExams.length) { examsCache[uidKey] = mergedExams; saveJson(K_EXAMS, examsCache); }
+    if (isFullSync || mergedExams.length) {
+      examsCache[uidKey] = mergedExams;
+      saveJson(K_EXAMS, examsCache);
+    }
 
     let mergedCodes = incoming.codes.slice();
     let user = incoming.user;
@@ -1714,7 +1773,9 @@ html.dark .hist-recent-tag {
     if (realUid) {
       const profCache = loadJson(K_PROFILES, {});
       const prev = profCache[incoming.uid] || { codes: [] };
-      const set = new Set([...(prev.codes || []), ...incoming.codes].map(normCode).filter(Boolean));
+      const set = isFullSync && incoming.codes.length > 0
+        ? new Set(incoming.codes.map(normCode).filter(Boolean))
+        : new Set([...(prev.codes || []), ...incoming.codes].map(normCode).filter(Boolean));
       mergedCodes = Array.from(set);
       if (looksLikeCourse(user) && prev.user && !looksLikeCourse(prev.user)) user = prev.user;
       const hasEn = en && en !== 'ไม่ระบุ' && en !== '-';
@@ -1732,7 +1793,15 @@ html.dark .hist-recent-tag {
     saveJson(K_TITLES, titles);
     saveJson(K_URLS, urls);
 
-    return { ...incoming, user, en, codes: mergedCodes, exams: mergedExams, titles, urls };
+    return {
+      ...incoming,
+      user, en,
+      codes: mergedCodes,
+      exams: mergedExams,
+      titles, urls,
+      isFullSync,
+      freshResync: Boolean(incoming.resync || (pendingResync && hasMoodleData))
+    };
   }
 
   const DEFAULT_BLOCKS = [
@@ -2089,7 +2158,15 @@ html.dark .hist-recent-tag {
       let fromHistory = false;
       let historyRoundLabel = '';
 
-      if (histHit && (!latest || (histHit.examTs > (latest.ts || 0)))) {
+      // After a fresh full resync from Moodle, live Moodle attempts are 100% authoritative (never resurrect deleted attempts from CS2 history).
+      // Also on any live Moodle sync, never let an old "failed" snapshot in history overwrite live Moodle results.
+      const allowHistOverlay = Boolean(
+        histHit &&
+        !payload.freshResync &&
+        !(payload.source === 'moodle_url' && histHit.status === 'failed')
+      );
+
+      if (allowHistOverlay && (!latest || (histHit.examTs > (latest.ts || 0)))) {
         const histAttempt = {
           quiz: histHit.title || code,
           grade: histHit.scoreRaw || '-',
@@ -2613,11 +2690,11 @@ html.dark .hist-recent-tag {
       certLinkEl.style.display = 'none';
     }
 
+    const mId = empIdentity();
     const goMoodleBtn = document.getElementById('goMoodleBtn');
     if (goMoodleBtn) {
       const mParams = new URLSearchParams();
       mParams.set('utl_exam_flow', '1');
-      const mId = empIdentity();
       if (mId.en) mParams.set('en', mId.en);
       if (mId.user && !looksLikeCourse(mId.user)) mParams.set('user', mId.user);
       if (isCycleTab && activeBlock && byCat.length > 0 && byCat.length <= 30) {
@@ -2627,6 +2704,19 @@ html.dark .hist-recent-tag {
         mParams.set('force', '1');
       }
       goMoodleBtn.setAttribute('href', MOODLE_BASE + '/login/index.php#' + mParams.toString());
+    }
+    const resyncExamsBtn = document.getElementById('resyncExamsBtn');
+    if (resyncExamsBtn) {
+      const rParams = new URLSearchParams();
+      rParams.set('utl_exam_flow', '1');
+      rParams.set('force', '1');
+      rParams.set('resync', '1');
+      if (mId.en) rParams.set('en', mId.en);
+      if (mId.user && !looksLikeCourse(mId.user)) rParams.set('user', mId.user);
+      if (isCycleTab && activeBlock && byCat.length > 0 && byCat.length <= 30) {
+        rParams.set('priority', byCat.map((r) => normCode(r.code)).filter(Boolean).join(','));
+      }
+      resyncExamsBtn.setAttribute('href', MOODLE_BASE + '/login/index.php#' + rParams.toString());
     }
 
     document.getElementById('stAll').textContent = 'ทั้งหมด (' + byCat.length + ')';
@@ -3548,11 +3638,47 @@ html.dark .hist-recent-tag {
     document.getElementById('roundHistBg').classList.add('open');
   }
 
+  function prepareResyncFromMoodle() {
+    try {
+      const examsCache = loadJson(K_EXAMS, {});
+      const id = empIdentity();
+      const keysToClear = [];
+      if (state.payload && state.payload.uid && state.payload.uid !== '-') keysToClear.push(state.payload.uid);
+      if (state.payload && state.payload.user) keysToClear.push(state.payload.user);
+      if (id.uid && id.uid !== '-') keysToClear.push(id.uid);
+      if (id.user) keysToClear.push(id.user);
+      if (id.en) keysToClear.push(id.en);
+      let changed = false;
+      keysToClear.forEach((k) => {
+        if (k && Object.prototype.hasOwnProperty.call(examsCache, k)) {
+          delete examsCache[k];
+          changed = true;
+        }
+      });
+      if (changed) saveJson(K_EXAMS, examsCache);
+      localStorage.setItem(K_PENDING_RESYNC, String(Date.now()));
+    } catch {}
+    showToast('กำลังล้างแคชและเปิด Moodle เพื่อซิงค์ข้อสอบใหม่ทั้งหมด...');
+  }
+
+  function buildResyncUrlForCourse(courseCode) {
+    const mId = empIdentity();
+    const rParams = new URLSearchParams();
+    rParams.set('utl_exam_flow', '1');
+    rParams.set('force', '1');
+    rParams.set('resync', '1');
+    if (mId.en) rParams.set('en', mId.en);
+    if (mId.user && !looksLikeCourse(mId.user)) rParams.set('user', mId.user);
+    if (courseCode) rParams.set('priority', normCode(courseCode));
+    return MOODLE_BASE + '/login/index.php#' + rParams.toString();
+  }
+
   function openHistory(code) {
     const r = state.rows.find((x) => x.code === code);
     if (!r) return;
     document.getElementById('modalTitle').textContent = r.code + ' — ' + r.title;
     document.getElementById('modalSub').textContent = 'จำนวนการสอบทั้งหมด ' + r.attempts.length + ' ครั้ง · ตัดสินจากผลสอบครั้งล่าสุด · เกณฑ์ผ่าน 100% เท่านั้น';
+    const resyncHref = buildResyncUrlForCourse(r.code);
     const body = r.attempts.map((a, i) => {
       const passed = a.percent != null && a.percent >= PASSING_SCORE;
       const cls = a.isLatest ? (passed ? 'latest-pass' : 'latest-fail') : '';
@@ -3566,12 +3692,27 @@ html.dark .hist-recent-tag {
           '<div class="c-muted mono">' + esc(a.grade) + '</div>' +
         '</div>' +
       '</div>';
-    }).join('') + '<div style="text-align:right;margin-top:12px;"><a class="btn btn-primary" href="' + esc(r.courseUrl) + '">เปิดห้องสอบใน Moodle ↗</a></div>';
+    }).join('') +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;">' +
+        '<a id="modalResyncBtn" class="btn" href="' + esc(resyncHref) + '" target="utl_moodle_window" style="border-color:rgba(16,185,129,0.45);color:#059669;font-weight:700;">↻ ซิงค์ข้อสอบใหม่</a>' +
+        '<a class="btn btn-primary" href="' + esc(r.courseUrl) + '">เปิดห้องสอบใน Moodle ↗</a>' +
+      '</div>';
     document.getElementById('modalBody').innerHTML = body;
+    const modalResyncBtn = document.getElementById('modalResyncBtn');
+    if (modalResyncBtn) {
+      modalResyncBtn.onclick = () => {
+        prepareResyncFromMoodle();
+        document.getElementById('modalBg').classList.remove('open');
+      };
+    }
     document.getElementById('modalBg').classList.add('open');
   }
 
   // Event listeners
+  const resyncExamsBtnEl = document.getElementById('resyncExamsBtn');
+  if (resyncExamsBtnEl) {
+    resyncExamsBtnEl.onclick = () => { prepareResyncFromMoodle(); };
+  }
   document.getElementById('themeBtn').onclick = () => {
     state.dark = !state.dark;
     localStorage.setItem(K_THEME, state.dark ? 'dark' : 'light');

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "UTL Moodle Exam Redirect",
-  "version": "2.11.0",
+  "version": "2.12.0",
   "description": "Auto-collect UTL e-Learning (Moodle) exam results and redirect to Exam Dashboard (offline, no Tampermonkey required).",
   "content_scripts": [
     {
