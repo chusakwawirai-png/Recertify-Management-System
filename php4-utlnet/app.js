@@ -399,10 +399,15 @@
       th.style.display = canSeeExpireExam ? "" : "none";
     });
     const canSeeMoodleBat = isFeatureAllowedForRole("expire_moodle_bat", currentUserRole);
+    const moodleBatWrap = optEl("expireBatActionWrap");
+    if (moodleBatWrap) {
+      moodleBatWrap.style.display = canSeeMoodleBat ? "inline-flex" : "none";
+    }
     const moodleBatBtn = optEl("downloadMoodleBatBtn");
     if (moodleBatBtn) {
       moodleBatBtn.style.display = canSeeMoodleBat ? "inline-flex" : "none";
     }
+    if (!canSeeMoodleBat) closeMoodleInstallGuideModal();
     const canSeeCompanyResigned = isFeatureAllowedForRole("company_resigned", currentUserRole);
     const resignedBtn = optEl("companyResignedBtn");
     if (resignedBtn) {
@@ -4816,6 +4821,50 @@
         void downloadMoodleBat();
       });
     }
+    const moodleGuideBtnEl = optEl("moodleInstallGuideBtn");
+    if (moodleGuideBtnEl) {
+      moodleGuideBtnEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openMoodleInstallGuideModal();
+      });
+    }
+    const moodleGuideCloseBtnEl = optEl("moodleInstallGuideCloseBtn");
+    if (moodleGuideCloseBtnEl) {
+      moodleGuideCloseBtnEl.addEventListener("click", closeMoodleInstallGuideModal);
+    }
+    const moodleGuideDoneBtnEl = optEl("moodleInstallGuideDoneBtn");
+    if (moodleGuideDoneBtnEl) {
+      moodleGuideDoneBtnEl.addEventListener("click", closeMoodleInstallGuideModal);
+    }
+    const moodleGuideDlBtnEl = optEl("moodleInstallGuideDownloadBtn");
+    if (moodleGuideDlBtnEl) {
+      moodleGuideDlBtnEl.addEventListener("click", () => {
+        void downloadMoodleBat();
+      });
+    }
+    const moodleGuideModalEl = optEl("moodleInstallGuideModal");
+    if (moodleGuideModalEl) {
+      moodleGuideModalEl.addEventListener("click", (e) => {
+        if (e.target === moodleGuideModalEl) {
+          closeMoodleInstallGuideModal();
+        }
+      });
+    }
+    const moodleGuideImgEl = optEl("moodleInstallGuideImg");
+    if (moodleGuideImgEl) {
+      moodleGuideImgEl.addEventListener("click", () => {
+        const body = optEl("moodleInstallGuideBody");
+        if (body) body.classList.toggle("is-zoomed");
+      });
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        const modal = optEl("moodleInstallGuideModal");
+        if (modal && modal.classList.contains("active")) {
+          closeMoodleInstallGuideModal();
+        }
+      }
+    });
     void checkAuthStatus();
     const setupForm = optEl("setupForm");
     setupForm == null ? void 0 : setupForm.addEventListener("submit", async (e) => {
@@ -6740,6 +6789,26 @@
     } finally {
       if (btn) btn.disabled = false;
     }
+  }
+  function openMoodleInstallGuideModal() {
+    if (!isFeatureAllowedForRole("expire_moodle_bat", currentUserRole)) {
+      showNotification("คุณไม่มีสิทธิ์ดูคู่มือติดตั้งไฟล์ Install_UTL_Moodle_Redirect.bat", "error");
+      return;
+    }
+    const modal = optEl("moodleInstallGuideModal");
+    const body = optEl("moodleInstallGuideBody");
+    if (body) {
+      body.classList.remove("is-zoomed");
+      body.scrollTop = 0;
+      body.scrollLeft = 0;
+    }
+    if (modal) modal.classList.add("active");
+  }
+  function closeMoodleInstallGuideModal() {
+    const modal = optEl("moodleInstallGuideModal");
+    const body = optEl("moodleInstallGuideBody");
+    if (body) body.classList.remove("is-zoomed");
+    if (modal) modal.classList.remove("active");
   }
   var ceModalBackStack = [];
   var ceCertListActiveCertInfo = null;

@@ -7661,6 +7661,11 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             gap: 0.75rem;
             flex-wrap: wrap;
         }
+        .expire-bat-action-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+        }
         .expire-bat-download-btn {
             display: inline-flex;
             align-items: center;
@@ -7687,6 +7692,194 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             opacity: 0.6;
             cursor: not-allowed;
             transform: none;
+        }
+        .expire-bat-guide-badge {
+            position: absolute;
+            top: -9px;
+            right: -9px;
+            width: 23px;
+            height: 23px;
+            border-radius: 50%;
+            border: 2px solid #ffffff;
+            background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+            color: #ffffff;
+            font-size: 0.84rem;
+            font-weight: 800;
+            line-height: 1;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(234, 88, 12, 0.42);
+            transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+            z-index: 2;
+        }
+        .expire-bat-guide-badge:hover {
+            background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
+            box-shadow: 0 4px 12px rgba(234, 88, 12, 0.56);
+            transform: scale(1.14);
+        }
+        .expire-bat-guide-badge:focus-visible {
+            outline: 2px solid #fb923c;
+            outline-offset: 2px;
+        }
+        .moodle-guide-modal-content {
+            width: min(1160px, 95vw);
+            max-width: 1160px;
+            max-height: 94vh;
+            padding: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            border-radius: 16px;
+            background: #0b1224;
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            box-shadow: 0 24px 64px rgba(2, 6, 23, 0.65);
+        }
+        .moodle-guide-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.8rem 1.1rem;
+            background: linear-gradient(135deg, #111b36 0%, #17254a 100%);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+            color: #f8fafc;
+        }
+        .moodle-guide-modal-title {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            min-width: 0;
+        }
+        .moodle-guide-modal-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 0.95rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 2px 10px rgba(249, 115, 22, 0.4);
+        }
+        .moodle-guide-modal-title h3 {
+            margin: 0;
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: #f8fafc;
+            line-height: 1.25;
+        }
+        .moodle-guide-modal-title p {
+            margin: 0.12rem 0 0;
+            font-size: 0.76rem;
+            color: #94a3b8;
+            line-height: 1.25;
+        }
+        .moodle-guide-modal-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-shrink: 0;
+        }
+        .moodle-guide-dl-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.42rem 0.8rem;
+            border-radius: 8px;
+            border: 1px solid rgba(251, 146, 60, 0.55);
+            background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
+            color: #ffffff;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+        }
+        .moodle-guide-dl-btn:hover {
+            filter: brightness(1.08);
+            box-shadow: 0 4px 12px rgba(234, 88, 12, 0.4);
+            transform: translateY(-1px);
+        }
+        .moodle-guide-close-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            background: rgba(255, 255, 255, 0.08);
+            color: #e2e8f0;
+            font-size: 1.35rem;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+        .moodle-guide-close-btn:hover {
+            background: rgba(239, 68, 68, 0.25);
+            color: #ffffff;
+        }
+        .moodle-guide-body {
+            padding: 0.85rem;
+            overflow: auto;
+            background: #070d1c;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex: 1 1 auto;
+        }
+        .moodle-guide-img {
+            display: block;
+            max-width: 100%;
+            max-height: calc(94vh - 118px);
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+            cursor: zoom-in;
+            transition: transform 0.2s ease;
+        }
+        .moodle-guide-body.is-zoomed {
+            align-items: flex-start;
+            justify-content: flex-start;
+        }
+        .moodle-guide-body.is-zoomed .moodle-guide-img {
+            max-width: none;
+            max-height: none;
+            width: 150%;
+            cursor: zoom-out;
+        }
+        .moodle-guide-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.6rem 1.1rem;
+            background: #0f172a;
+            border-top: 1px solid rgba(148, 163, 184, 0.18);
+            color: #94a3b8;
+            font-size: 0.76rem;
+        }
+        .moodle-guide-done-btn {
+            padding: 0.38rem 0.9rem;
+            border-radius: 8px;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            background: rgba(255, 255, 255, 0.08);
+            color: #f8fafc;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+        .moodle-guide-done-btn:hover {
+            background: rgba(255, 255, 255, 0.16);
         }
         #expire .filters,
         #employees .filters {
@@ -9216,10 +9409,13 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 <div class="card">
                     <div class="card-header">
                         <h2 class="card-title">Expiring Certifications</h2>
-                        <button type="button" id="downloadMoodleBatBtn" class="expire-bat-download-btn" style="display: none;" title="ดาวน์โหลดไฟล์ Install_UTL_Moodle_Redirect.bat สำหรับติดตั้งตัวดึงผลสอบแบบออฟไลน์ (ไม่ต้องใช้เน็ต / Tampermonkey)">
-                            <span>⬇️</span>
-                            <span>ดาวน์โหลด Install_UTL_Moodle_Redirect.bat</span>
-                        </button>
+                        <div id="expireBatActionWrap" class="expire-bat-action-wrap" style="display: none;">
+                            <button type="button" id="downloadMoodleBatBtn" class="expire-bat-download-btn" title="ดาวน์โหลดไฟล์ Install_UTL_Moodle_Redirect.bat สำหรับติดตั้งตัวดึงผลสอบแบบออฟไลน์ (ไม่ต้องใช้เน็ต / Tampermonkey)">
+                                <span>⬇️</span>
+                                <span>ดาวน์โหลด Install_UTL_Moodle_Redirect.bat</span>
+                            </button>
+                            <button type="button" id="moodleInstallGuideBtn" class="expire-bat-guide-badge" title="ดูคู่มือวิธีติดตั้ง Install_UTL_Moodle_Redirect.bat" aria-label="ดูวิธีติดตั้ง Install_UTL_Moodle_Redirect.bat">!</button>
+                        </div>
                     </div>
                     <div class="card-content">
                         <div class="filters">
@@ -10840,6 +11036,33 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 <div class="menu-perm-footer-right">
                     <button type="button" id="companyResignedDoneBtn" class="btn btn-secondary">ปิด</button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Moodle Extension Install Guide Modal -->
+    <?php $guideImgVer = @filemtime(dirname(__FILE__) . '/moodle-install-guide.webp'); if (!$guideImgVer) { $guideImgVer = 1; } ?>
+    <div id="moodleInstallGuideModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="moodleInstallGuideTitle">
+        <div class="modal-content moodle-guide-modal-content">
+            <div class="moodle-guide-modal-header">
+                <div class="moodle-guide-modal-title">
+                    <span class="moodle-guide-modal-icon" aria-hidden="true">!</span>
+                    <div>
+                        <h3 id="moodleInstallGuideTitle">วิธีติดตั้ง UTL Moodle Exam Redirect (v2.7.0)</h3>
+                        <p>ติดตั้งครั้งเดียวจบแบบลากวาง (Drag &amp; Drop) — ไม่ต้องใช้เน็ต / ไม่ต้องลง Tampermonkey</p>
+                    </div>
+                </div>
+                <div class="moodle-guide-modal-actions">
+                    <button type="button" id="moodleInstallGuideDownloadBtn" class="moodle-guide-dl-btn">⬇️ ดาวน์โหลด .bat</button>
+                    <button type="button" id="moodleInstallGuideCloseBtn" class="moodle-guide-close-btn" aria-label="Close">&times;</button>
+                </div>
+            </div>
+            <div id="moodleInstallGuideBody" class="moodle-guide-body">
+                <img id="moodleInstallGuideImg" class="moodle-guide-img" src="moodle-install-guide.webp?v=<?php echo $guideImgVer; ?>" alt="วิธีติดตั้ง UTL Moodle Exam Redirect (v2.7.0)" title="คลิกเพื่อขยาย / ย่อรูปภาพ">
+            </div>
+            <div class="moodle-guide-footer">
+                <span>💡 คลิกที่รูปภาพเพื่อขยาย / ย่อ หรือกด ESC เพื่อปิดหน้าต่าง</span>
+                <button type="button" id="moodleInstallGuideDoneBtn" class="moodle-guide-done-btn">ปิด</button>
             </div>
         </div>
     </div>
