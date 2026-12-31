@@ -416,27 +416,29 @@ main {
 .hero-wrap.is-compact .bar-track { height: 5px; }
 .hero-wrap.is-compact .sum-rule { display: none; }
 .hero-wrap.is-compact .kpi-strip {
-  padding-top: 0;
+  padding: 3px 2px;
   border-top: none;
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
-  gap: 5px;
+  gap: 6px;
   overflow-x: auto;
   scrollbar-width: none;
   flex-shrink: 0;
 }
 .hero-wrap.is-compact .kpi-strip::-webkit-scrollbar { display: none; }
 .hero-wrap.is-compact .kpi-tile {
-  padding: 5px 8px;
+  padding: 4px 9px;
+  min-height: 28px;
+  box-sizing: border-box;
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 4px;
   white-space: nowrap;
   flex-shrink: 0;
 }
 .hero-wrap.is-compact .kpi-num { font-size: 13px; line-height: 1; }
-.hero-wrap.is-compact .kpi-lbl { font-size: 10px; margin-top: 0; }
+.hero-wrap.is-compact .kpi-lbl { font-size: 10.5px; line-height: 1.15; margin-top: 0; }
 .login-err {
   display: none; padding: 8px 11px; border-radius: 8px; margin-bottom: 12px;
   font-size: 12.5px; font-weight: 600;
@@ -508,7 +510,6 @@ html.dark .bar-head .bar-lbl-dot.d-1y { color: #a78bfa; }
 }
 .kpi-tile:hover { transform: translateY(-1px); border-color: var(--border-strong); background: var(--surface-3); }
 .kpi-tile:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
-.kpi-tile.is-active { box-shadow: 0 0 0 2px currentColor; border-color: transparent; }
 .kpi-tile.k-pass.is-active { color: var(--emerald-text); background: rgba(16, 185, 129, 0.1); }
 .kpi-tile.k-fail.is-active { color: var(--rose-text); background: rgba(244, 63, 94, 0.1); }
 .kpi-tile.k-wait.is-active { color: var(--amber-text); background: rgba(245, 158, 11, 0.12); }
@@ -545,6 +546,11 @@ html.dark .kpi-tile.k-cert-1y { color: #a78bfa; }
 html.dark .kpi-tile.k-cert-1y .kpi-num { color: #a78bfa; }
 .kpi-tile.k-cert-other { border-color: rgba(107, 114, 128, 0.36); background: rgba(107, 114, 128, 0.1); color: var(--text-2); }
 .kpi-tile.k-cert-other .kpi-num { color: var(--text-2); }
+.kpi-tile.is-active,
+.kpi-tile.is-active:hover {
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
 
 /* Workspace Table Card */
 .workspace {
@@ -732,7 +738,7 @@ html.dark .cycle-bar.c-ojt .cycle-bar-title { color: #a78bfa; }
 .table-wrap::-webkit-scrollbar { width: 7px; height: 7px; }
 .table-wrap::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.42); border-radius: 999px; }
 .table-wrap::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.6); }
-table { width: 100%; border-collapse: collapse; min-width: 860px; }
+table { width: 100%; border-collapse: collapse; min-width: 980px; }
 thead th {
   position: sticky; top: 0; z-index: 3;
   background: var(--surface-2); color: var(--muted);
@@ -1202,13 +1208,13 @@ html.dark .hist-recent-tag {
       <table>
         <thead>
           <tr>
-            <th style="width:120px;">รหัสวิชา</th>
+            <th style="width:115px;">รหัสวิชา</th>
             <th>ชื่อวิชา / แบบทดสอบ</th>
-            <th style="width:158px;">หมวดหมู่ (Certify)</th>
-            <th style="width:205px;">วันที่สอบล่าสุด</th>
-            <th style="width:160px;text-align:right;">คะแนนล่าสุด</th>
-            <th style="width:148px;">สถานะ</th>
-            <th style="width:225px;text-align:right;">จัดการ</th>
+            <th style="width:136px;">หมวดหมู่ (Certify)</th>
+            <th style="width:268px;">วันที่สอบล่าสุด</th>
+            <th style="width:186px;text-align:right;">คะแนนล่าสุด</th>
+            <th style="width:138px;">สถานะ</th>
+            <th style="width:196px;text-align:right;">จัดการ</th>
           </tr>
         </thead>
         <tbody id="tbody"></tbody>
@@ -2754,9 +2760,9 @@ html.dark .hist-recent-tag {
         '<td class="mono" style="font-weight:700;font-size:12px;">' + esc(r.code) + '</td>' +
         '<td><div class="course-title-cell"><a class="course-link" href="' + esc(r.courseUrl) + '">' + esc(r.title) + '</a></div></td>' +
         '<td>' + catCellHtml + '</td>' +
-        '<td class="tnum" style="font-size:12px;color:var(--muted);">' + esc(r.displayDate) + (r.fromHistory ? '<span class="hist-recent-tag" title="อัปเดตจากประวัติการสอบภายใน 1 เดือน' + (r.historyRoundLabel ? ' (' + esc(r.historyRoundLabel) + ')' : '') + '">≤1ด.</span>' : '') + '</td>' +
-        '<td style="text-align:right;">' + scoreHtml + '</td>' +
-        '<td><span class="status-txt ' + r.status + '">' + stLabel + '</span></td>' +
+        '<td class="tnum" style="font-size:12px;color:var(--muted);white-space:nowrap;">' + esc(r.displayDate) + (r.fromHistory ? '<span class="hist-recent-tag" title="อัปเดตจากประวัติการสอบภายใน 1 เดือน' + (r.historyRoundLabel ? ' (' + esc(r.historyRoundLabel) + ')' : '') + '">≤1ด.</span>' : '') + '</td>' +
+        '<td style="text-align:right;white-space:nowrap;">' + scoreHtml + '</td>' +
+        '<td style="white-space:nowrap;"><span class="status-txt ' + r.status + '">' + stLabel + '</span></td>' +
         '<td><div class="actions">' + act + '</div></td>' +
       '</tr>';
     };
