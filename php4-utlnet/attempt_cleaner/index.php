@@ -129,7 +129,7 @@ header {
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   color: #f8fafc;
-  padding: 10px 20px;
+  padding: 8px 18px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 header::after {
@@ -140,14 +140,14 @@ header::after {
 }
 .header-inner {
   max-width: 600px; margin: 0 auto;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  display: flex; align-items: center; justify-content: center; gap: 12px;
 }
-.brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.brand { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
 .brand-mark {
-  width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; overflow: hidden;
+  width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0; overflow: hidden;
   background: linear-gradient(135deg, #e11d48 0%, #4f46e5 100%);
   border: 1px solid rgba(255, 255, 255, 0.22);
-  display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 15px;
+  display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 14px;
   text-decoration: none;
   transition: transform 0.18s var(--ease);
 }
@@ -155,17 +155,17 @@ header::after {
 .brand-mark img { width: 100%; height: 100%; object-fit: cover; display: block; background: #fff; }
 .brand-title { font-weight: 700; font-size: 14.5px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Portrait-first Centered Vertical Canvas */
+/* Portrait-first Centered Vertical Canvas (Fits Single Viewport Without Scroll) */
 main {
   flex: 1;
   width: 100%;
-  max-width: 580px;
+  max-width: 600px;
   margin: 0 auto;
-  padding: 22px 16px 40px;
+  padding: 12px 16px 16px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .toast-bar {
@@ -227,7 +227,7 @@ main {
 /* Section 1: Employee Identity & Rich Details Dossier */
 .emp-section {
   position: relative;
-  padding: 20px 22px 18px;
+  padding: 14px 18px 13px;
   background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
   border-bottom: 1px solid var(--border);
 }
@@ -235,24 +235,24 @@ main {
 .emp-hero {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 13px;
 }
 
 .emp-avatar {
   position: relative;
-  width: 72px;
-  height: 86px;
-  border-radius: 14px;
+  width: 58px;
+  height: 70px;
+  border-radius: 12px;
   overflow: hidden;
   background: linear-gradient(145deg, var(--indigo-soft) 0%, var(--surface-3) 100%);
   border: 1.5px solid var(--indigo-border);
   color: var(--indigo-text);
   font-weight: 800;
-  font-size: 24px;
+  font-size: 21px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  box-shadow: 0 8px 20px -10px rgba(15, 23, 42, 0.28);
+  box-shadow: 0 6px 16px -8px rgba(15, 23, 42, 0.28);
   transition: transform 0.2s var(--ease), border-color 0.2s var(--ease);
 }
 .emp-section.has-emp .emp-avatar {
@@ -269,106 +269,109 @@ main {
   flex: 1;
 }
 .emp-name {
-  font-size: 17.5px;
+  font-size: 16px;
   font-weight: 800;
   letter-spacing: -0.015em;
   color: var(--text);
-  line-height: 1.25;
+  line-height: 1.2;
   text-wrap: balance;
   word-break: break-word;
 }
 .emp-thainame {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-2);
-  margin-top: 2px;
+  margin-top: 1px;
 }
 .emp-meta-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
-  font-size: 12px;
+  gap: 2px 7px;
+  font-size: 11.5px;
   color: var(--muted);
-  margin-top: 5px;
+  margin-top: 3px;
 }
 .emp-meta-line b { color: var(--text); font-weight: 700; }
 .meta-sep { opacity: 0.45; }
 
 .emp-recert-line {
-  margin-top: 6px;
-  font-size: 12px;
+  margin-top: 3px;
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--text-2);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 7px;
+  gap: 2px 6px;
 }
 .emp-recert-line .st-ok { color: var(--emerald-text); font-weight: 700; }
 .emp-recert-line .st-warn { color: var(--amber-text); font-weight: 700; }
 .emp-recert-line .st-bad { color: var(--rose-text); font-weight: 700; }
 
-/* Rich Employee Specification Grid (Clean Hairline Rows, Zero Card-in-Card) */
+/* Rich Employee Specification Grid (Compact 3-Column Hairline Rows) */
 .emp-details-grid {
-  margin-top: 15px;
-  padding-top: 13px;
+  margin-top: 10px;
+  padding-top: 10px;
   border-top: 1px solid var(--hairline);
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 11px 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 14px;
   animation: fadeSlideIn 0.2s var(--ease);
 }
 .emp-detail-item {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 .emp-detail-item.is-wide {
   grid-column: 1 / -1;
 }
 .emp-detail-label {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   color: var(--muted);
+  line-height: 1.25;
 }
 .emp-detail-val {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--text);
+  line-height: 1.3;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .emp-detail-val.wrap {
   white-space: normal;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 .emp-detail-val.st-ok { color: var(--emerald-text); }
 .emp-detail-val.st-warn { color: var(--amber-text); }
 .emp-detail-val.st-bad { color: var(--rose-text); }
 .emp-detail-sub {
-  font-size: 11.5px;
+  font-size: 10.5px;
   color: var(--muted);
+  line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .emp-empty-hint {
-  margin-top: 12px;
-  padding-top: 11px;
+  margin-top: 9px;
+  padding-top: 8px;
   border-top: 1px solid var(--hairline);
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--muted);
 }
 
 /* Skeleton Loader for Employee Lookup */
 .skel-line {
   display: block;
-  height: 12px;
-  border-radius: 6px;
+  height: 11px;
+  border-radius: 5px;
   background: linear-gradient(90deg, var(--surface-3) 25%, var(--surface-2) 50%, var(--surface-3) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.2s ease-in-out infinite;
@@ -378,7 +381,7 @@ main {
   100% { background-position: -200% 0; }
 }
 @keyframes fadeSlideIn {
-  from { opacity: 0; transform: translateY(5px); }
+  from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes popPulse {
@@ -391,47 +394,47 @@ main {
 /* Section 2: Vertical 3-Step Form Flow */
 .form-section {
   position: relative;
-  padding: 20px 22px 22px;
+  padding: 14px 18px 16px;
 }
 
 .form-head {
-  margin-bottom: 18px;
+  margin-bottom: 11px;
 }
 .form-title {
   margin: 0;
-  font-size: 15.5px;
+  font-size: 14.5px;
   font-weight: 800;
   letter-spacing: -0.015em;
   color: var(--text);
   text-wrap: balance;
 }
 .form-sub {
-  margin: 4px 0 0;
-  font-size: 12px;
+  margin: 2px 0 0;
+  font-size: 11.5px;
   color: var(--muted);
-  line-height: 1.5;
+  line-height: 1.4;
 }
 
 .step-stack {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
 }
 
 .step-row {
   position: relative;
   display: grid;
-  grid-template-columns: 30px 1fr;
-  gap: 12px;
+  grid-template-columns: 26px 1fr;
+  gap: 10px;
   align-items: start;
 }
 .step-row:not(:last-child)::after {
   content: "";
   position: absolute;
-  left: 14px;
-  top: 32px;
-  bottom: -14px;
+  left: 12px;
+  top: 28px;
+  bottom: -9px;
   width: 2px;
   background: var(--border);
   transition: background 0.2s var(--ease);
@@ -441,18 +444,18 @@ main {
 }
 
 .step-node {
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   border: 1.5px solid var(--border-strong);
   background: var(--surface-2);
   color: var(--muted);
   font-family: "IBM Plex Mono", monospace;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   display: grid;
   place-items: center;
-  margin-top: 2px;
+  margin-top: 1px;
   position: relative;
   z-index: 1;
   transition: transform 0.18s var(--ease), background 0.18s var(--ease), border-color 0.18s var(--ease), color 0.18s var(--ease);
@@ -469,7 +472,7 @@ main {
   color: #ffffff;
 }
 
-.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .field-head {
   display: flex;
   align-items: center;
@@ -477,12 +480,12 @@ main {
   gap: 8px;
 }
 .field label {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--text);
 }
 .inline-link {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--indigo-text);
   text-decoration: none;
@@ -496,10 +499,10 @@ main {
   background: transparent;
   color: var(--indigo-text);
   font-family: inherit;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
-  padding: 2px 4px;
+  padding: 1px 4px;
   border-radius: 5px;
   white-space: nowrap;
   transition: background 0.15s var(--ease);
@@ -509,14 +512,14 @@ main {
 .field input[type="text"],
 .field input[type="password"] {
   width: 100%;
-  min-height: 42px;
-  padding: 9px 13px;
+  min-height: 38px;
+  padding: 7px 12px;
   border-radius: var(--radius-md);
   border: 1.5px solid var(--border-strong);
   background: var(--surface-2);
   color: var(--text);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   outline: none;
   transition: border-color 0.16s var(--ease), box-shadow 0.16s var(--ease), background 0.16s var(--ease);
@@ -525,13 +528,16 @@ main {
 .field input:focus {
   border-color: var(--indigo);
   background: var(--surface);
-  box-shadow: 0 0 0 3.5px var(--indigo-soft);
+  box-shadow: 0 0 0 3px var(--indigo-soft);
 }
 .field-hint {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--muted);
-  line-height: 1.45;
-  min-height: 17px;
+  line-height: 1.35;
+  min-height: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .field-hint.is-ok { color: var(--emerald-text); font-weight: 600; }
 .field-hint.is-warn { color: var(--amber-text); font-weight: 600; }
@@ -541,21 +547,21 @@ main {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 .initial-box {
   position: relative;
 }
 .initial-box input {
   text-align: center;
-  font-size: 18px !important;
+  font-size: 16px !important;
   font-weight: 800 !important;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  min-height: 46px !important;
+  min-height: 38px !important;
 }
 .initials-slash {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--muted);
   user-select: none;
@@ -563,37 +569,37 @@ main {
 
 /* Tactile Option Toggle Switch */
 .option-row {
-  margin-top: 18px;
-  padding-top: 15px;
+  margin-top: 12px;
+  padding-top: 10px;
   border-top: 1px solid var(--hairline);
 }
 .switch-label {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
   cursor: pointer;
   user-select: none;
 }
 .switch-copy {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 .switch-title {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--text);
 }
 .switch-desc {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--muted);
 }
 .switch-ctrl {
   position: relative;
-  width: 44px;
-  height: 25px;
+  width: 42px;
+  height: 23px;
   flex-shrink: 0;
 }
 .switch-ctrl input {
@@ -614,20 +620,20 @@ main {
 .switch-track::after {
   content: "";
   position: absolute;
-  top: 3px;
+  top: 2.5px;
   left: 3px;
-  width: 19px;
-  height: 19px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: #ffffff;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.25);
   transition: transform 0.18s var(--ease);
 }
 .switch-ctrl input:checked + .switch-track {
   background: var(--rose);
 }
 .switch-ctrl input:checked + .switch-track::after {
-  transform: translateX(19px);
+  transform: translateX(18px);
 }
 .switch-ctrl input:focus-visible + .switch-track {
   outline: 2px solid var(--indigo);
@@ -636,10 +642,10 @@ main {
 
 /* Primary Vertical Action Bar */
 .action-bar {
-  margin-top: 18px;
+  margin-top: 12px;
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 10px;
+  gap: 9px;
   align-items: stretch;
 }
 
@@ -649,15 +655,15 @@ main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: 10px 16px;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 15px;
   border-radius: var(--radius-md);
   border: 1.5px solid var(--border-strong);
   background: var(--surface-2);
   color: var(--text);
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
   text-decoration: none;
@@ -820,13 +826,25 @@ main {
     <section class="form-section" aria-label="กรอกข้อมูลเพื่อไปหน้าลบข้อสอบใน Moodle">
       <div class="form-head">
         <h1 class="form-title">ค้นหาและเปิดหน้าลบข้อสอบใน Moodle</h1>
-        <p class="form-sub">กรอกรหัสวิชาและรหัสพนักงาน ระบบจะดึงตัวอักษรชื่อ/สกุลและสแกนหาทุกหน้าใน Moodle อัตโนมัติ</p>
+        <p class="form-sub">กรอกรหัสพนักงานและรหัสวิชา ระบบจะดึงตัวอักษรชื่อ/สกุลและสแกนหาทุกหน้าอัตโนมัติ</p>
       </div>
 
       <div class="step-stack">
-        <!-- Step 1: Course Code -->
+        <!-- Step 1: Employee EN -->
         <div class="step-row" id="stepRow1">
           <div class="step-node" id="stepNode1">1</div>
+          <div class="field">
+            <div class="field-head">
+              <label for="empEnInput">รหัสพนักงาน (EN)</label>
+            </div>
+            <input type="text" id="empEnInput" class="mono" placeholder="พิมพ์ EN เช่น 435866, 346230" autocomplete="off">
+            <span class="field-hint" id="empLookupHint">พิมพ์ EN ระบบจะค้นหาข้อมูลพนักงานและดึงชื่อ/นามสกุลให้อัตโนมัติ</span>
+          </div>
+        </div>
+
+        <!-- Step 2: Course Code -->
+        <div class="step-row" id="stepRow2">
+          <div class="step-node" id="stepNode2">2</div>
           <div class="field">
             <div class="field-head">
               <label for="courseCodeInput">รหัสวิชา (Course Code)</label>
@@ -835,18 +853,6 @@ main {
             <input type="text" id="courseCodeInput" list="courseCodeList" class="mono" placeholder="เช่น AZCL1010, AZ5S1010, HB3OS020" autocomplete="off">
             <datalist id="courseCodeList"></datalist>
             <span class="field-hint" id="courseTitleHint">เลือกหรือพิมพ์รหัสวิชาที่ต้องการเข้าไปลบข้อสอบ</span>
-          </div>
-        </div>
-
-        <!-- Step 2: Employee EN -->
-        <div class="step-row" id="stepRow2">
-          <div class="step-node" id="stepNode2">2</div>
-          <div class="field">
-            <div class="field-head">
-              <label for="empEnInput">รหัสพนักงาน (EN)</label>
-            </div>
-            <input type="text" id="empEnInput" class="mono" placeholder="พิมพ์ EN เช่น 435866, 346230" autocomplete="off">
-            <span class="field-hint" id="empLookupHint">พิมพ์ EN ระบบจะค้นหาข้อมูลพนักงานและดึงชื่อ/นามสกุลให้อัตโนมัติ</span>
           </div>
         </div>
 

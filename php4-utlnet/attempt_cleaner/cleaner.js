@@ -388,8 +388,8 @@
     const enVal = String(el('empEnInput') ? el('empEnInput').value : state.ctx.en || '').trim();
     const ini = getReportInitials();
 
-    const s1Done = Boolean(codeVal);
-    const s2Done = Boolean(enVal.length >= 4 || (state.companyEmp && state.companyEmp.en));
+    const s1Done = Boolean(enVal.length >= 4 || (state.companyEmp && state.companyEmp.en));
+    const s2Done = Boolean(codeVal);
     const s3Done = Boolean(ini.first || ini.last);
 
     const setStep = (rowId, nodeId, num, done) => {
@@ -641,20 +641,18 @@
 
         if (ce.inRecertify) {
           const stCls = ce.certStatus === 'Expired' ? 'st-bad' : (ce.certStatus === 'Expiring Soon' ? 'st-warn' : 'st-ok');
-          const subParts = [];
-          if (certRecs.length > 1) {
-            subParts.push(certRecs.map((cr) => (cr.certify || '-') + (cr.expireDate ? (' (' + cr.expireDate + ')') : '')).join(' · '));
-          } else {
-            if (ce.certify) subParts.push(ce.certify);
-            if (ce.expireDate) subParts.push('หมดอายุ ' + ce.expireDate);
-            if (ce.daysLeft != null) subParts.push(ce.daysLeft < 0 ? ('เกิน ' + Math.abs(ce.daysLeft) + ' วัน') : ('เหลือ ' + ce.daysLeft + ' วัน'));
-          }
+          const certSummary = certRecs.length > 1
+            ? certRecs.map((cr) => (cr.certify || '-') + (cr.expireDate ? (' (' + cr.expireDate + ')') : '')).join(' · ')
+            : [
+                ce.certify || '',
+                ce.expireDate ? ('หมดอายุ ' + ce.expireDate) : '',
+                ce.daysLeft != null ? (ce.daysLeft < 0 ? ('เกิน ' + Math.abs(ce.daysLeft) + ' วัน') : ('เหลือ ' + ce.daysLeft + ' วัน')) : ''
+              ].filter(Boolean).join(' · ');
           fields.push({
             label: 'ใบรับรอง (Recertify)',
-            val: ce.certStatus || 'Active',
-            sub: subParts.join(' · '),
+            val: (ce.certStatus || 'Active') + (certSummary ? (' · ' + certSummary) : ''),
             cls: stCls,
-            wide: certRecs.length > 1
+            wide: true
           });
         }
 
@@ -1005,7 +1003,7 @@
     updateCourseHintAndLink('');
     renderEmployeeStripOnly();
     syncQuizReportLink();
-    if (codeEl) codeEl.focus();
+    if (enEl) enEl.focus();
     showStatus('ล้างข้อมูลเรียบร้อยแล้ว', 'info', 2200);
   }
 
@@ -1188,6 +1186,8 @@
         void lookupCompanyEmpForInitials(true).then(() => {
           if (normCode(el('courseCodeInput').value || state.activeCodeFilter) || extractQuizId(el('quizIdInput').value)) {
             triggerAutoGoMoodleDelete();
+          } else if (el('courseCodeInput')) {
+            el('courseCodeInput').focus();
           }
         });
       }
