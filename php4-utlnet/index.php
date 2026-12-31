@@ -7661,49 +7661,62 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             gap: 0.75rem;
             flex-wrap: wrap;
         }
+        .expire-header-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.55rem;
+            flex-wrap: wrap;
+        }
+        .expire-nav-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.42rem;
+            padding: 0.5rem 0.95rem;
+            border-radius: 9px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            text-decoration: none;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+        }
+        .expire-nav-btn:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.04);
+        }
+        .expire-nav-btn-exam {
+            border: 1px solid #16a34a;
+            background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(22, 163, 74, 0.28);
+        }
+        .expire-nav-btn-exam:hover {
+            box-shadow: 0 4px 12px rgba(22, 163, 74, 0.38);
+            color: #ffffff;
+        }
+        .expire-nav-btn-cleaner {
+            border: 1px solid #e11d48;
+            background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(225, 29, 72, 0.28);
+        }
+        .expire-nav-btn-cleaner:hover {
+            box-shadow: 0 4px 12px rgba(225, 29, 72, 0.38);
+            color: #ffffff;
+        }
         .expire-bat-action-wrap {
             position: relative;
             display: inline-flex;
             align-items: center;
         }
-        .expire-bat-download-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.45rem;
-            padding: 0.52rem 0.95rem;
-            border-radius: 9px;
-            border: 1px solid #fdba74;
-            background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
-            color: #c2410c;
-            font-size: 0.84rem;
-            font-weight: 700;
-            cursor: pointer;
-            white-space: nowrap;
-            box-shadow: 0 2px 6px rgba(234, 88, 12, 0.14);
-            transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
-        }
-        .expire-bat-download-btn:hover {
-            background: linear-gradient(135deg, #ffedd5 0%, #fed7aa 100%);
-            border-color: #fb923c;
-            box-shadow: 0 4px 10px rgba(234, 88, 12, 0.22);
-            transform: translateY(-1px);
-        }
-        .expire-bat-download-btn:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-            transform: none;
-        }
         .expire-bat-guide-badge {
-            position: absolute;
-            top: -9px;
-            right: -9px;
-            width: 23px;
-            height: 23px;
+            width: 34px;
+            height: 34px;
             border-radius: 50%;
             border: 2px solid #ffffff;
             background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
             color: #ffffff;
-            font-size: 0.84rem;
+            font-size: 1rem;
             font-weight: 800;
             line-height: 1;
             padding: 0;
@@ -7711,14 +7724,13 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            box-shadow: 0 2px 8px rgba(234, 88, 12, 0.42);
+            box-shadow: 0 2px 8px rgba(234, 88, 12, 0.38);
             transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
-            z-index: 2;
         }
         .expire-bat-guide-badge:hover {
             background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
-            box-shadow: 0 4px 12px rgba(234, 88, 12, 0.56);
-            transform: scale(1.14);
+            box-shadow: 0 4px 12px rgba(234, 88, 12, 0.52);
+            transform: scale(1.08);
         }
         .expire-bat-guide-badge:focus-visible {
             outline: 2px solid #fb923c;
@@ -9409,12 +9421,16 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 <div class="card">
                     <div class="card-header">
                         <h2 class="card-title">Expiring Certifications</h2>
-                        <div id="expireBatActionWrap" class="expire-bat-action-wrap" style="display: none;">
-                            <button type="button" id="downloadMoodleBatBtn" class="expire-bat-download-btn" title="ดาวน์โหลดไฟล์ Install_UTL_Moodle_Redirect.bat สำหรับติดตั้งตัวดึงผลสอบแบบออฟไลน์ (ไม่ต้องใช้เน็ต / Tampermonkey)">
-                                <span>⬇️</span>
-                                <span>ดาวน์โหลด Install_UTL_Moodle_Redirect.bat</span>
-                            </button>
-                            <button type="button" id="moodleInstallGuideBtn" class="expire-bat-guide-badge" title="ดูคู่มือวิธีติดตั้ง Install_UTL_Moodle_Redirect.bat" aria-label="ดูวิธีติดตั้ง Install_UTL_Moodle_Redirect.bat">!</button>
+                        <div class="expire-header-actions">
+                            <a id="expireEnterExamBtn" class="expire-nav-btn expire-nav-btn-exam" href="exam.php" target="_blank" rel="noopener" title="เปิดหน้า UTL e-Learning · ระบบตรวจสอบสถานะการสอบพนักงาน" style="display: none;">
+                                <span>เข้าสู่ห้องสอบ</span>
+                            </a>
+                            <a id="expireAttemptCleanerBtn" class="expire-nav-btn expire-nav-btn-cleaner" href="attempt_cleaner/index.php" target="_blank" rel="noopener" title="เปิดหน้า UTL e-Learning · ลบประวัติการสอบ (Attempt Cleaner)" style="display: none;">
+                                <span>ลบประวัติการสอบ</span>
+                            </a>
+                            <div id="expireBatActionWrap" class="expire-bat-action-wrap" style="display: none;">
+                                <button type="button" id="moodleInstallGuideBtn" class="expire-bat-guide-badge" title="ดูคู่มือวิธีติดตั้งและดาวน์โหลด Install_UTL_Moodle_Redirect.bat" aria-label="ดูวิธีติดตั้งและดาวน์โหลด Install_UTL_Moodle_Redirect.bat">!</button>
+                            </div>
                         </div>
                     </div>
                     <div class="card-content">
@@ -11048,17 +11064,17 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                 <div class="moodle-guide-modal-title">
                     <span class="moodle-guide-modal-icon" aria-hidden="true">!</span>
                     <div>
-                        <h3 id="moodleInstallGuideTitle">วิธีติดตั้ง UTL Moodle Exam Redirect (v2.7.0)</h3>
+                        <h3 id="moodleInstallGuideTitle">วิธีติดตั้ง UTL Moodle Exam Redirect</h3>
                         <p>ติดตั้งครั้งเดียวจบแบบลากวาง (Drag &amp; Drop) — ไม่ต้องใช้เน็ต / ไม่ต้องลง Tampermonkey</p>
                     </div>
                 </div>
                 <div class="moodle-guide-modal-actions">
-                    <button type="button" id="moodleInstallGuideDownloadBtn" class="moodle-guide-dl-btn">⬇️ ดาวน์โหลด .bat</button>
+                    <button type="button" id="moodleInstallGuideDownloadBtn" class="moodle-guide-dl-btn">⬇️ ดาวน์โหลด Install_UTL_Moodle_Redirect.bat</button>
                     <button type="button" id="moodleInstallGuideCloseBtn" class="moodle-guide-close-btn" aria-label="Close">&times;</button>
                 </div>
             </div>
             <div id="moodleInstallGuideBody" class="moodle-guide-body">
-                <img id="moodleInstallGuideImg" class="moodle-guide-img" src="moodle-install-guide.webp?v=<?php echo $guideImgVer; ?>" alt="วิธีติดตั้ง UTL Moodle Exam Redirect (v2.7.0)" title="คลิกเพื่อขยาย / ย่อรูปภาพ">
+                <img id="moodleInstallGuideImg" class="moodle-guide-img" src="moodle-install-guide.webp?v=<?php echo $guideImgVer; ?>" alt="วิธีติดตั้ง UTL Moodle Exam Redirect" title="คลิกเพื่อขยาย / ย่อรูปภาพ">
             </div>
             <div class="moodle-guide-footer">
                 <span>💡 คลิกที่รูปภาพเพื่อขยาย / ย่อ หรือกด ESC เพื่อปิดหน้าต่าง</span>

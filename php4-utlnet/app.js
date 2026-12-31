@@ -398,14 +398,30 @@
     document.querySelectorAll("#expire th.expire-exam-col").forEach((th) => {
       th.style.display = canSeeExpireExam ? "" : "none";
     });
+    const expireEnterExamBtn = optEl("expireEnterExamBtn");
+    if (expireEnterExamBtn) {
+      expireEnterExamBtn.style.display = canSeeExpireExam ? "inline-flex" : "none";
+    }
+    const expireAttemptCleanerBtn = optEl("expireAttemptCleanerBtn");
+    if (expireAttemptCleanerBtn) {
+      const canSeeCleaner = canSeeExpireExam && currentUserRole !== "viewer";
+      expireAttemptCleanerBtn.style.display = canSeeCleaner ? "inline-flex" : "none";
+      if (canSeeCleaner) {
+        try {
+          const cleanerAbs = new URL("attempt_cleaner/index.php", window.location.href).href;
+          expireAttemptCleanerBtn.setAttribute(
+            "href",
+            "http://th1srelearning/moodle/login/index.php#utl_cleaner_login=1&returnUrl=" + encodeURIComponent(cleanerAbs)
+          );
+        } catch (_e) {
+          expireAttemptCleanerBtn.setAttribute("href", "attempt_cleaner/index.php");
+        }
+      }
+    }
     const canSeeMoodleBat = isFeatureAllowedForRole("expire_moodle_bat", currentUserRole);
     const moodleBatWrap = optEl("expireBatActionWrap");
     if (moodleBatWrap) {
       moodleBatWrap.style.display = canSeeMoodleBat ? "inline-flex" : "none";
-    }
-    const moodleBatBtn = optEl("downloadMoodleBatBtn");
-    if (moodleBatBtn) {
-      moodleBatBtn.style.display = canSeeMoodleBat ? "inline-flex" : "none";
     }
     if (!canSeeMoodleBat) closeMoodleInstallGuideModal();
     const canSeeCompanyResigned = isFeatureAllowedForRole("company_resigned", currentUserRole);
@@ -6751,7 +6767,7 @@
       showNotification("คุณไม่มีสิทธิ์ดาวน์โหลดไฟล์ Install_UTL_Moodle_Redirect.bat", "error");
       return;
     }
-    const btn = optEl("downloadMoodleBatBtn");
+    const btn = optEl("moodleInstallGuideDownloadBtn") || optEl("downloadMoodleBatBtn");
     if (btn) btn.disabled = true;
     try {
       const mapped = mapPhp4Request("/api/expire/download-moodle-bat", { method: "GET" });
