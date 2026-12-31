@@ -1,4 +1,4 @@
-/* UTL Moodle -> Exam Dashboard Bookmarklet v2.6.0 (No Tampermonkey required) */
+/* UTL Moodle -> Exam Dashboard Bookmarklet v2.7.0 (No Tampermonkey required) */
 (function () {
   'use strict';
 
@@ -12,15 +12,18 @@
   var LAST_EN_PREFIX = 'utl_exam_last_en_';
   var LAST_USER_PREFIX = 'utl_exam_last_user_';
   var OVERVIEW_CACHE_PREFIX = 'utl_moodle_ov_v4_';
-  var FULL_CACHE_PREFIX = 'utl_moodle_full_v6_';
-  var QUIZ_MAP_CACHE_KEY = 'utl_moodle_quizmap_v6';
+  var FULL_CACHE_PREFIX = 'utl_moodle_full_v7_';
+  var QUIZ_MAP_CACHE_KEY = 'utl_moodle_quizmap_v7';
   var FETCH_TIMEOUT_MS = 18000;
   var STALE_CACHE_MS = 12 * 60 * 60 * 1000;
   var EMPTY_ATTEMPTS_TTL_MS = 2 * 60 * 1000;
   var EMPTY_QUIZ_TTL_MS = 30 * 60 * 1000;
   var MAX_HASH_LENGTH = 180000;
   var MAX_CONCURRENCY = 4;
-  var MAX_QUIZZES_PER_COURSE = 4;
+  var MAX_SIMPLE_QUIZ_CACHE = 3;
+  var MAX_DIRECT_QUIZZES_PER_COURSE = 6;
+  var MAX_GRADED_QUIZZES_PER_COURSE = 20;
+  var MAX_FALLBACK_QUIZZES_PER_COURSE = 12;
   var MAX_IDS_PER_COURSE = 3;
   var MAX_ATTEMPTS_PER_COURSE_CACHE = 4;
   var MAX_ATTEMPTS_PER_COURSE_ON_TRIM = 3;
@@ -36,8 +39,10 @@
   function cleanupLegacyCaches(uid) {
     try {
       localStorage.removeItem('utl_moodle_quizmap_v5');
+      localStorage.removeItem('utl_moodle_quizmap_v6');
       if (uid) {
         localStorage.removeItem('utl_moodle_full_v5_' + uid);
+        localStorage.removeItem('utl_moodle_full_v6_' + uid);
         localStorage.removeItem('utl_moodle_ov_v3_' + uid);
       }
     } catch (_err) {}
@@ -804,11 +809,31 @@
     try { localStorage.setItem(FULL_CACHE_PREFIX + uid, JSON.stringify(cacheObj)); } catch (_err) {}
   }
 
+  function looksLikeIndexGradeCell(txt) {
+    var s = cleanText(txt);
+    if (!s || s === '-' || !/\d/.test(s)) return false;
+    if (/(20\d{2}|25\d{2}|\d{1,2}:\d{2}|am|pm|ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(s)) {
+      return false;
+    }
+    return /^-?\d+(?:\.\d+)?(?:\s*(?:\/|out\s+of|จาก(?:คะแนนเต็ม)?|เต็ม)\s*\d+(?:\.\d+)?|\s*%)?$/i.test(s);
+  }
+
+  function findTableGradeColIdx(tbl) {
+    if (!tbl) return -1;
+    var ths = tbl.querySelectorAll('thead th, tr:first-child th');
+    for (var i = 0; i < ths.length; i++) {
+      var h = cleanText(ths[i].textContent).toLowerCase();
+      if (/(grade|mark|score|คะแนน|เกรด)/i.test(h)) return i;
+    }
+    return -1;
+  }
+
   function collectQuizLinksFromDoc(doc, courseTitle, seenIds, quizLinks, isQuizIndexPage) {
     if (!doc) return;
     var anchors = doc.querySelectorAll('a[href]');
     for (var i = 0; i < anchors.length; i++) {
-      var href = String(anchors[i].getAttribute('href') || '').trim();
+      var a = anchors[i];
+      var href = String(a.getAttribute('href') || '').trim();
       if (!href) continue;
       var m = null;
       if (/mod\/quiz\/view\.php/i.test(href)) {
@@ -818,12 +843,65 @@
       }
       if (!m || seenIds[m[1]]) continue;
       seenIds[m[1]] = true;
+
+      var hasGrade = false;
+      if (isQuizIndexPage && a.closest) {
+        var tr = a.closest('tr');
+        var tbl = a.closest('table');
+        if (tr) {
+          var cells = Array.prototype.slice.call(tr.querySelectorAll('td, th'));
+          var gIdx = findTableGradeColIdx(tbl);
+          if (gIdx >= 0 && cells[gIdx]) {
+            if (looksLikeIndexGradeCell(cells[gIdx].textContent)) hasGrade = true;
+          } else {
+            var linkCell = a.closest('td, th');
+            var linkCellIdx = linkCell ? cells.indexOf(linkCell) : 0;
+            for (var ci = cells.length - 1; ci > linkCellIdx; ci--) {
+              if (looksLikeIndexGradeCell(cells[ci].textContent)) {
+                hasGrade = true;
+                break;
+              }
+            }
+          }
+        }
+      }
+
       quizLinks.push({
         id: m[1],
         url: MOODLE_BASE + '/mod/quiz/view.php?id=' + m[1],
-        title: cleanText(anchors[i].textContent) || courseTitle
+        title: cleanText(a.textContent) || courseTitle,
+        hasGrade: hasGrade
       });
     }
+  }
+
+  function extractGradedQuizLinksFromUserGradeDoc(doc, courseTitle) {
+    var out = [];
+    if (!doc) return out;
+    var seen = {};
+    var rows = doc.querySelectorAll('table.user-grade tbody tr, table.generaltable tbody tr');
+    for (var i = 0; i < rows.length; i++) {
+      var tr = rows[i];
+      var gradeCell = tr.querySelector('td.column-grade');
+      var pctCell = tr.querySelector('td.column-percentage');
+      var gradeTxt = cleanText(gradeCell ? gradeCell.textContent : '');
+      var pctTxt = cleanText(pctCell ? pctCell.textContent : '');
+      var hasScore = (gradeTxt && gradeTxt !== '-' && /\d/.test(gradeTxt)) || (pctTxt && pctTxt !== '-' && /\d/.test(pctTxt));
+      if (!hasScore) continue;
+      var a = tr.querySelector('a[href*="mod/quiz/view.php"]');
+      if (!a) continue;
+      var href = String(a.getAttribute('href') || '').trim();
+      var m = href.match(/[?&]id=(\d+)/);
+      if (!m || seen[m[1]]) continue;
+      seen[m[1]] = true;
+      out.push({
+        id: m[1],
+        url: MOODLE_BASE + '/mod/quiz/view.php?id=' + m[1],
+        title: cleanText(a.textContent) || courseTitle,
+        hasGrade: true
+      });
+    }
+    return out;
   }
 
   function fetchSingleCourseIdExams(courseCode, courseTitle, courseId, overviewGrades, quizMapCache) {
@@ -837,18 +915,20 @@
     var hadError = false;
     var quizIdxOk = false;
     var courseViewOk = false;
+    var cachedUserGradeDoc = null;
 
-    if (cachedEntry && Array.isArray(cachedEntry.q)) {
+    if (cachedEntry && !cachedEntry.multi && Array.isArray(cachedEntry.q)) {
       if (cachedEntry.q.length === 0) {
         if (now - (cachedEntry.t || 0) < EMPTY_QUIZ_TTL_MS) {
           usedCache = true;
         }
-      } else {
+      } else if (cachedEntry.q.length <= MAX_SIMPLE_QUIZ_CACHE) {
         quizLinks = cachedEntry.q.map(function (item) {
           return {
             id: String(item.id),
             url: MOODLE_BASE + '/mod/quiz/view.php?id=' + item.id,
-            title: item.title || courseTitle
+            title: item.title || courseTitle,
+            hasGrade: false
           };
         });
         usedCache = true;
@@ -876,10 +956,12 @@
           });
         }).then(function () {
           if (qMap) {
-            if (quizLinks.length > 0) {
+            if (quizLinks.length > MAX_SIMPLE_QUIZ_CACHE) {
+              qMap[courseId] = { t: now, multi: true };
+            } else if (quizLinks.length > 0) {
               qMap[courseId] = {
                 t: now,
-                q: quizLinks.slice(0, MAX_QUIZZES_PER_COURSE).map(function (q) { return { id: q.id, title: q.title }; })
+                q: quizLinks.map(function (q) { return { id: q.id, title: q.title }; })
               };
             } else if (quizIdxOk && courseViewOk) {
               qMap[courseId] = { t: now, q: [] };
@@ -888,40 +970,67 @@
         });
 
     return loadQuizLinks.then(function () {
-      var limited = quizLinks.slice(0, MAX_QUIZZES_PER_COURSE);
-      var anyLoaded = false;
-      var chain = Promise.resolve();
-      for (var i = 0; i < limited.length; i++) {
-        (function (qItem) {
-          chain = chain.then(function () {
-            return fetchDocResult(qItem.url).then(function (qRes) {
-              if (!qRes || !qRes.ok || !qRes.doc) {
-                hadError = true;
-                return;
-              }
-              anyLoaded = true;
-              var atts = parseQuizAttemptsFromDoc(qRes.doc, courseCode, qItem.title);
-              for (var k = 0; k < atts.length; k++) results.push(atts[k]);
-            });
-          });
-        })(limited[i]);
-      }
-      return chain.then(function () {
-        if (limited.length > 0 && usedCache && !anyLoaded && qMap) {
-          delete qMap[courseId];
-          hadError = true;
-        }
-        var ov = overviewGrades[normCode(courseCode)];
-        if (results.length === 0 && (limited.length === 0 || ov)) {
-          return fetchDocResult(MOODLE_BASE + '/grade/report/user/index.php?id=' + encodeURIComponent(courseId)).then(function (ugRes) {
+      var resolveToVisit;
+      if (quizLinks.length <= MAX_DIRECT_QUIZZES_PER_COURSE) {
+        var gSmall = quizLinks.filter(function (q) { return q.hasGrade; });
+        var rSmall = quizLinks.filter(function (q) { return !q.hasGrade; });
+        resolveToVisit = Promise.resolve(gSmall.concat(rSmall));
+      } else {
+        var gBig = quizLinks.filter(function (q) { return q.hasGrade; });
+        if (gBig.length > 0) {
+          resolveToVisit = Promise.resolve(gBig.slice(0, MAX_GRADED_QUIZZES_PER_COURSE));
+        } else {
+          resolveToVisit = fetchDocResult(MOODLE_BASE + '/grade/report/user/index.php?id=' + encodeURIComponent(courseId)).then(function (ugRes) {
             if (ugRes && ugRes.ok && ugRes.doc) {
-              var gItems = parseUserGradeReportFromDoc(ugRes.doc, courseCode, courseTitle);
-              for (var g = 0; g < gItems.length; g++) results.push(gItems[g]);
+              cachedUserGradeDoc = ugRes.doc;
+              var gradedFromReport = extractGradedQuizLinksFromUserGradeDoc(ugRes.doc, courseTitle);
+              if (gradedFromReport.length > 0) return gradedFromReport.slice(0, MAX_GRADED_QUIZZES_PER_COURSE);
             }
-            return { exams: results, ok: !hadError };
+            return quizLinks.slice(0, MAX_FALLBACK_QUIZZES_PER_COURSE);
           });
         }
-        return { exams: results, ok: !hadError };
+      }
+
+      return resolveToVisit.then(function (toVisit) {
+        var anyLoaded = false;
+        var chain = Promise.resolve();
+        for (var i = 0; i < toVisit.length; i++) {
+          (function (qItem) {
+            chain = chain.then(function () {
+              return fetchDocResult(qItem.url).then(function (qRes) {
+                if (!qRes || !qRes.ok || !qRes.doc) {
+                  hadError = true;
+                  return;
+                }
+                anyLoaded = true;
+                var atts = parseQuizAttemptsFromDoc(qRes.doc, courseCode, qItem.title);
+                for (var k = 0; k < atts.length; k++) results.push(atts[k]);
+              });
+            });
+          })(toVisit[i]);
+        }
+        return chain.then(function () {
+          if (toVisit.length > 0 && usedCache && !anyLoaded && qMap) {
+            delete qMap[courseId];
+            hadError = true;
+          }
+          var ov = overviewGrades[normCode(courseCode)];
+          if (results.length === 0 && (toVisit.length === 0 || quizLinks.length > MAX_DIRECT_QUIZZES_PER_COURSE || ov)) {
+            var getUgDoc = cachedUserGradeDoc
+              ? Promise.resolve(cachedUserGradeDoc)
+              : fetchDocResult(MOODLE_BASE + '/grade/report/user/index.php?id=' + encodeURIComponent(courseId)).then(function (ugRes) {
+                  return (ugRes && ugRes.ok && ugRes.doc) ? ugRes.doc : null;
+                });
+            return getUgDoc.then(function (ugDoc) {
+              if (ugDoc) {
+                var gItems = parseUserGradeReportFromDoc(ugDoc, courseCode, courseTitle);
+                for (var g = 0; g < gItems.length; g++) results.push(gItems[g]);
+              }
+              return { exams: results, ok: !hadError };
+            });
+          }
+          return { exams: results, ok: !hadError };
+        });
       });
     });
   }
@@ -1049,13 +1158,25 @@
     if (!resolvedUser && info.uid) resolvedUser = sessionStorage.getItem(LAST_USER_PREFIX + info.uid) || '';
   } catch (_err) {}
 
-  // Fast path if clicked directly on quiz review.php page
+  // Fast path if clicked directly on quiz review.php or view.php page
   var directReview = /\/mod\/quiz\/review\.php$/i.test(location.pathname || '') ? parseReviewPageAttempt(document) : null;
   if (directReview) {
     overlay.update('อ่านคะแนนจากหน้าสรุปผลสอบแล้ว กำลังกลับไปหน้า UTL e-Learning...', 100);
     location.replace(buildDestinationUrl(info.uid, savedEn, resolvedUser, [directReview.course], [directReview.exam]));
     done();
     return;
+  }
+  if (/\/mod\/quiz\/view\.php$/i.test(location.pathname || '')) {
+    var curCourse = findCurrentCourseInfo();
+    if (curCourse && curCourse.code && curCourse.code.indexOf('COURSE-') !== 0) {
+      var curViewAtts = parseQuizAttemptsFromDoc(document, curCourse.code, curCourse.title);
+      if (curViewAtts.length > 0) {
+        overlay.update('อ่านคะแนนจากหน้าแบบทดสอบแล้ว กำลังกลับไปหน้า UTL e-Learning...', 100);
+        location.replace(buildDestinationUrl(info.uid, savedEn, resolvedUser, [curCourse], curViewAtts));
+        done();
+        return;
+      }
+    }
   }
 
   overlay.update('กำลังดึงรายวิชาที่ลงทะเบียนจาก Moodle...', 20);

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         UTL Moodle Login -> Exam Dashboard Redirect
 // @namespace    http://utlnet/
-// @version      2.6.0
-// @description  ดึงผลสอบครบทุกวิชา (แก้ลิงก์ view.php บนหน้า quiz index + กันแคชว่างค้าง + รองรับ SCORM/คะแนนสูงสุด + ทนต่อเซสชันช้า)
+// @version      2.7.0
+// @description  ดึงผลสอบครบทุกวิชา รองรับคอร์สที่มีหลายแบบทดสอบ (เช่น 15-50 ห้องสอบต่อวิชา) + อ่านคะแนนตรงจากหน้า quiz view ทันที
 // @match        http://th1srelearning/moodle/*
 // @run-at       document-idle
 // @grant        none
@@ -27,15 +27,18 @@
   const LAST_USER_PREFIX = 'utl_exam_last_user_';
   const OVERVIEW_CACHE_PREFIX = 'utl_moodle_ov_v4_';
   const SYNCED_UID_PREFIX = 'utl_moodle_synced_v4_';
-  const FULL_CACHE_PREFIX = 'utl_moodle_full_v6_';
-  const QUIZ_MAP_CACHE_KEY = 'utl_moodle_quizmap_v6';
+  const FULL_CACHE_PREFIX = 'utl_moodle_full_v7_';
+  const QUIZ_MAP_CACHE_KEY = 'utl_moodle_quizmap_v7';
   const FETCH_TIMEOUT_MS = 18000;
   const STALE_CACHE_MS = 12 * 60 * 60 * 1000;
   const EMPTY_ATTEMPTS_TTL_MS = 2 * 60 * 1000;
   const EMPTY_QUIZ_TTL_MS = 30 * 60 * 1000;
   const MAX_HASH_LENGTH = 180000;
   const MAX_CONCURRENCY = 4;
-  const MAX_QUIZZES_PER_COURSE = 4;
+  const MAX_SIMPLE_QUIZ_CACHE = 3;
+  const MAX_DIRECT_QUIZZES_PER_COURSE = 6;
+  const MAX_GRADED_QUIZZES_PER_COURSE = 20;
+  const MAX_FALLBACK_QUIZZES_PER_COURSE = 12;
   const MAX_IDS_PER_COURSE = 3;
   const MAX_ATTEMPTS_PER_COURSE_CACHE = 4;
   const MAX_ATTEMPTS_PER_COURSE_ON_TRIM = 3;
@@ -50,8 +53,10 @@
   function cleanupLegacyCaches(uid) {
     try {
       localStorage.removeItem('utl_moodle_quizmap_v5');
+      localStorage.removeItem('utl_moodle_quizmap_v6');
       if (uid) {
         localStorage.removeItem('utl_moodle_full_v5_' + uid);
+        localStorage.removeItem('utl_moodle_full_v6_' + uid);
         localStorage.removeItem('utl_moodle_ov_v3_' + uid);
       }
     } catch (_err) {}
@@ -728,8 +733,32 @@
     } catch (_err) {}
   }
 
+  function looksLikeIndexGradeCell(txt) {
+    const s = cleanText(txt);
+    if (!s || s === '-' || !/\d/.test(s)) return false;
+    // กันคอลัมน์วันที่/เวลา เช่น "31 December 2026, 7:38AM"
+    if (/(20\d{2}|25\d{2}|\d{1,2}:\d{2}|am|pm|ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(s)) {
+      return false;
+    }
+    return /^-?\d+(?:\.\d+)?(?:\s*(?:\/|out\s+of|จาก(?:คะแนนเต็ม)?|เต็ม)\s*\d+(?:\.\d+)?|\s*%)?$/i.test(s);
+  }
+
   function collectQuizLinksFromDoc(doc, courseTitle, seenQuizIds, quizLinks, isQuizIndexPage) {
     if (!doc) return;
+    // ถ้าเป็นหน้า mod/quiz/index.php ให้ตรวจคอลัมน์ Grade ของตารางเพื่อรู้ทันทีว่าห้องไหนที่พนักงานคนนี้สอบไปแล้ว
+    const tableGradeColMap = new WeakMap();
+    if (isQuizIndexPage) {
+      doc.querySelectorAll('table').forEach((tbl) => {
+        const ths = Array.from(tbl.querySelectorAll('thead th, tr:first-child th'));
+        let gIdx = -1;
+        ths.forEach((th, i) => {
+          const h = cleanText(th.textContent).toLowerCase();
+          if (gIdx === -1 && /(grade|mark|score|คะแนน|เกรด)/i.test(h)) gIdx = i;
+        });
+        tableGradeColMap.set(tbl, gIdx);
+      });
+    }
+
     const anchors = doc.querySelectorAll('a[href]');
     anchors.forEach((a) => {
       const href = String(a.getAttribute('href') || '').trim();
@@ -743,12 +772,64 @@
       }
       if (!m || seenQuizIds.has(m[1])) return;
       seenQuizIds.add(m[1]);
+
+      let hasGrade = false;
+      if (isQuizIndexPage && a.closest) {
+        const tr = a.closest('tr');
+        const tbl = a.closest('table');
+        if (tr) {
+          const cells = Array.from(tr.querySelectorAll('td, th'));
+          const gIdx = tbl && tableGradeColMap.has(tbl) ? tableGradeColMap.get(tbl) : -1;
+          if (gIdx >= 0 && cells[gIdx]) {
+            if (looksLikeIndexGradeCell(cells[gIdx].textContent)) hasGrade = true;
+          } else {
+            const linkCell = a.closest('td, th');
+            const linkCellIdx = linkCell ? cells.indexOf(linkCell) : 0;
+            for (let ci = cells.length - 1; ci > linkCellIdx; ci--) {
+              if (looksLikeIndexGradeCell(cells[ci].textContent)) {
+                hasGrade = true;
+                break;
+              }
+            }
+          }
+        }
+      }
+
       quizLinks.push({
         id: m[1],
         url: MOODLE_BASE + '/mod/quiz/view.php?id=' + m[1],
         title: cleanText(a.textContent) || courseTitle,
+        hasGrade,
       });
     });
+  }
+
+  function extractGradedQuizLinksFromUserGradeDoc(doc, courseTitle) {
+    const out = [];
+    if (!doc) return out;
+    const seen = new Set();
+    const rows = doc.querySelectorAll('table.user-grade tbody tr, table.generaltable tbody tr');
+    rows.forEach((tr) => {
+      const gradeCell = tr.querySelector('td.column-grade');
+      const pctCell = tr.querySelector('td.column-percentage');
+      const gradeTxt = cleanText(gradeCell ? gradeCell.textContent : '');
+      const pctTxt = cleanText(pctCell ? pctCell.textContent : '');
+      const hasScore = (gradeTxt && gradeTxt !== '-' && /\d/.test(gradeTxt)) || (pctTxt && pctTxt !== '-' && /\d/.test(pctTxt));
+      if (!hasScore) return;
+      const a = tr.querySelector('a[href*="mod/quiz/view.php"]');
+      if (!a) return;
+      const href = String(a.getAttribute('href') || '').trim();
+      const m = href.match(/[?&]id=(\d+)/);
+      if (!m || seen.has(m[1])) return;
+      seen.add(m[1]);
+      out.push({
+        id: m[1],
+        url: MOODLE_BASE + '/mod/quiz/view.php?id=' + m[1],
+        title: cleanText(a.textContent) || courseTitle,
+        hasGrade: true,
+      });
+    });
+    return out;
   }
 
   async function fetchSingleCourseIdExams(courseCode, courseTitle, courseId, overviewGrades, quizMapCache, forceFresh) {
@@ -760,17 +841,20 @@
     const now = Date.now();
     let usedCache = false;
     let hadError = false;
+    let cachedUserGradeDoc = null;
 
-    if (cachedEntry && Array.isArray(cachedEntry.q)) {
+    // ใช้ quizMapCache เฉพาะคอร์สทั่วไปที่มี 1-3 ห้องสอบเท่านั้น (คอร์สที่มีหลายห้องสอบ เช่น 15-50 ห้อง ต้องดูรายชื่อคะแนนเฉพาะคนจาก mod/quiz/index.php)
+    if (cachedEntry && !cachedEntry.multi && Array.isArray(cachedEntry.q)) {
       if (cachedEntry.q.length === 0) {
         if (now - (cachedEntry.t || 0) < EMPTY_QUIZ_TTL_MS) {
           usedCache = true;
         }
-      } else {
+      } else if (cachedEntry.q.length <= MAX_SIMPLE_QUIZ_CACHE) {
         quizLinks = cachedEntry.q.map((item) => ({
           id: String(item.id),
           url: MOODLE_BASE + '/mod/quiz/view.php?id=' + item.id,
           title: item.title || courseTitle,
+          hasGrade: false,
         }));
         usedCache = true;
       }
@@ -796,12 +880,14 @@
         }
       }
 
-      // แคชเฉพาะเมื่อเจอ quiz จริง หรือทั้งสองหน้าโหลดสำเร็จจริงโดยไม่มีข้อผิดพลาด (ห้ามแคชว่างตอน timeout!)
+      // แคชเฉพาะคอร์สขนาดเล็ก (1-3 ห้อง), คอร์สหลายห้องทำเครื่องหมาย multi=true เพื่อไม่ให้ตัดห้องสอบ #5 เป็นต้นไปทิ้ง
       if (qMap) {
-        if (quizLinks.length > 0) {
+        if (quizLinks.length > MAX_SIMPLE_QUIZ_CACHE) {
+          qMap[courseId] = { t: now, multi: true };
+        } else if (quizLinks.length > 0) {
           qMap[courseId] = {
             t: now,
-            q: quizLinks.slice(0, MAX_QUIZZES_PER_COURSE).map((q) => ({ id: q.id, title: q.title })),
+            q: quizLinks.map((q) => ({ id: q.id, title: q.title })),
           };
         } else if (quizIndexRes.ok && courseRes && courseRes.ok) {
           qMap[courseId] = { t: now, q: [] };
@@ -809,18 +895,46 @@
       }
     }
 
-    const limited = quizLinks.slice(0, MAX_QUIZZES_PER_COURSE);
-    if (limited.length > 0) {
+    // เลือกห้องสอบที่จะเข้าไปดึงประวัติอย่างฉลาด:
+    // 1) ถ้ามีไม่เกิน 6 ห้อง: ดึงครบทุกห้อง (เอาห้องที่มีคะแนนขึ้นก่อน)
+    // 2) ถ้ามีมากกว่า 6 ห้อง (เช่น LZST1010 ที่มี 15-40 ห้องแยกตามไลน์/ลูกค้า):
+    //    - ดึงเฉพาะห้องที่มีคะแนนในตาราง mod/quiz/index.php ทุกห้อง (สูงสุด 20 ห้อง ไม่ตัดทิ้งที่ 4!)
+    //    - ถ้าตาราง mod/quiz/index.php ไม่มีคะแนน ให้ดูจาก grade/report/user/index.php (1 request) เพื่อชี้เป้าลิงก์ห้องสอบที่มีคะแนนจริง!
+    let toVisit = [];
+    if (quizLinks.length <= MAX_DIRECT_QUIZZES_PER_COURSE) {
+      const graded = quizLinks.filter((q) => q.hasGrade);
+      const rest = quizLinks.filter((q) => !q.hasGrade);
+      toVisit = graded.concat(rest);
+    } else {
+      const graded = quizLinks.filter((q) => q.hasGrade);
+      if (graded.length > 0) {
+        toVisit = graded.slice(0, MAX_GRADED_QUIZZES_PER_COURSE);
+      } else {
+        const ugRes = await fetchDocResult(MOODLE_BASE + '/grade/report/user/index.php?id=' + encodeURIComponent(courseId));
+        if (ugRes.ok && ugRes.doc) {
+          cachedUserGradeDoc = ugRes.doc;
+          const gradedFromReport = extractGradedQuizLinksFromUserGradeDoc(ugRes.doc, courseTitle);
+          if (gradedFromReport.length > 0) {
+            toVisit = gradedFromReport.slice(0, MAX_GRADED_QUIZZES_PER_COURSE);
+          }
+        }
+        if (toVisit.length === 0) {
+          toVisit = quizLinks.slice(0, MAX_FALLBACK_QUIZZES_PER_COURSE);
+        }
+      }
+    }
+
+    if (toVisit.length > 0) {
       // ดึงหน้า quiz ทีละห้องภายในคอร์ส (ไม่ซ้อน concurrency เพิ่ม ลด PHP session lock บน Moodle)
       let anyLoaded = false;
-      for (let idx = 0; idx < limited.length; idx++) {
-        const qRes = await fetchDocResult(limited[idx].url);
+      for (let idx = 0; idx < toVisit.length; idx++) {
+        const qRes = await fetchDocResult(toVisit[idx].url);
         if (!qRes.ok || !qRes.doc) {
           hadError = true;
           continue;
         }
         anyLoaded = true;
-        const attempts = parseQuizAttemptsFromDoc(qRes.doc, courseCode, limited[idx].title);
+        const attempts = parseQuizAttemptsFromDoc(qRes.doc, courseCode, toVisit[idx].title);
         attempts.forEach((att) => results.push(att));
       }
       // ถ้าใช้ cache quizMap แล้วโหลดไม่ติดเลย ลองเคลียร์ cache และดึงใหม่ 1 รอบเผื่อรหัส quiz เปลี่ยน
@@ -830,12 +944,16 @@
       }
     }
 
-    // Fallback: ถ้ายังไม่พบผลสอบจาก mod/quiz แต่คอร์สนี้ไม่มี quiz (เช่น SCORM/H5P) หรือมีคะแนนใน overview ให้ดึงจาก grade/report/user/index.php
+    // Fallback: ถ้ายังไม่พบผลสอบจาก mod/quiz แต่คอร์สนี้ไม่มี quiz (เช่น SCORM/H5P) หรือมีหลายห้อง/มีคะแนนใน overview ให้ดึงจาก grade/report/user/index.php
     const ov = overviewGrades.get(normCode(courseCode));
-    if (results.length === 0 && (limited.length === 0 || ov)) {
-      const userGradeRes = await fetchDocResult(MOODLE_BASE + '/grade/report/user/index.php?id=' + encodeURIComponent(courseId));
-      if (userGradeRes.ok && userGradeRes.doc) {
-        const gItems = parseUserGradeReportFromDoc(userGradeRes.doc, courseCode, courseTitle);
+    if (results.length === 0 && (toVisit.length === 0 || quizLinks.length > MAX_DIRECT_QUIZZES_PER_COURSE || ov)) {
+      let ugDoc = cachedUserGradeDoc;
+      if (!ugDoc) {
+        const userGradeRes = await fetchDocResult(MOODLE_BASE + '/grade/report/user/index.php?id=' + encodeURIComponent(courseId));
+        if (userGradeRes.ok && userGradeRes.doc) ugDoc = userGradeRes.doc;
+      }
+      if (ugDoc) {
+        const gItems = parseUserGradeReportFromDoc(ugDoc, courseCode, courseTitle);
         gItems.forEach((gi) => results.push(gi));
       }
     }
@@ -1182,7 +1300,7 @@
         courseInfo = { code: 'COURSE-' + priorityCourseId, title: '', id: priorityCourseId };
       }
 
-      // 1) อ่านผลสอบสดจากหน้า review.php ทันที (0 request เพิ่ม = เร็วมาก!)
+      // 1a) อ่านผลสอบสดจากหน้า review.php ทันที (0 request เพิ่ม = เร็วมาก!)
       const direct = parseReviewPageAttempt(document, courseInfo);
       if (direct) {
         try {
@@ -1203,7 +1321,33 @@
         return;
       }
 
-      // 2) ถ้าไม่มีตารางคะแนนบนหน้าปัจจุบัน (เช่น Moodle ปิด review แล้วเด้งไป view.php) ดึงเฉพาะวิชาเดียว (1–2 request เท่านั้น!)
+      // 1b) อ่านผลสอบสดจากหน้า mod/quiz/view.php ทันที (จับได้แม้คอร์สจะมี 20+ ห้องสอบ และไม่ต้องยิง request เพิ่ม!)
+      if (/\/mod\/quiz\/view\.php$/i.test(path) && courseInfo && courseInfo.code && !courseInfo.code.startsWith('COURSE-')) {
+        const viewAttempts = parseQuizAttemptsFromDoc(document, courseInfo.code, courseInfo.title);
+        if (viewAttempts.length > 0) {
+          try {
+            if (info.uid && hintEn) sessionStorage.setItem(LAST_EN_PREFIX + info.uid, hintEn);
+            if (info.uid && (info.user || hintUser)) sessionStorage.setItem(LAST_USER_PREFIX + info.uid, info.user || hintUser);
+            if (info.uid) {
+              const fc = loadFullCache(info.uid);
+              const cKey = normCode(courseInfo.code);
+              const prevList = Array.isArray(fc.attempts[cKey]) ? fc.attempts[cKey] : [];
+              fc.attempts[cKey] = viewAttempts
+                .concat(prevList)
+                .sort((a, b) => parseAttemptDateTs(b.date) - parseAttemptDateTs(a.date))
+                .slice(0, MAX_ATTEMPTS_PER_COURSE_CACHE);
+              fc.checkedAt[cKey] = Date.now();
+              saveFullCache(info.uid, fc);
+            }
+          } catch (_err) {}
+          overlay.update('เสร็จเรียบร้อย! กำลังกลับไปหน้า UTL e-Learning...', 100);
+          const dest = buildDestinationUrl(info.uid, hintEn, info.user || hintUser, [courseInfo], viewAttempts);
+          location.replace(dest);
+          return;
+        }
+      }
+
+      // 2) ถ้าไม่มีตารางคะแนนบนหน้าปัจจุบัน ดึงเฉพาะวิชาเดียว (รองรับคอร์สหลายห้องสอบแล้ว)
       if (courseInfo && courseInfo.id && !courseInfo.code.startsWith('COURSE-')) {
         overlay.update('กำลังอัปเดตคะแนนของวิชา ' + courseInfo.code + '...', 75);
         const emptyOv = new Map();
