@@ -1,8 +1,19 @@
 @echo off
 setlocal EnableExtensions
-title UTL Moodle Exam Redirect - Offline Installer (No Tampermonkey Needed)
+title UTL Moodle Exam Redirect - Offline Installer (Drag and Drop)
 
-set "EXT_DIR=%LOCALAPPDATA%\UTL-Moodle-Extension"
+set "HAS_PS=0"
+where powershell >nul 2>&1
+if %errorlevel%==0 set "HAS_PS=1"
+
+set "DOCS_DIR="
+if "%HAS_PS%"=="1" powershell -NoProfile -ExecutionPolicy Bypass -Command "[Environment]::GetFolderPath('MyDocuments')" > "%TEMP%\utl_docs.tmp" 2>nul
+if exist "%TEMP%\utl_docs.tmp" set /p "DOCS_DIR=" < "%TEMP%\utl_docs.tmp"
+if exist "%TEMP%\utl_docs.tmp" del /q "%TEMP%\utl_docs.tmp" >nul 2>&1
+if not defined DOCS_DIR set "DOCS_DIR=%USERPROFILE%\Documents"
+
+set "EXT_DIR=%DOCS_DIR%\UTL-Moodle-Extension"
+set "LEGACY_DIR=%LOCALAPPDATA%\UTL-Moodle-Extension"
 set "TMP_MANIFEST_B64=%TEMP%\utl_moodle_manifest.b64"
 set "TMP_CONTENT_B64=%TEMP%\utl_moodle_content.b64"
 set "EXPECTED_BYTES=74676"
@@ -13,8 +24,10 @@ echo   Version 2.7.0  (No Internet / No Tampermonkey Required)
 echo ======================================================================
 echo.
 
+if not exist "%EXT_DIR%" mkdir "%EXT_DIR%" >nul 2>&1
 if not exist "%EXT_DIR%" (
-    mkdir "%EXT_DIR%" >nul 2>&1
+    set "EXT_DIR=%USERPROFILE%\UTL-Moodle-Extension"
+    mkdir "%USERPROFILE%\UTL-Moodle-Extension" >nul 2>&1
 )
 if not exist "%EXT_DIR%" (
     echo [ERROR] Cannot create folder: %EXT_DIR%
@@ -22,7 +35,7 @@ if not exist "%EXT_DIR%" (
     exit /b 1
 )
 
-echo [1/5] Writing extension files...
+echo [1/4] Writing extension files...
 > "%TMP_MANIFEST_B64%" (
 echo ewogICJtYW5pZmVzdF92ZXJzaW9uIjogMywKICAibmFtZSI6ICJVVEwgTW9vZGxlIEV4YW0gUmVk
 echo aXJlY3QiLAogICJ2ZXJzaW9uIjogIjIuNy4wIiwKICAiZGVzY3JpcHRpb24iOiAiQXV0by1jb2xs
@@ -1349,10 +1362,7 @@ echo fSkoKTsK
 )
 
 set "DECODE_OK=0"
-set "HAS_PS=0"
-where powershell >nul 2>&1
-if %errorlevel%==0 (
-    set "HAS_PS=1"
+if "%HAS_PS%"=="1" (
     powershell -NoProfile -ExecutionPolicy Bypass -Command "$m=[IO.File]::ReadAllText($env:TMP_MANIFEST_B64)-replace'\s','';[IO.File]::WriteAllBytes((Join-Path $env:EXT_DIR 'manifest.json'),[Convert]::FromBase64String($m));$c=[IO.File]::ReadAllText($env:TMP_CONTENT_B64)-replace'\s','';[IO.File]::WriteAllBytes((Join-Path $env:EXT_DIR 'content.js'),[Convert]::FromBase64String($c))" >nul 2>&1
     if exist "%EXT_DIR%\content.js" if exist "%EXT_DIR%\manifest.json" set "DECODE_OK=1"
 )
@@ -1381,63 +1391,79 @@ for %%F in ("%EXT_DIR%\content.js") do set "ACTUAL_BYTES=%%~zF"
 if not "%ACTUAL_BYTES%"=="%EXPECTED_BYTES%" (
     echo [WARNING] Size mismatch: got %ACTUAL_BYTES% bytes, expected %EXPECTED_BYTES% bytes.
 ) else (
-    echo [OK] Verified content.js (%ACTUAL_BYTES% bytes).
+    echo [OK] Verified content.js - %ACTUAL_BYTES% bytes.
+)
+
+if /I not "%EXT_DIR%"=="%LEGACY_DIR%" if exist "%LEGACY_DIR%\manifest.json" (
+    copy /y "%EXT_DIR%\manifest.json" "%LEGACY_DIR%\manifest.json" >nul 2>&1
+    copy /y "%EXT_DIR%\content.js" "%LEGACY_DIR%\content.js" >nul 2>&1
+    echo [OK] Synced existing legacy folder: %LEGACY_DIR%
 )
 
 echo.
-echo [2/5] Copying extension folder path to Clipboard...
+echo [2/4] Copying folder path to Clipboard (backup for Load unpacked)...
 <nul set /p="%EXT_DIR%"| clip >nul 2>&1
 echo       Folder: %EXT_DIR%
 
 echo.
-echo [3/5] Creating quick-access shortcut on Desktop...
-if "%HAS_PS%"=="1" (
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=[Environment]::GetFolderPath('Desktop');$ws=New-Object -ComObject WScript.Shell;$s=$ws.CreateShortcut((Join-Path $d 'UTL-Moodle-Extension.lnk'));$s.TargetPath=$env:EXT_DIR;$s.Save()" >nul 2>&1
-    if exist "%USERPROFILE%\Desktop\UTL-Moodle-Extension.lnk" echo       Created: Desktop\UTL-Moodle-Extension.lnk
+echo [3/4] Opening browser Extensions page automatically...
+set "CHROME_EXE="
+if exist "%ProgramFiles%\Google\Chrome\Application\chrome.exe" set "CHROME_EXE=%ProgramFiles%\Google\Chrome\Application\chrome.exe"
+if not defined CHROME_EXE if exist "%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe" set "CHROME_EXE=%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"
+if not defined CHROME_EXE if exist "%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe" set "CHROME_EXE=%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"
+
+set "EDGE_EXE="
+if exist "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" set "EDGE_EXE=%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"
+if not defined EDGE_EXE if exist "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe" set "EDGE_EXE=%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"
+
+set "PREF_BROWSER="
+for /f "tokens=3" %%A in ('reg query "HKCU\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\http\UserChoice" /v ProgId 2^>nul ^| findstr /I "ProgId"') do (
+    echo %%A | findstr /I "Edge" >nul 2>&1 && if defined EDGE_EXE set "PREF_BROWSER=EDGE"
+    echo %%A | findstr /I "Chrome" >nul 2>&1 && if defined CHROME_EXE set "PREF_BROWSER=CHROME"
+)
+
+if not defined PREF_BROWSER (
+    tasklist /FI "IMAGENAME eq chrome.exe" 2>nul | findstr /I "chrome.exe" >nul 2>&1 && if defined CHROME_EXE set "PREF_BROWSER=CHROME"
+)
+if not defined PREF_BROWSER (
+    tasklist /FI "IMAGENAME eq msedge.exe" 2>nul | findstr /I "msedge.exe" >nul 2>&1 && if defined EDGE_EXE set "PREF_BROWSER=EDGE"
+)
+if not defined PREF_BROWSER if defined CHROME_EXE set "PREF_BROWSER=CHROME"
+if not defined PREF_BROWSER if defined EDGE_EXE set "PREF_BROWSER=EDGE"
+
+set "OPENED_BROWSER=0"
+if "%PREF_BROWSER%"=="CHROME" (
+    echo       Opening Google Chrome: chrome://extensions
+    start "" "%CHROME_EXE%" "chrome://extensions"
+    set "OPENED_BROWSER=1"
+)
+if "%PREF_BROWSER%"=="EDGE" (
+    echo       Opening Microsoft Edge: edge://extensions
+    start "" "%EDGE_EXE%" "edge://extensions"
+    set "OPENED_BROWSER=1"
+)
+if "%OPENED_BROWSER%"=="0" (
+    echo       [INFO] Please open chrome://extensions or edge://extensions manually.
 ) else (
-    echo       Skipped shortcut (PowerShell not found).
+    ping -n 3 127.0.0.1 >nul 2>&1
 )
 
 echo.
-echo [4/5] Checking installed browser...
-set "HAS_BROWSER=0"
-if exist "%ProgramFiles%\Google\Chrome\Application\chrome.exe" (
-    echo       Found: Google Chrome
-    set "HAS_BROWSER=1"
-) else if exist "%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe" (
-    echo       Found: Google Chrome
-    set "HAS_BROWSER=1"
-) else if exist "%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe" (
-    echo       Found: Google Chrome
-    set "HAS_BROWSER=1"
-)
-if exist "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" (
-    echo       Found: Microsoft Edge
-    set "HAS_BROWSER=1"
-) else if exist "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe" (
-    echo       Found: Microsoft Edge
-    set "HAS_BROWSER=1"
-)
-if "%HAS_BROWSER%"=="0" echo       (Browser path not in default location - still works manually)
-
-echo.
-echo [5/5] Opening extension folder...
-start "" explorer "%EXT_DIR%"
+echo [4/4] Opening Explorer with folder highlighted (ready to Drag and Drop)...
+start "" explorer.exe /select,"%EXT_DIR%"
 
 echo.
 echo ======================================================================
-echo   DONE! Follow these 3 quick steps in Chrome or Edge (1 time only):
+echo   DONE! Just 2 easy steps (No need to search for any folder):
 echo ======================================================================
-echo   1. Open address bar and go to:
-echo        Chrome : chrome://extensions
-echo        Edge   : edge://extensions
-echo   2. Turn ON  [Developer mode]  (top-right in Chrome / left in Edge)
-echo   3. Click    [Load unpacked]   then do EITHER:
-echo        - Press Ctrl+V then click [Select Folder]
-echo        - OR click [Desktop] -> double-click [UTL-Moodle-Extension]
-echo          then click [Select Folder]
+echo   1. In the browser Extensions page that just opened:
+echo        Turn ON  [Developer mode]  (top-right in Chrome / left in Edge)
 echo.
-echo   (If already installed before, click the Reload icon on the extension)
+echo   2. Drag the highlighted folder [UTL-Moodle-Extension] from the
+echo      Explorer window and DROP it anywhere onto the Extensions page!
+echo.
+echo   (Backup: If you prefer [Load unpacked], press Ctrl+V then Select Folder)
+echo   (If already installed before, just click the Reload icon on the card)
 echo.
 echo   NOTE: Do NOT delete this folder while using the extension:
 echo         %EXT_DIR%
