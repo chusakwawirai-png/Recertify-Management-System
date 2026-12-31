@@ -8995,7 +8995,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             display: none;
             align-items: center;
             justify-content: center;
-            padding: 72px 20px 24px;
+            padding: 28px 18px;
             background: radial-gradient(circle at 50% 35%, rgba(16, 36, 78, 0.68), rgba(5, 11, 26, 0.82));
             -webkit-backdrop-filter: blur(5px);
             backdrop-filter: blur(5px);
@@ -9009,18 +9009,15 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
         .ny2027-dialog {
             position: relative;
-            width: min(690px, 94vw);
-            max-height: calc(100vh - 96px);
-            display: flex;
-            flex-direction: column;
-            border-radius: 20px;
+            padding: 10px;
+            border-radius: 22px;
             background: linear-gradient(155deg, #0a1836 0%, #132955 52%, #09152e 100%);
-            border: 1.5px solid rgba(232, 196, 106, 0.72);
+            border: 1.5px solid rgba(232, 196, 106, 0.78);
             box-shadow:
-                0 32px 72px -18px rgba(2, 6, 23, 0.82),
+                0 32px 72px -18px rgba(2, 6, 23, 0.84),
                 0 0 0 4px rgba(10, 24, 54, 0.75),
-                0 0 0 5px rgba(232, 196, 106, 0.28),
-                inset 0 1px 0 rgba(255, 240, 196, 0.32);
+                0 0 0 5px rgba(232, 196, 106, 0.3),
+                inset 0 1px 0 rgba(255, 240, 196, 0.35);
             overflow: hidden;
             transform: translateY(10px) scale(0.97);
             transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
@@ -9029,154 +9026,91 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             transform: translateY(0) scale(1);
         }
 
-        .ny2027-topbar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            padding: 11px 16px;
-            background: linear-gradient(90deg, rgba(8, 20, 46, 0.96) 0%, rgba(21, 44, 92, 0.94) 55%, rgba(8, 20, 46, 0.96) 100%);
-            border-bottom: 1px solid rgba(232, 196, 106, 0.38);
-            flex-shrink: 0;
-        }
-        .ny2027-topbar-title {
-            display: flex;
-            align-items: center;
-            gap: 9px;
-            min-width: 0;
-            color: #fae5a5;
-            font-size: 0.92rem;
-            font-weight: 700;
-            letter-spacing: 0.01em;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .ny2027-topbar-ornament {
-            width: 22px;
-            height: 22px;
-            flex-shrink: 0;
-            color: #f3ce6f;
-        }
-        .ny2027-close-btn {
-            width: 34px;
-            height: 34px;
-            border-radius: 50%;
-            border: 1px solid rgba(232, 196, 106, 0.55);
-            background: rgba(10, 24, 54, 0.85);
-            color: #fae5a5;
-            font-size: 1.25rem;
-            line-height: 1;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            flex-shrink: 0;
-            transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease, border-color 0.16s ease;
-        }
-        .ny2027-close-btn:hover,
-        .ny2027-close-btn:focus-visible {
-            background: linear-gradient(135deg, #f3d27a, #cfa037);
-            color: #0a1836;
-            border-color: #fde68a;
-            transform: scale(1.06);
-            outline: none;
-        }
-
-        .ny2027-banner-stage {
-            position: relative;
-            padding: 12px 14px 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 0;
-            flex: 1 1 auto;
-            overflow: hidden;
-            background: radial-gradient(ellipse at 50% 0%, rgba(232, 196, 106, 0.12), transparent 68%);
-        }
         .ny2027-banner-frame {
             position: relative;
-            width: 100%;
-            border-radius: 13px;
+            width: min(740px, 92vw, calc((100vh - 96px) * 1.3333));
+            aspect-ratio: 4 / 3;
+            border-radius: 14px;
             overflow: hidden;
-            border: 1.5px solid rgba(232, 196, 106, 0.65);
+            border: 1.5px solid rgba(232, 196, 106, 0.72);
             box-shadow: 0 14px 30px -14px rgba(2, 6, 23, 0.72);
             background: #fdf9ee;
-            cursor: pointer;
         }
         .ny2027-banner-img {
             display: block;
             width: 100%;
-            max-height: calc(100vh - 250px);
-            object-fit: contain;
-            background: #fdf9ee;
+            height: 100%;
+            object-fit: cover;
+            user-select: none;
+            -webkit-user-drag: none;
         }
 
-        .ny2027-footer {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 14px;
-            padding: 12px 18px 14px;
-            background: linear-gradient(90deg, rgba(8, 20, 46, 0.98) 0%, rgba(18, 39, 82, 0.96) 50%, rgba(8, 20, 46, 0.98) 100%);
-            border-top: 1px solid rgba(232, 196, 106, 0.38);
-            flex-shrink: 0;
-        }
-        .ny2027-footer-note {
-            color: rgba(241, 229, 194, 0.88);
-            font-size: 0.82rem;
-            line-height: 1.4;
-        }
-        .ny2027-footer-note strong {
-            color: #fae5a5;
-            font-weight: 600;
-        }
-        .ny2027-enter-btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            padding: 10px 22px;
-            border-radius: 10px;
-            border: 1px solid #fde68a;
-            background: linear-gradient(135deg, #f7dd8c 0%, #dca93a 52%, #b8841c 100%);
-            color: #091633;
-            font-family: inherit;
-            font-size: 0.9rem;
-            font-weight: 700;
-            letter-spacing: 0.01em;
-            white-space: nowrap;
+        /* Interactive hotspot aligned directly onto the card's top-right X button */
+        .ny2027-close-hotspot {
+            position: absolute;
+            top: 2.3%;
+            right: 1.85%;
+            width: 4.8%;
+            height: 6.4%;
+            border-radius: 50%;
+            border: 2px solid transparent;
+            background: transparent;
+            padding: 0;
             cursor: pointer;
-            box-shadow: 0 10px 24px -10px rgba(212, 164, 56, 0.72), inset 0 1px 0 rgba(255, 251, 235, 0.65);
-            transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), filter 0.16s ease, box-shadow 0.16s ease;
+            transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
         }
-        .ny2027-enter-btn:hover,
-        .ny2027-enter-btn:focus-visible {
-            filter: brightness(1.06);
-            transform: translateY(-1px);
-            box-shadow: 0 14px 28px -10px rgba(232, 196, 106, 0.85), inset 0 1px 0 rgba(255, 251, 235, 0.8);
+        .ny2027-close-hotspot:hover,
+        .ny2027-close-hotspot:focus-visible {
+            background: rgba(10, 24, 54, 0.12);
+            border-color: rgba(212, 164, 56, 0.9);
+            box-shadow: 0 0 0 3px rgba(232, 196, 106, 0.32);
+            transform: scale(1.06);
             outline: none;
+        }
+
+        /* Interactive hotspot aligned directly onto the card's "เข้าสู่ระบบ (Dashboard)" button */
+        .ny2027-enter-hotspot {
+            position: absolute;
+            left: 33.6%;
+            top: 84.8%;
+            width: 32.8%;
+            height: 9.5%;
+            border-radius: 999px;
+            border: 2px solid transparent;
+            background: transparent;
+            padding: 0;
+            cursor: pointer;
+            transition: background 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+        }
+        .ny2027-enter-hotspot:hover,
+        .ny2027-enter-hotspot:focus-visible {
+            background: rgba(255, 248, 220, 0.14);
+            border-color: rgba(246, 213, 122, 0.95);
+            box-shadow: 0 0 22px rgba(232, 196, 106, 0.65), inset 0 0 12px rgba(255, 255, 255, 0.22);
+            transform: scale(1.018);
+            outline: none;
+        }
+        .ny2027-enter-hotspot:active {
+            transform: scale(0.985);
         }
 
         @media (max-width: 640px) {
             .ny2027-overlay {
-                padding: 16px 12px;
+                padding: 14px 10px;
             }
-            .ny2027-footer {
-                flex-direction: column;
-                align-items: stretch;
-                text-align: center;
-                gap: 10px;
+            .ny2027-dialog {
+                padding: 7px;
+                border-radius: 16px;
             }
-            .ny2027-enter-btn {
-                width: 100%;
+            .ny2027-banner-frame {
+                border-radius: 11px;
             }
         }
         @media (prefers-reduced-motion: reduce) {
             .ny2027-overlay,
             .ny2027-dialog,
-            .ny2027-enter-btn,
-            .ny2027-close-btn {
+            .ny2027-close-hotspot,
+            .ny2027-enter-hotspot {
                 transition: none !important;
             }
         }
@@ -11366,28 +11300,12 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 
     <!-- Thai New Year 2027 Greeting Modal -->
     <?php $ny2027ImgVer = @filemtime(dirname(__FILE__) . '/ny2027-thai-banner.webp'); if (!$ny2027ImgVer) { $ny2027ImgVer = 1; } ?>
-    <div id="ny2027GreetingModal" class="ny2027-overlay" role="dialog" aria-modal="true" aria-labelledby="ny2027ModalTitle">
+    <div id="ny2027GreetingModal" class="ny2027-overlay" role="dialog" aria-modal="true" aria-label="สวัสดีปีใหม่ไทย ๒๕๗๐ ต้อนรับปี 2027">
         <div class="ny2027-dialog">
-            <div class="ny2027-topbar">
-                <div id="ny2027ModalTitle" class="ny2027-topbar-title">
-                    <svg class="ny2027-topbar-ornament" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 5.2L20 9.6l-5.6 2.4L12 17.2 9.6 12 4 9.6l5.6-2.4L12 2z"/><circle cx="12" cy="20.5" r="1.2"/></svg>
-                    <span>สวัสดีปีใหม่ไทย ๒๕๗๐ · ต้อนรับปี 2027</span>
-                </div>
-                <button type="button" id="ny2027CloseBtn" class="ny2027-close-btn" aria-label="ปิดหน้าต่างคำอวยพร" title="ปิด">&times;</button>
-            </div>
-            <div class="ny2027-banner-stage">
-                <div id="ny2027BannerFrame" class="ny2027-banner-frame" title="คลิกเพื่อเข้าสู่หน้า Dashboard">
-                    <img id="ny2027BannerImg" class="ny2027-banner-img" src="ny2027-thai-banner.webp?v=<?php echo $ny2027ImgVer; ?>" alt="สวัสดีปีใหม่ไทย ๒๕๗๐ ต้อนรับปี 2027 Certification System 2.0">
-                </div>
-            </div>
-            <div class="ny2027-footer">
-                <div class="ny2027-footer-note">
-                    <strong id="ny2027WelcomeUser">Certification System 2.0</strong> · ขอให้มีความสุข สุขภาพแข็งแรง ตลอดปี 2027
-                </div>
-                <button type="button" id="ny2027EnterDashboardBtn" class="ny2027-enter-btn">
-                    <span>เข้าสู่ระบบ (Dashboard)</span>
-                    <span aria-hidden="true">→</span>
-                </button>
+            <div id="ny2027BannerFrame" class="ny2027-banner-frame">
+                <img id="ny2027BannerImg" class="ny2027-banner-img" src="ny2027-thai-banner.webp?v=<?php echo $ny2027ImgVer; ?>" alt="สวัสดีปีใหม่ไทย ๒๕๗๐ ต้อนรับปี 2027 Certification System 2.0">
+                <button type="button" id="ny2027CloseBtn" class="ny2027-close-hotspot" aria-label="ปิดหน้าต่างคำอวยพร" title="ปิด"></button>
+                <button type="button" id="ny2027EnterDashboardBtn" class="ny2027-enter-hotspot" aria-label="เข้าสู่ระบบ (Dashboard)" title="เข้าสู่ระบบ (Dashboard)"></button>
             </div>
         </div>
     </div>

@@ -860,7 +860,6 @@
       var modal = optEl("ny2027GreetingModal");
       var closeBtn = optEl("ny2027CloseBtn");
       var enterBtn = optEl("ny2027EnterDashboardBtn");
-      var bannerFrame = optEl("ny2027BannerFrame");
       if (closeBtn) {
         closeBtn.addEventListener("click", function () {
           closeGreetingModal(false);
@@ -868,11 +867,6 @@
       }
       if (enterBtn) {
         enterBtn.addEventListener("click", function () {
-          closeGreetingModal(true);
-        });
-      }
-      if (bannerFrame) {
-        bannerFrame.addEventListener("click", function () {
           closeGreetingModal(true);
         });
       }
