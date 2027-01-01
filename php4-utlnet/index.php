@@ -11247,20 +11247,64 @@ $main_site_title = $site_titles['mainTitle'];
             color: #fecdd3 !important;
             box-shadow: 0 8px 22px -12px rgba(244, 63, 94, 0.45) !important;
         }
+        html[data-theme="dark"] #users .users-role-filter-group {
+            background: rgba(9, 16, 30, 0.88) !important;
+            border: 1px solid rgba(251, 113, 133, 0.28) !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        }
         html[data-theme="dark"] #users .user-role-btn {
-            background: rgba(15, 25, 45, 0.88);
-            color: #cbd5e1;
-            border: 1px solid rgba(251, 113, 133, 0.22);
+            background: rgba(15, 25, 45, 0.88) !important;
+            color: #e2e8f0 !important;
+            border: 1px solid rgba(251, 113, 133, 0.22) !important;
         }
         html[data-theme="dark"] #users .user-role-btn:hover {
-            border-color: rgba(251, 113, 133, 0.55);
-            color: #ffffff;
+            background: rgba(244, 63, 94, 0.16) !important;
+            border-color: rgba(251, 113, 133, 0.55) !important;
+            color: #ffffff !important;
         }
         html[data-theme="dark"] #users .user-role-btn.active {
-            background: linear-gradient(135deg, #e11d48 0%, #db2777 100%);
-            color: #ffffff;
-            border-color: transparent;
-            box-shadow: 0 6px 18px -6px rgba(244, 63, 94, 0.65);
+            background: linear-gradient(135deg, #e11d48 0%, #db2777 100%) !important;
+            color: #ffffff !important;
+            border-color: transparent !important;
+            box-shadow: 0 6px 18px -6px rgba(244, 63, 94, 0.65) !important;
+        }
+        html[data-theme="dark"] #users .user-role-count {
+            background: rgba(251, 113, 133, 0.2) !important;
+            color: #fecdd3 !important;
+        }
+        html[data-theme="dark"] #users .user-role-btn.active .user-role-count {
+            background: rgba(255, 255, 255, 0.26) !important;
+            color: #ffffff !important;
+        }
+        html[data-theme="dark"] #users .bulk-role-btn-trigger {
+            background: rgba(15, 25, 45, 0.92) !important;
+            color: #fecdd3 !important;
+            border: 1px solid rgba(251, 113, 133, 0.36) !important;
+        }
+        html[data-theme="dark"] #users .bulk-role-btn-trigger:hover {
+            background: rgba(244, 63, 94, 0.18) !important;
+            border-color: rgba(251, 113, 133, 0.62) !important;
+            color: #ffffff !important;
+        }
+        html[data-theme="dark"] #users .bulk-role-btn-trigger.has-selection {
+            background: linear-gradient(135deg, #e11d48 0%, #db2777 100%) !important;
+            color: #ffffff !important;
+            border-color: transparent !important;
+            box-shadow: 0 6px 18px -6px rgba(244, 63, 94, 0.65) !important;
+        }
+        html[data-theme="dark"] #users .users-count-summary {
+            background: rgba(244, 63, 94, 0.18) !important;
+            color: #fecdd3 !important;
+            border: 1px solid rgba(251, 113, 133, 0.36) !important;
+        }
+        html[data-theme="dark"] #users .users-empty-row td {
+            background: #0b1324 !important;
+            color: #cbd5e1 !important;
+        }
+        html[data-theme="dark"] #users .users-reset-inline-btn {
+            background: rgba(244, 63, 94, 0.18) !important;
+            color: #fecdd3 !important;
+            border-color: rgba(251, 113, 133, 0.4) !important;
         }
         html[data-theme="dark"] #users .users-search-wrap {
             background: rgba(9, 16, 30, 0.88);
