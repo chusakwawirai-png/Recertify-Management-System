@@ -5568,6 +5568,288 @@ $main_site_title = $site_titles['mainTitle'];
             }
         }
 
+        /* Logo Upload & Resize Modal (#logoModal) */
+        #logoModal .modal-content {
+            max-width: 540px;
+            width: 95vw;
+            border-radius: 18px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 24px 64px -16px rgba(15, 23, 42, 0.28);
+            overflow: hidden;
+        }
+
+        #logoModal .modal-header {
+            background: #ffffff;
+            color: #0f172a;
+            padding: 1.05rem 1.35rem;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+        }
+
+        #logoModal .modal-header::before,
+        #logoModal .modal-title::before {
+            display: none;
+            content: none;
+        }
+
+        #logoModal .modal-title {
+            margin: 0;
+            font-size: 1.06rem;
+            font-weight: 700;
+            color: #0f172a;
+            text-shadow: none;
+            display: block;
+            line-height: 1.25;
+        }
+
+        .logo-modal-subtitle {
+            margin: 0.16rem 0 0;
+            font-size: 0.76rem;
+            color: #64748b;
+        }
+
+        #logoModal .modal-body {
+            padding: 1.15rem 1.35rem 1.25rem;
+        }
+
+        .logo-stage-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 1.05rem 1rem 0.9rem;
+            border-radius: 14px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            margin-bottom: 1rem;
+        }
+
+        .logo-canvas-frame {
+            position: relative;
+            width: 180px;
+            height: 180px;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 2px solid #cbd5e1;
+            box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.22);
+            background-color: #ffffff;
+            background-image:
+                linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+                linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+            background-size: 16px 16px;
+            background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+            user-select: none;
+            touch-action: none;
+        }
+
+        .logo-canvas-frame.is-draggable {
+            cursor: grab;
+        }
+
+        .logo-canvas-frame.is-dragging {
+            cursor: grabbing;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16), 0 10px 24px -10px rgba(15, 23, 42, 0.22);
+        }
+
+        #logoEditorCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        #logoPreviewImg {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+        }
+
+        .logo-stage-hint {
+            margin-top: 0.55rem;
+            font-size: 0.73rem;
+            color: #64748b;
+        }
+
+        #logoFileInfo {
+            margin-top: 0.28rem;
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: #334155;
+            font-variant-numeric: tabular-nums;
+            text-align: center;
+        }
+
+        .logo-editor-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+            margin-bottom: 1rem;
+        }
+
+        .logo-editor-controls.is-disabled {
+            opacity: 0.52;
+            pointer-events: none;
+        }
+
+        .logo-control-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-bottom: 0.35rem;
+        }
+
+        .logo-control-label {
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: #334155;
+        }
+
+        .logo-zoom-readout {
+            font-family: 'IBM Plex Mono', ui-monospace, monospace;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #2563eb;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .logo-zoom-row {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .logo-step-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            font-size: 0.95rem;
+            font-weight: 700;
+            line-height: 1;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background-color 0.14s ease, border-color 0.14s ease;
+        }
+
+        .logo-step-btn:hover {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+        }
+
+        .logo-zoom-slider {
+            flex: 1;
+            accent-color: #2563eb;
+            cursor: pointer;
+            height: 6px;
+        }
+
+        .logo-center-btn {
+            height: 30px;
+            padding: 0 0.65rem;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #475569;
+            font-size: 0.73rem;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background-color 0.14s ease, color 0.14s ease;
+        }
+
+        .logo-center-btn:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+
+        .logo-options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.75rem;
+        }
+
+        .logo-seg-group {
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: 1fr;
+            gap: 3px;
+            padding: 3px;
+            background: #e2e8f0;
+            border-radius: 9px;
+        }
+
+        .logo-seg-btn {
+            appearance: none;
+            border: none;
+            background: transparent;
+            color: #475569;
+            font-size: 0.73rem;
+            font-weight: 600;
+            padding: 0.36rem 0.35rem;
+            border-radius: 7px;
+            cursor: pointer;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+            transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+        }
+
+        .logo-seg-btn:hover {
+            color: #0f172a;
+        }
+
+        .logo-seg-btn.is-active {
+            background: #ffffff;
+            color: #0f172a;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+        }
+
+        .logo-file-picker {
+            padding: 0.7rem 0.85rem;
+            border-radius: 10px;
+            border: 1px dashed #cbd5e1;
+            background: #f8fafc;
+        }
+
+        .logo-file-picker label {
+            display: block;
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 0.35rem;
+        }
+
+        .logo-file-picker input[type="file"] {
+            width: 100%;
+            font-size: 0.78rem;
+            color: #475569;
+        }
+
+        .logo-modal-footer {
+            margin-top: 1.15rem;
+            padding-top: 1rem;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            gap: 0.65rem;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        @media (max-width: 520px) {
+            .logo-options-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
         /* Smaller modal for user management */
         #userModal .modal-content {
             max-width: 450px;
@@ -11521,29 +11803,77 @@ $main_site_title = $site_titles['mainTitle'];
         </div>
     </div>
     <!-- Upload Logo Modal -->
-    <div id="logoModal" class="modal">
-        <div class="modal-content" style="max-width: 480px;">
+    <div id="logoModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="logoModalTitle">
+        <div class="modal-content">
             <div class="modal-header">
-                <h3 class="modal-title">🖼️ Upload System Logo</h3>
-                <button class="close-btn" type="button" onclick="closeLogoModal()">&times;</button>
+                <div>
+                    <h3 id="logoModalTitle" class="modal-title">Upload &amp; ปรับขนาดโลโก้ระบบ</h3>
+                    <p class="logo-modal-subtitle">ลากปรับตำแหน่ง ย่อ/ขยาย และเลือกความละเอียดภาพได้ทันที</p>
+                </div>
+                <button class="sa-close-btn" type="button" onclick="closeLogoModal()" aria-label="ปิดหน้าต่าง">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
             </div>
             <div class="modal-body">
-                <div style="text-align: center; margin-bottom: 1.25rem;">
-                    <img id="logoPreviewImg"
-                         src="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>"
-                         alt="Logo Preview"
-                         style="width: 130px; height: 130px; border-radius: 50%; object-fit: cover; border: 3px solid #cbd5e1; box-shadow: 0 8px 20px rgba(0,0,0,0.12);">
-                    <div id="logoFileInfo" style="margin-top: 0.65rem; font-size: 0.85rem; color: #64748b;">
-                        ระบบจะย่อขนาดรูปให้อัตโนมัติ (สูงสุด 256×256 px) เพื่อให้ทุกเครื่องโหลดเร็ว
+                <div class="logo-stage-box">
+                    <div id="logoCanvasFrame" class="logo-canvas-frame">
+                        <canvas id="logoEditorCanvas" width="256" height="256"></canvas>
+                        <img id="logoPreviewImg"
+                             src="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>"
+                             alt="Logo Preview"
+                             referrerpolicy="no-referrer">
+                    </div>
+                    <div id="logoStageHint" class="logo-stage-hint">ลากภาพเพื่อจัดตำแหน่ง · เลื่อนลูกกลิ้งเมาส์เพื่อซูมเข้า/ออก</div>
+                    <div id="logoFileInfo">ขนาดบันทึก 256×256 px · ซูม 100%</div>
+                </div>
+
+                <div id="logoEditorControls" class="logo-editor-controls">
+                    <div>
+                        <div class="logo-control-head">
+                            <span class="logo-control-label">ย่อ / ขยายภาพในกรอบ (Zoom)</span>
+                            <span id="logoZoomValue" class="logo-zoom-readout">100%</span>
+                        </div>
+                        <div class="logo-zoom-row">
+                            <button type="button" id="logoZoomOutBtn" class="logo-step-btn" title="ย่อภาพ" aria-label="ย่อภาพ">−</button>
+                            <input type="range" id="logoZoomRange" class="logo-zoom-slider" min="50" max="250" step="1" value="100">
+                            <button type="button" id="logoZoomInBtn" class="logo-step-btn" title="ขยายภาพ" aria-label="ขยายภาพ">+</button>
+                            <button type="button" id="logoResetTransformBtn" class="logo-center-btn" title="รีเซ็ตตำแหน่งและขนาดเป็นค่าเริ่มต้น">จัดกึ่งกลาง</button>
+                        </div>
+                    </div>
+
+                    <div class="logo-options-grid">
+                        <div>
+                            <div class="logo-control-head">
+                                <span class="logo-control-label">ความละเอียดภาพ (px)</span>
+                            </div>
+                            <div class="logo-seg-group" id="logoSizeGroup" role="group" aria-label="เลือกความละเอียดภาพ">
+                                <button type="button" class="logo-seg-btn" data-logo-size="128">128</button>
+                                <button type="button" class="logo-seg-btn is-active" data-logo-size="256">256</button>
+                                <button type="button" class="logo-seg-btn" data-logo-size="384">384</button>
+                                <button type="button" class="logo-seg-btn" data-logo-size="512">512</button>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="logo-control-head">
+                                <span class="logo-control-label">พื้นหลังเมื่อย่อภาพ</span>
+                            </div>
+                            <div class="logo-seg-group" id="logoBgGroup" role="group" aria-label="เลือกสีพื้นหลัง">
+                                <button type="button" class="logo-seg-btn is-active" data-logo-bg="transparent">โปร่งใส</button>
+                                <button type="button" class="logo-seg-btn" data-logo-bg="#ffffff">ขาว</button>
+                                <button type="button" class="logo-seg-btn" data-logo-bg="#0f172a">กรมท่า</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
-                <div class="form-group">
-                    <label for="logoFileInput">เลือกไฟล์รูปภาพ (PNG, JPG, GIF, WebP)</label>
+
+                <div class="logo-file-picker">
+                    <label for="logoFileInput">เลือกไฟล์รูปภาพใหม่ (PNG, JPG, GIF, WebP)</label>
                     <input type="file" id="logoFileInput" accept="image/png,image/jpeg,image/gif,image/webp">
                 </div>
-                <div style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid #e2e8f0; display: flex; gap: 0.75rem; justify-content: space-between; flex-wrap: wrap;">
+
+                <div class="logo-modal-footer">
                     <button type="button" id="resetLogoBtn" class="btn btn-secondary btn-sm">↩ Reset Default</button>
-                    <div style="display: flex; gap: 0.75rem;">
+                    <div style="display: flex; gap: 0.65rem;">
                         <button type="button" class="btn btn-secondary" onclick="closeLogoModal()">ยกเลิก</button>
                         <button type="button" id="saveLogoBtn" class="btn" disabled>💾 บันทึกโลโก้</button>
                     </div>

@@ -4337,6 +4337,21 @@
     el("deleteLogsModal").classList.remove("active");
   }
   let pendingLogoDataUrl = "";
+  const logoEditorState = {
+    img: null,
+    mime: "image/png",
+    zoom: 1,
+    offsetX: 0,
+    offsetY: 0,
+    outputSize: 256,
+    bgColor: "transparent",
+    dirty: false,
+    dragging: false,
+    dragStartX: 0,
+    dragStartY: 0,
+    dragOriginX: 0,
+    dragOriginY: 0
+  };
   function getDefaultLogoUrl() {
     const img = optEl("headerLogoImg");
     return (img && img.getAttribute("data-default-logo")) || "";
@@ -4357,75 +4372,287 @@
       });
     }
   }
+  function syncLogoEditorControlUi() {
+    const zoomPct = Math.round(logoEditorState.zoom * 100);
+    const zoomRange = optEl("logoZoomRange");
+    if (zoomRange) zoomRange.value = String(zoomPct);
+    const zoomValue = optEl("logoZoomValue");
+    if (zoomValue) zoomValue.textContent = `${zoomPct}%`;
+    document.querySelectorAll("#logoSizeGroup .logo-seg-btn").forEach((btn) => {
+      const sz = parseInt(btn.getAttribute("data-logo-size") || "256", 10);
+      btn.classList.toggle("is-active", sz === logoEditorState.outputSize);
+    });
+    document.querySelectorAll("#logoBgGroup .logo-seg-btn").forEach((btn) => {
+      const bg = btn.getAttribute("data-logo-bg") || "transparent";
+      btn.classList.toggle("is-active", bg === logoEditorState.bgColor);
+    });
+    const controls = optEl("logoEditorControls");
+    if (controls) controls.classList.toggle("is-disabled", !logoEditorState.img);
+    const frame = optEl("logoCanvasFrame");
+    if (frame) frame.classList.toggle("is-draggable", Boolean(logoEditorState.img));
+  }
+  function renderLogoEditorCanvas(markDirty) {
+    const canvas = optEl("logoEditorCanvas");
+    const preview = optEl("logoPreviewImg");
+    const info = optEl("logoFileInfo");
+    const saveBtn = optEl("saveLogoBtn");
+    const hint = optEl("logoStageHint");
+    syncLogoEditorControlUi();
+    if (!logoEditorState.img || !canvas) {
+      pendingLogoDataUrl = "";
+      if (canvas) canvas.style.display = "none";
+      if (preview) preview.style.display = "block";
+      if (hint) hint.textContent = "เลือกไฟล์รูปภาพด้านล่างเพื่อปรับขนาด ย่อ/ขยาย และจัดตำแหน่ง";
+      if (info) info.textContent = "รองรับการย่อ/ขยาย (50%–250%) และเลือกความละเอียด 128–512 px";
+      if (saveBtn) saveBtn.disabled = true;
+      return;
+    }
+    if (markDirty) logoEditorState.dirty = true;
+    const size = logoEditorState.outputSize || 256;
+    canvas.width = size;
+    canvas.height = size;
+    canvas.style.display = "block";
+    if (preview) preview.style.display = "none";
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, size, size);
+    if (logoEditorState.bgColor && logoEditorState.bgColor !== "transparent") {
+      ctx.fillStyle = logoEditorState.bgColor;
+      ctx.fillRect(0, 0, size, size);
+    }
+    const img = logoEditorState.img;
+    const natW = img.naturalWidth || img.width || size;
+    const natH = img.naturalHeight || img.height || size;
+    const baseScale = Math.max(size / natW, size / natH);
+    const drawW = natW * baseScale * logoEditorState.zoom;
+    const drawH = natH * baseScale * logoEditorState.zoom;
+    const drawX = (size - drawW) / 2 + logoEditorState.offsetX * size;
+    const drawY = (size - drawH) / 2 + logoEditorState.offsetY * size;
+    ctx.imageSmoothingEnabled = true;
+    if ("imageSmoothingQuality" in ctx) ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, drawX, drawY, drawW, drawH);
+    let dataUrl = "";
+    try {
+      const wantPng = logoEditorState.bgColor === "transparent" || logoEditorState.mime === "image/png";
+      dataUrl = wantPng ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.9);
+      const maxEncodedLen = 640000;
+      if (dataUrl.length > maxEncodedLen) {
+        dataUrl = canvas.toDataURL("image/webp", 0.88);
+      }
+      if (dataUrl.length > maxEncodedLen || !/^data:image\/(png|jpeg|webp);base64,/i.test(dataUrl)) {
+        if (logoEditorState.bgColor === "transparent") {
+          const fallbackCanvas = document.createElement("canvas");
+          fallbackCanvas.width = size;
+          fallbackCanvas.height = size;
+          const fctx = fallbackCanvas.getContext("2d");
+          if (fctx) {
+            fctx.fillStyle = "#ffffff";
+            fctx.fillRect(0, 0, size, size);
+            fctx.drawImage(canvas, 0, 0);
+            dataUrl = fallbackCanvas.toDataURL("image/jpeg", 0.86);
+          }
+        } else {
+          dataUrl = canvas.toDataURL("image/jpeg", 0.84);
+        }
+      }
+    } catch (err) {
+      pendingLogoDataUrl = "";
+      if (canvas) canvas.style.display = "none";
+      if (preview) preview.style.display = "block";
+      logoEditorState.img = null;
+      syncLogoEditorControlUi();
+      if (hint) hint.textContent = "เลือกไฟล์รูปภาพด้านล่างเพื่อปรับขนาด ย่อ/ขยาย และจัดตำแหน่ง";
+      if (info) info.textContent = "รองรับการย่อ/ขยาย (50%–250%) และเลือกความละเอียด 128–512 px";
+      if (saveBtn) saveBtn.disabled = true;
+      return;
+    }
+    const b64Part = dataUrl.split(",")[1] || "";
+    const approxKB = Math.max(1, Math.round((b64Part.length * 3) / 4 / 1024));
+    const zoomPct = Math.round(logoEditorState.zoom * 100);
+    pendingLogoDataUrl = dataUrl;
+    if (hint) hint.textContent = "ลากภาพเพื่อจัดตำแหน่ง · เลื่อนลูกกลิ้งเมาส์เพื่อซูมเข้า/ออก";
+    if (info) {
+      info.textContent = logoEditorState.dirty
+        ? `พร้อมบันทึก: ${size}×${size} px · ซูม ${zoomPct}% · ประมาณ ${approxKB} KB`
+        : `โลโก้ปัจจุบัน: ${size}×${size} px · ปรับขนาดหรือเลือกไฟล์ใหม่เพื่อบันทึก`;
+    }
+    if (saveBtn) saveBtn.disabled = !logoEditorState.dirty;
+  }
+  function setLogoEditorZoom(nextZoom, markDirty) {
+    const clamped = Math.min(2.5, Math.max(0.5, Number(nextZoom) || 1));
+    logoEditorState.zoom = Math.round(clamped * 100) / 100;
+    renderLogoEditorCanvas(markDirty);
+  }
+  function resetLogoEditorTransform(markDirty) {
+    logoEditorState.zoom = 1;
+    logoEditorState.offsetX = 0;
+    logoEditorState.offsetY = 0;
+    renderLogoEditorCanvas(markDirty);
+  }
+  function isSameOriginUrl(url) {
+    if (!url) return false;
+    if (url.startsWith("data:")) return true;
+    try {
+      const parsed = new URL(url, window.location.href);
+      return parsed.origin === window.location.origin;
+    } catch (e) {
+      return !/^https?:\/\//i.test(url);
+    }
+  }
   function openLogoModal() {
     if (!checkPermissionAndShow("upload_logo")) return;
     pendingLogoDataUrl = "";
+    logoEditorState.img = null;
+    logoEditorState.mime = "image/png";
+    logoEditorState.zoom = 1;
+    logoEditorState.offsetX = 0;
+    logoEditorState.offsetY = 0;
+    logoEditorState.outputSize = 256;
+    logoEditorState.bgColor = "transparent";
+    logoEditorState.dirty = false;
     const input = optEl("logoFileInput");
     if (input) input.value = "";
     const saveBtn = optEl("saveLogoBtn");
     if (saveBtn) saveBtn.disabled = true;
     const headerImg = optEl("headerLogoImg");
+    const currentSrc = (headerImg && headerImg.getAttribute("src")) || "";
     const preview = optEl("logoPreviewImg");
-    if (preview && headerImg) preview.setAttribute("src", headerImg.getAttribute("src") || "");
-    const info = optEl("logoFileInfo");
-    if (info) info.textContent = "\u0E23\u0E30\u0E1A\u0E1A\u0E08\u0E30\u0E22\u0E48\u0E2D\u0E02\u0E19\u0E32\u0E14\u0E23\u0E39\u0E1B\u0E43\u0E2B\u0E49\u0E2D\u0E31\u0E15\u0E42\u0E19\u0E21\u0E31\u0E15\u0E34 (\u0E2A\u0E39\u0E07\u0E2A\u0E38\u0E14 256\u00D7256 px) \u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E43\u0E2B\u0E49\u0E17\u0E38\u0E01\u0E40\u0E04\u0E23\u0E37\u0E48\u0E2D\u0E07\u0E42\u0E2B\u0E25\u0E14\u0E40\u0E23\u0E47\u0E27";
+    if (preview) preview.setAttribute("src", currentSrc);
+    renderLogoEditorCanvas(false);
+    if (currentSrc && isSameOriginUrl(currentSrc)) {
+      const existingImg = new Image();
+      existingImg.onload = function() {
+        logoEditorState.img = existingImg;
+        logoEditorState.mime = "image/png";
+        logoEditorState.dirty = false;
+        renderLogoEditorCanvas(false);
+      };
+      existingImg.src = currentSrc;
+    }
     const modal = optEl("logoModal");
     if (modal) modal.classList.add("active");
   }
   function closeLogoModal() {
+    logoEditorState.dragging = false;
     const modal = optEl("logoModal");
     if (modal) modal.classList.remove("active");
   }
   function handleLogoFileSelect(e) {
     const file = e.target && e.target.files ? e.target.files[0] : null;
     const saveBtn = optEl("saveLogoBtn");
-    const info = optEl("logoFileInfo");
-    const preview = optEl("logoPreviewImg");
-    pendingLogoDataUrl = "";
-    if (saveBtn) saveBtn.disabled = true;
     if (!file) return;
     if (!/^image\/(png|jpeg|gif|webp)$/i.test(file.type)) {
-      showNotification("\u0E23\u0E2D\u0E07\u0E23\u0E31\u0E1A\u0E40\u0E09\u0E1E\u0E32\u0E30\u0E44\u0E1F\u0E25\u0E4C PNG, JPG, GIF \u0E2B\u0E23\u0E37\u0E2D WebP \u0E40\u0E17\u0E48\u0E32\u0E19\u0E31\u0E49\u0E19", "error");
+      showNotification("รองรับเฉพาะไฟล์ PNG, JPG, GIF หรือ WebP เท่านั้น", "error");
       return;
     }
     const reader = new FileReader();
     reader.onload = function() {
       const img = new Image();
       img.onload = function() {
-        const maxSize = 256;
-        let w = img.naturalWidth || img.width;
-        let h = img.naturalHeight || img.height;
-        if (w > maxSize || h > maxSize) {
-          const ratio = Math.min(maxSize / w, maxSize / h);
-          w = Math.max(1, Math.round(w * ratio));
-          h = Math.max(1, Math.round(h * ratio));
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          showNotification("\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E1B\u0E23\u0E30\u0E21\u0E27\u0E25\u0E1C\u0E25\u0E23\u0E39\u0E1B\u0E20\u0E32\u0E1E\u0E44\u0E14\u0E49", "error");
-          return;
-        }
-        ctx.drawImage(img, 0, 0, w, h);
-        const outMime = /^image\/(png|webp)$/i.test(file.type) ? "image/png" : "image/jpeg";
-        let dataUrl = outMime === "image/png" ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.86);
-        if (dataUrl.length > 650000) {
-          dataUrl = canvas.toDataURL("image/jpeg", 0.8);
-        }
-        const approxKB = Math.max(1, Math.round((dataUrl.length * 3) / 4 / 1024));
-        pendingLogoDataUrl = dataUrl;
-        if (preview) preview.setAttribute("src", dataUrl);
-        if (info) info.textContent = `\u0E1E\u0E23\u0E49\u0E2D\u0E21\u0E2D\u0E31\u0E1B\u0E42\u0E2B\u0E25\u0E14: ${w}\u00D7${h} px (\u0E1B\u0E23\u0E30\u0E21\u0E32\u0E13 ${approxKB} KB)`;
-        if (saveBtn) saveBtn.disabled = false;
+        logoEditorState.img = img;
+        logoEditorState.mime = /^image\/(png|webp|gif)$/i.test(file.type) ? "image/png" : "image/jpeg";
+        logoEditorState.zoom = 1;
+        logoEditorState.offsetX = 0;
+        logoEditorState.offsetY = 0;
+        logoEditorState.dirty = true;
+        renderLogoEditorCanvas(true);
       };
       img.onerror = function() {
-        showNotification("\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E2D\u0E48\u0E32\u0E19\u0E44\u0E1F\u0E25\u0E4C\u0E23\u0E39\u0E1B\u0E20\u0E32\u0E1E\u0E44\u0E14\u0E49", "error");
+        if (saveBtn) saveBtn.disabled = true;
+        showNotification("ไม่สามารถอ่านไฟล์รูปภาพได้", "error");
       };
       img.src = String(reader.result || "");
     };
     reader.readAsDataURL(file);
+  }
+  function initLogoEditorInteractions() {
+    const zoomRange = optEl("logoZoomRange");
+    if (zoomRange) {
+      zoomRange.addEventListener("input", () => {
+        if (!logoEditorState.img) return;
+        const pct = parseInt(zoomRange.value || "100", 10);
+        setLogoEditorZoom(pct / 100, true);
+      });
+    }
+    const zoomOutBtn = optEl("logoZoomOutBtn");
+    if (zoomOutBtn) {
+      zoomOutBtn.addEventListener("click", () => {
+        if (!logoEditorState.img) return;
+        setLogoEditorZoom(logoEditorState.zoom - 0.1, true);
+      });
+    }
+    const zoomInBtn = optEl("logoZoomInBtn");
+    if (zoomInBtn) {
+      zoomInBtn.addEventListener("click", () => {
+        if (!logoEditorState.img) return;
+        setLogoEditorZoom(logoEditorState.zoom + 0.1, true);
+      });
+    }
+    const resetTransformBtn = optEl("logoResetTransformBtn");
+    if (resetTransformBtn) {
+      resetTransformBtn.addEventListener("click", () => {
+        if (!logoEditorState.img) return;
+        resetLogoEditorTransform(true);
+      });
+    }
+    document.querySelectorAll("#logoSizeGroup .logo-seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!logoEditorState.img) return;
+        const nextSize = parseInt(btn.getAttribute("data-logo-size") || "256", 10);
+        if ([128, 256, 384, 512].includes(nextSize)) {
+          logoEditorState.outputSize = nextSize;
+          renderLogoEditorCanvas(true);
+        }
+      });
+    });
+    document.querySelectorAll("#logoBgGroup .logo-seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!logoEditorState.img) return;
+        logoEditorState.bgColor = btn.getAttribute("data-logo-bg") || "transparent";
+        renderLogoEditorCanvas(true);
+      });
+    });
+    const frame = optEl("logoCanvasFrame");
+    if (frame) {
+      frame.addEventListener("pointerdown", (ev) => {
+        if (!logoEditorState.img) return;
+        logoEditorState.dragging = true;
+        logoEditorState.dragStartX = ev.clientX;
+        logoEditorState.dragStartY = ev.clientY;
+        logoEditorState.dragOriginX = logoEditorState.offsetX;
+        logoEditorState.dragOriginY = logoEditorState.offsetY;
+        frame.classList.add("is-dragging");
+        if (frame.setPointerCapture) {
+          try { frame.setPointerCapture(ev.pointerId); } catch (e) {}
+        }
+      });
+      frame.addEventListener("pointermove", (ev) => {
+        if (!logoEditorState.dragging || !logoEditorState.img) return;
+        const rect = frame.getBoundingClientRect();
+        const span = Math.max(80, rect.width || 180);
+        const dx = (ev.clientX - logoEditorState.dragStartX) / span;
+        const dy = (ev.clientY - logoEditorState.dragStartY) / span;
+        logoEditorState.offsetX = Math.max(-0.85, Math.min(0.85, logoEditorState.dragOriginX + dx));
+        logoEditorState.offsetY = Math.max(-0.85, Math.min(0.85, logoEditorState.dragOriginY + dy));
+        renderLogoEditorCanvas(true);
+      });
+      const stopDrag = (ev) => {
+        if (!logoEditorState.dragging) return;
+        logoEditorState.dragging = false;
+        frame.classList.remove("is-dragging");
+        if (ev && frame.releasePointerCapture) {
+          try { frame.releasePointerCapture(ev.pointerId); } catch (e) {}
+        }
+      };
+      frame.addEventListener("pointerup", stopDrag);
+      frame.addEventListener("pointercancel", stopDrag);
+      frame.addEventListener("wheel", (ev) => {
+        if (!logoEditorState.img) return;
+        ev.preventDefault();
+        const delta = ev.deltaY < 0 ? 0.08 : -0.08;
+        setLogoEditorZoom(logoEditorState.zoom + delta, true);
+      }, { passive: false });
+    }
   }
   async function saveUploadedLogo() {
     if (!checkPermissionAndShow("upload_logo")) return;
@@ -5833,6 +6060,7 @@
     }
     const logoFileInput = optEl("logoFileInput");
     if (logoFileInput) logoFileInput.addEventListener("change", handleLogoFileSelect);
+    initLogoEditorInteractions();
     const saveLogoBtn = optEl("saveLogoBtn");
     if (saveLogoBtn) saveLogoBtn.addEventListener("click", () => void saveUploadedLogo());
     const resetLogoBtn = optEl("resetLogoBtn");
