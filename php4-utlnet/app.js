@@ -3994,12 +3994,36 @@
     editingUser = null;
   }
   var NAV_TAB_THEMES = {
-    dashboard: { grad: "linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%)", glow: "rgba(37, 99, 235, 0.48)" },
-    employees: { grad: "linear-gradient(135deg, #6d28d9 0%, #8b5cf6 100%)", glow: "rgba(124, 58, 237, 0.48)" },
-    expire: { grad: "linear-gradient(135deg, #c2410c 0%, #f59e0b 100%)", glow: "rgba(234, 88, 12, 0.48)" },
-    logs: { grad: "linear-gradient(135deg, #0e7490 0%, #06b6d4 100%)", glow: "rgba(8, 145, 178, 0.48)" },
-    users: { grad: "linear-gradient(135deg, #9d174d 0%, #db2777 100%)", glow: "rgba(190, 24, 93, 0.48)" },
-    company: { grad: "linear-gradient(135deg, #312e81 0%, #4f46e5 100%)", glow: "rgba(79, 70, 229, 0.48)" }
+    dashboard: {
+      grad: "linear-gradient(135deg, #0891b2 0%, #14b8a6 100%)",
+      darkBg: "linear-gradient(135deg, rgba(34, 211, 238, 0.22) 0%, rgba(20, 184, 166, 0.16) 100%)",
+      glow: "rgba(34, 211, 238, 0.44)"
+    },
+    employees: {
+      grad: "linear-gradient(135deg, #6d28d9 0%, #4f46e5 100%)",
+      darkBg: "linear-gradient(135deg, rgba(167, 139, 250, 0.24) 0%, rgba(99, 102, 241, 0.16) 100%)",
+      glow: "rgba(139, 92, 246, 0.46)"
+    },
+    expire: {
+      grad: "linear-gradient(135deg, #d97706 0%, #f59e0b 100%)",
+      darkBg: "linear-gradient(135deg, rgba(251, 191, 36, 0.22) 0%, rgba(245, 158, 11, 0.15) 100%)",
+      glow: "rgba(245, 158, 11, 0.44)"
+    },
+    logs: {
+      grad: "linear-gradient(135deg, #059669 0%, #0284c7 100%)",
+      darkBg: "linear-gradient(135deg, rgba(52, 211, 153, 0.22) 0%, rgba(56, 189, 248, 0.16) 100%)",
+      glow: "rgba(16, 185, 129, 0.44)"
+    },
+    users: {
+      grad: "linear-gradient(135deg, #e11d48 0%, #db2777 100%)",
+      darkBg: "linear-gradient(135deg, rgba(251, 113, 133, 0.22) 0%, rgba(236, 72, 153, 0.16) 100%)",
+      glow: "rgba(244, 63, 94, 0.45)"
+    },
+    company: {
+      grad: "linear-gradient(135deg, #2563eb 0%, #0284c7 100%)",
+      darkBg: "linear-gradient(135deg, rgba(56, 189, 248, 0.24) 0%, rgba(37, 99, 235, 0.2) 100%)",
+      glow: "rgba(56, 189, 248, 0.46)"
+    }
   };
   function updateNavTabIndicator(immediate) {
     const nav = optEl("mainNavTabs") || document.querySelector(".nav-tabs");
@@ -4012,13 +4036,16 @@
     }
     const pageKey = activeTab.getAttribute("data-page") || "dashboard";
     const theme = NAV_TAB_THEMES[pageKey] || NAV_TAB_THEMES.dashboard;
+    const isLightTheme = document.documentElement.getAttribute("data-theme") === "light";
     if (immediate) {
       indicator.style.transition = "none";
     }
     indicator.style.transform = `translateX(${activeTab.offsetLeft}px)`;
     indicator.style.width = `${activeTab.offsetWidth}px`;
-    indicator.style.background = theme.grad;
-    indicator.style.boxShadow = `0 6px 18px -4px ${theme.glow}, inset 0 1px 0 rgba(255, 255, 255, 0.32)`;
+    indicator.style.background = isLightTheme ? theme.grad : theme.darkBg;
+    indicator.style.boxShadow = isLightTheme
+      ? `0 6px 18px -4px ${theme.glow}, inset 0 1px 0 rgba(255, 255, 255, 0.32)`
+      : `0 8px 22px -6px ${theme.glow}, inset 0 1px 0 rgba(255, 255, 255, 0.16)`;
     indicator.style.opacity = "1";
     if (immediate) {
       void indicator.offsetWidth;
@@ -4054,6 +4081,8 @@
       if (fallback && fallback !== pageName) switchPage(fallback, true);
       return;
     }
+    const appEl = optEl("appContainer");
+    if (appEl) appEl.setAttribute("data-active-page", pageName);
     document.querySelectorAll(".nav-tab").forEach((tab) => tab.classList.remove("active"));
     (_a = document.querySelector(`[data-page="${pageName}"]`)) == null ? void 0 : _a.classList.add("active");
     document.querySelectorAll(".page").forEach((page) => page.classList.remove("active"));
@@ -6595,6 +6624,196 @@
     el("logoutBtn").addEventListener("click", () => {
       void logout();
     });
+    (function initPortalThemeAndMotion() {
+      const THEME_STORAGE_KEY = "cs2_portal_theme";
+      const toggleBtn = optEl("portalThemeToggle");
+      const appContainer = optEl("appContainer");
+      const spotlight = optEl("portalCursorSpotlight");
+
+      function readTheme() {
+        try {
+          const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+          if (saved === "light" || saved === "dark") return saved;
+        } catch (e) {
+        }
+        return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+      }
+
+      function applyPortalTheme(theme, persist) {
+        const next = theme === "light" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", next);
+        if (toggleBtn) {
+          toggleBtn.setAttribute("aria-checked", next === "dark" ? "true" : "false");
+          toggleBtn.setAttribute("data-mode", next);
+        }
+        if (persist) {
+          try {
+            window.localStorage.setItem(THEME_STORAGE_KEY, next);
+          } catch (e) {
+          }
+        }
+        updateNavTabIndicator(true);
+      }
+
+      applyPortalTheme(readTheme(), false);
+
+      if (toggleBtn) {
+        toggleBtn.addEventListener("click", () => {
+          const current = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+          applyPortalTheme(current === "dark" ? "light" : "dark", true);
+        });
+      }
+
+      window.addEventListener("storage", (evt) => {
+        if (evt.key === THEME_STORAGE_KEY && (evt.newValue === "light" || evt.newValue === "dark")) {
+          applyPortalTheme(evt.newValue, false);
+        }
+      });
+
+      if (!appContainer || !spotlight) return;
+
+      const SHEEN_SELECTOR = ".header, .card, .company-header-card, .company-filter-card, .company-stat-card";
+      const reducedMotionMQ = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+      const finePointerMQ = window.matchMedia ? window.matchMedia("(hover: hover) and (pointer: fine)") : null;
+
+      let enabled = false;
+      let rafId = 0;
+      let lastTs = 0;
+      let targetX = -999;
+      let targetY = -999;
+      let curX = -999;
+      let curY = -999;
+      let pointerActive = false;
+      let hoveredSurface = null;
+
+      function isPortalVisible() {
+        return !document.hidden && window.getComputedStyle(appContainer).display !== "none" && appContainer.offsetWidth > 0;
+      }
+
+      function shouldEnableMotion() {
+        if (!isPortalVisible()) return false;
+        if (reducedMotionMQ && reducedMotionMQ.matches) return false;
+        if (finePointerMQ && !finePointerMQ.matches) return false;
+        if (window.innerWidth <= 640) return false;
+        return true;
+      }
+
+      function clearHoveredSurface() {
+        if (hoveredSurface) {
+          hoveredSurface.classList.remove("is-sheen-hover");
+          hoveredSurface = null;
+        }
+      }
+
+      function stopMotion() {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        pointerActive = false;
+        spotlight.classList.remove("is-visible");
+        clearHoveredSurface();
+      }
+
+      function tick(ts) {
+        if (!enabled || !pointerActive) {
+          rafId = 0;
+          return;
+        }
+        const dt = lastTs ? Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000)) : 0.016;
+        lastTs = ts;
+        const alpha = 1 - Math.exp(-9.5 * dt);
+        curX += (targetX - curX) * alpha;
+        curY += (targetY - curY) * alpha;
+        spotlight.style.transform = `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0)`;
+
+        if (Math.abs(targetX - curX) > 0.35 || Math.abs(targetY - curY) > 0.35) {
+          rafId = window.requestAnimationFrame(tick);
+        } else {
+          curX = targetX;
+          curY = targetY;
+          spotlight.style.transform = `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0)`;
+          rafId = 0;
+        }
+      }
+
+      function ensureTick() {
+        if (!rafId && enabled && pointerActive) {
+          lastTs = 0;
+          rafId = window.requestAnimationFrame(tick);
+        }
+      }
+
+      function onPortalPointerMove(evt) {
+        if (!enabled) return;
+        if (evt.pointerType && evt.pointerType !== "mouse" && evt.pointerType !== "pen") return;
+        targetX = evt.clientX;
+        targetY = evt.clientY;
+        if (!pointerActive) {
+          curX = targetX;
+          curY = targetY;
+          pointerActive = true;
+          spotlight.style.transform = `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0)`;
+          spotlight.classList.add("is-visible");
+        }
+        ensureTick();
+
+        const targetEl = evt.target && typeof evt.target.closest === "function" ? evt.target.closest(SHEEN_SELECTOR) : null;
+        if (targetEl && appContainer.contains(targetEl)) {
+          if (hoveredSurface && hoveredSurface !== targetEl) {
+            hoveredSurface.classList.remove("is-sheen-hover");
+          }
+          hoveredSurface = targetEl;
+          const rect = targetEl.getBoundingClientRect();
+          targetEl.style.setProperty("--portal-mx", `${(evt.clientX - rect.left).toFixed(1)}px`);
+          targetEl.style.setProperty("--portal-my", `${(evt.clientY - rect.top).toFixed(1)}px`);
+          targetEl.classList.add("is-sheen-hover");
+        } else {
+          clearHoveredSurface();
+        }
+      }
+
+      function onPortalPointerLeave() {
+        pointerActive = false;
+        spotlight.classList.remove("is-visible");
+        clearHoveredSurface();
+      }
+
+      function syncPortalMotionState() {
+        const nextEnabled = shouldEnableMotion();
+        if (nextEnabled === enabled) return;
+        enabled = nextEnabled;
+        if (enabled) {
+          appContainer.addEventListener("pointermove", onPortalPointerMove, { passive: true });
+          appContainer.addEventListener("pointerleave", onPortalPointerLeave, { passive: true });
+          window.addEventListener("blur", onPortalPointerLeave);
+        } else {
+          appContainer.removeEventListener("pointermove", onPortalPointerMove);
+          appContainer.removeEventListener("pointerleave", onPortalPointerLeave);
+          window.removeEventListener("blur", onPortalPointerLeave);
+          stopMotion();
+        }
+      }
+
+      let resizeTimer = 0;
+      window.addEventListener("resize", () => {
+        window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(syncPortalMotionState, 120);
+      });
+      document.addEventListener("visibilitychange", syncPortalMotionState);
+      if (reducedMotionMQ && typeof reducedMotionMQ.addEventListener === "function") {
+        reducedMotionMQ.addEventListener("change", syncPortalMotionState);
+      }
+      if (finePointerMQ && typeof finePointerMQ.addEventListener === "function") {
+        finePointerMQ.addEventListener("change", syncPortalMotionState);
+      }
+      if (typeof MutationObserver === "function") {
+        const appVisObserver = new MutationObserver(syncPortalMotionState);
+        appVisObserver.observe(appContainer, { attributes: true, attributeFilter: ["style", "class"] });
+      }
+
+      syncPortalMotionState();
+    })();
     document.querySelectorAll(".nav-tab").forEach((tab) => {
       tab.addEventListener("click", (evt) => {
         spawnNavTabRipple(tab, evt);
