@@ -147,16 +147,21 @@ header::after {
 }
 .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .brand-mark {
-  width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; overflow: hidden;
-  background: linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; overflow: hidden;
+  background: transparent;
+  border: none;
   display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 15px;
   text-decoration: none;
-  box-shadow: 0 6px 18px -6px rgba(79, 70, 229, 0.75);
-  transition: transform 0.16s var(--ease), border-color 0.16s var(--ease);
+  box-shadow: none;
+  transition: transform 0.16s var(--ease);
 }
-.brand-mark:hover { transform: scale(1.05); border-color: rgba(255, 255, 255, 0.45); }
-.brand-mark img { width: 100%; height: 100%; object-fit: cover; display: block; background: #fff; }
+.brand-mark:hover { transform: scale(1.06); }
+.brand-mark img {
+  width: 100%; height: 100%; object-fit: contain; display: block;
+  background: transparent;
+  border-radius: 50%;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
 .brand-title {
   font-weight: 700; font-size: 14.5px; letter-spacing: -0.01em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

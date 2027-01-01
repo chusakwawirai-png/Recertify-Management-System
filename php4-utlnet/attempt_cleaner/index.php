@@ -109,15 +109,20 @@ header::after {
 }
 .brand { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
 .brand-mark {
-  width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0; overflow: hidden;
-  background: linear-gradient(135deg, #e11d48 0%, #4f46e5 100%);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; overflow: hidden;
+  background: transparent;
+  border: none;
   display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 14px;
   text-decoration: none;
   transition: transform 0.18s var(--ease);
 }
-.brand-mark:hover { transform: scale(1.05); }
-.brand-mark img { width: 100%; height: 100%; object-fit: cover; display: block; background: #fff; }
+.brand-mark:hover { transform: scale(1.06); }
+.brand-mark img {
+  width: 100%; height: 100%; object-fit: contain; display: block;
+  background: transparent;
+  border-radius: 50%;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
 .brand-title { font-weight: 700; font-size: 14.5px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Portrait-first Centered Vertical Canvas (Fits Single Viewport Without Scroll) */

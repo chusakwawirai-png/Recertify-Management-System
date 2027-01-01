@@ -4345,6 +4345,9 @@
     offsetY: 0,
     outputSize: 256,
     bgColor: "transparent",
+    removeBg: false,
+    bgTolerance: 42,
+    clipCircle: true,
     dirty: false,
     dragging: false,
     dragStartX: 0,
@@ -4372,12 +4375,144 @@
       });
     }
   }
+  function removeLogoCanvasBackground(ctx, size, tolerance) {
+    const imgData = ctx.getImageData(0, 0, size, size);
+    const data = imgData.data;
+    const total = size * size;
+    const samples = [];
+    const pushIfOpaque = (x, y) => {
+      if (x < 0 || y < 0 || x >= size || y >= size) return false;
+      const idx = (y * size + x) * 4;
+      if (data[idx + 3] > 200) {
+        samples.push([data[idx], data[idx + 1], data[idx + 2]]);
+        return true;
+      }
+      return false;
+    };
+    const half = size / 2;
+    for (let a = 0; a < 48; a++) {
+      const ang = (a / 48) * Math.PI * 2;
+      const cos = Math.cos(ang);
+      const sin = Math.sin(ang);
+      for (let r = Math.floor(half) - 1; r > Math.floor(half * 0.55); r -= 2) {
+        const sx = Math.round(half + cos * r);
+        const sy = Math.round(half + sin * r);
+        if (pushIfOpaque(sx, sy)) break;
+      }
+    }
+    const step = Math.max(2, Math.floor(size / 24));
+    for (let i = 0; i < size; i += step) {
+      pushIfOpaque(i, 1);
+      pushIfOpaque(i, size - 2);
+      pushIfOpaque(1, i);
+      pushIfOpaque(size - 2, i);
+    }
+    if (samples.length === 0) return;
+    const buckets = {};
+    let bestKey = "";
+    let bestCount = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const s = samples[i];
+      const key = `${s[0] >> 4},${s[1] >> 4},${s[2] >> 4}`;
+      if (!buckets[key]) buckets[key] = { count: 0, r: 0, g: 0, b: 0 };
+      buckets[key].count += 1;
+      buckets[key].r += s[0];
+      buckets[key].g += s[1];
+      buckets[key].b += s[2];
+      if (buckets[key].count > bestCount) {
+        bestCount = buckets[key].count;
+        bestKey = key;
+      }
+    }
+    if (!bestKey || !buckets[bestKey]) return;
+    const bgR = buckets[bestKey].r / buckets[bestKey].count;
+    const bgG = buckets[bestKey].g / buckets[bestKey].count;
+    const bgB = buckets[bestKey].b / buckets[bestKey].count;
+    const tol = Math.max(10, Math.min(95, Number(tolerance) || 42));
+    const maxDist = tol * 1.48;
+    const hardDist = tol * 0.88;
+    const featherRange = Math.max(6, maxDist - hardDist);
+    const colorDist = (idx) => {
+      const dr = data[idx] - bgR;
+      const dg = data[idx + 1] - bgG;
+      const db = data[idx + 2] - bgB;
+      return Math.sqrt(dr * dr + dg * dg + db * db);
+    };
+    const visited = new Uint8Array(total);
+    const queue = new Int32Array(total);
+    let qHead = 0;
+    let qTail = 0;
+    const enqueue = (p) => {
+      if (visited[p]) return;
+      visited[p] = 1;
+      queue[qTail++] = p;
+    };
+    for (let x = 0; x < size; x++) {
+      enqueue(x);
+      enqueue((size - 1) * size + x);
+    }
+    for (let y = 1; y < size - 1; y++) {
+      enqueue(y * size);
+      enqueue(y * size + (size - 1));
+    }
+    for (let p = 0; p < total; p++) {
+      if (data[p * 4 + 3] < 90) enqueue(p);
+    }
+    while (qHead < qTail) {
+      const p = queue[qHead++];
+      const idx = p * 4;
+      const alpha = data[idx + 3];
+      if (alpha >= 90) {
+        const d = colorDist(idx);
+        if (d > maxDist) continue;
+        if (d <= hardDist) {
+          data[idx + 3] = 0;
+        } else {
+          const factor = (d - hardDist) / featherRange;
+          data[idx + 3] = Math.round(alpha * factor);
+          continue;
+        }
+      }
+      const x = p % size;
+      const y = (p - x) / size;
+      if (x > 0) enqueue(p - 1);
+      if (x < size - 1) enqueue(p + 1);
+      if (y > 0) enqueue(p - size);
+      if (y < size - 1) enqueue(p + size);
+    }
+    const innerHard = tol * 0.64;
+    const innerSoft = tol * 0.92;
+    const innerRange = Math.max(4, innerSoft - innerHard);
+    for (let p = 0; p < total; p++) {
+      const idx = p * 4;
+      const alpha = data[idx + 3];
+      if (alpha === 0) continue;
+      const d = colorDist(idx);
+      if (d <= innerHard) {
+        data[idx + 3] = 0;
+      } else if (d < innerSoft) {
+        const factor = (d - innerHard) / innerRange;
+        data[idx + 3] = Math.min(alpha, Math.round(alpha * factor));
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
   function syncLogoEditorControlUi() {
     const zoomPct = Math.round(logoEditorState.zoom * 100);
     const zoomRange = optEl("logoZoomRange");
     if (zoomRange) zoomRange.value = String(zoomPct);
     const zoomValue = optEl("logoZoomValue");
     if (zoomValue) zoomValue.textContent = `${zoomPct}%`;
+    const removeBgCheck = optEl("logoRemoveBgCheck");
+    if (removeBgCheck) removeBgCheck.checked = Boolean(logoEditorState.removeBg);
+    const clipCircleCheck = optEl("logoClipCircleCheck");
+    if (clipCircleCheck) clipCircleCheck.checked = Boolean(logoEditorState.clipCircle);
+    const tolRow = optEl("logoTolRow");
+    if (tolRow) tolRow.classList.toggle("is-hidden", !logoEditorState.removeBg);
+    const tolRange = optEl("logoBgTolRange");
+    if (tolRange) tolRange.value = String(logoEditorState.bgTolerance);
+    const tolValue = optEl("logoBgTolValue");
+    if (tolValue) tolValue.textContent = String(logoEditorState.bgTolerance);
     document.querySelectorAll("#logoSizeGroup .logo-seg-btn").forEach((btn) => {
       const sz = parseInt(btn.getAttribute("data-logo-size") || "256", 10);
       btn.classList.toggle("is-active", sz === logoEditorState.outputSize);
@@ -4389,7 +4524,10 @@
     const controls = optEl("logoEditorControls");
     if (controls) controls.classList.toggle("is-disabled", !logoEditorState.img);
     const frame = optEl("logoCanvasFrame");
-    if (frame) frame.classList.toggle("is-draggable", Boolean(logoEditorState.img));
+    if (frame) {
+      frame.classList.toggle("is-draggable", Boolean(logoEditorState.img));
+      frame.style.borderRadius = logoEditorState.clipCircle ? "50%" : "14px";
+    }
   }
   function renderLogoEditorCanvas(markDirty) {
     const canvas = optEl("logoEditorCanvas");
@@ -4402,8 +4540,8 @@
       pendingLogoDataUrl = "";
       if (canvas) canvas.style.display = "none";
       if (preview) preview.style.display = "block";
-      if (hint) hint.textContent = "เลือกไฟล์รูปภาพด้านล่างเพื่อปรับขนาด ย่อ/ขยาย และจัดตำแหน่ง";
-      if (info) info.textContent = "รองรับการย่อ/ขยาย (50%–250%) และเลือกความละเอียด 128–512 px";
+      if (hint) hint.textContent = "เลือกไฟล์รูปภาพด้านล่างเพื่อปรับขนาด ย่อ/ขยาย และลบพื้นหลัง";
+      if (info) info.textContent = "รองรับการย่อ/ขยาย (50%–250%) ตัดกรอบวงกลม และลบพื้นหลังอัตโนมัติ";
       if (saveBtn) saveBtn.disabled = true;
       return;
     }
@@ -4416,10 +4554,6 @@
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.clearRect(0, 0, size, size);
-    if (logoEditorState.bgColor && logoEditorState.bgColor !== "transparent") {
-      ctx.fillStyle = logoEditorState.bgColor;
-      ctx.fillRect(0, 0, size, size);
-    }
     const img = logoEditorState.img;
     const natW = img.naturalWidth || img.width || size;
     const natH = img.naturalHeight || img.height || size;
@@ -4428,28 +4562,52 @@
     const drawH = natH * baseScale * logoEditorState.zoom;
     const drawX = (size - drawW) / 2 + logoEditorState.offsetX * size;
     const drawY = (size - drawH) / 2 + logoEditorState.offsetY * size;
-    ctx.imageSmoothingEnabled = true;
-    if ("imageSmoothingQuality" in ctx) ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(img, drawX, drawY, drawW, drawH);
+    const workCanvas = document.createElement("canvas");
+    workCanvas.width = size;
+    workCanvas.height = size;
+    const wctx = workCanvas.getContext("2d");
+    if (!wctx) return;
+    wctx.clearRect(0, 0, size, size);
+    wctx.imageSmoothingEnabled = true;
+    if ("imageSmoothingQuality" in wctx) wctx.imageSmoothingQuality = "high";
+    wctx.drawImage(img, drawX, drawY, drawW, drawH);
+    if (logoEditorState.removeBg) {
+      try {
+        removeLogoCanvasBackground(wctx, size, logoEditorState.bgTolerance);
+      } catch (e) {}
+    }
+    ctx.save();
+    if (logoEditorState.clipCircle) {
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+    }
+    if (logoEditorState.bgColor && logoEditorState.bgColor !== "transparent") {
+      ctx.fillStyle = logoEditorState.bgColor;
+      ctx.fillRect(0, 0, size, size);
+    }
+    ctx.drawImage(workCanvas, 0, 0);
+    ctx.restore();
     let dataUrl = "";
     try {
-      const wantPng = logoEditorState.bgColor === "transparent" || logoEditorState.mime === "image/png";
+      const needAlpha = logoEditorState.clipCircle || logoEditorState.removeBg || logoEditorState.bgColor === "transparent";
+      const wantPng = needAlpha || logoEditorState.mime === "image/png";
       dataUrl = wantPng ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.9);
       const maxEncodedLen = 640000;
       if (dataUrl.length > maxEncodedLen) {
         dataUrl = canvas.toDataURL("image/webp", 0.88);
       }
       if (dataUrl.length > maxEncodedLen || !/^data:image\/(png|jpeg|webp);base64,/i.test(dataUrl)) {
-        if (logoEditorState.bgColor === "transparent") {
-          const fallbackCanvas = document.createElement("canvas");
-          fallbackCanvas.width = size;
-          fallbackCanvas.height = size;
-          const fctx = fallbackCanvas.getContext("2d");
-          if (fctx) {
-            fctx.fillStyle = "#ffffff";
-            fctx.fillRect(0, 0, size, size);
-            fctx.drawImage(canvas, 0, 0);
-            dataUrl = fallbackCanvas.toDataURL("image/jpeg", 0.86);
+        if (needAlpha) {
+          const smaller = Math.min(256, size);
+          const sc = document.createElement("canvas");
+          sc.width = smaller;
+          sc.height = smaller;
+          const sctx = sc.getContext("2d");
+          if (sctx) {
+            sctx.drawImage(canvas, 0, 0, smaller, smaller);
+            dataUrl = sc.toDataURL("image/png");
           }
         } else {
           dataUrl = canvas.toDataURL("image/jpeg", 0.84);
@@ -4461,8 +4619,8 @@
       if (preview) preview.style.display = "block";
       logoEditorState.img = null;
       syncLogoEditorControlUi();
-      if (hint) hint.textContent = "เลือกไฟล์รูปภาพด้านล่างเพื่อปรับขนาด ย่อ/ขยาย และจัดตำแหน่ง";
-      if (info) info.textContent = "รองรับการย่อ/ขยาย (50%–250%) และเลือกความละเอียด 128–512 px";
+      if (hint) hint.textContent = "เลือกไฟล์รูปภาพด้านล่างเพื่อปรับขนาด ย่อ/ขยาย และลบพื้นหลัง";
+      if (info) info.textContent = "รองรับการย่อ/ขยาย (50%–250%) ตัดกรอบวงกลม และลบพื้นหลังอัตโนมัติ";
       if (saveBtn) saveBtn.disabled = true;
       return;
     }
@@ -4472,11 +4630,12 @@
     pendingLogoDataUrl = dataUrl;
     if (hint) hint.textContent = "ลากภาพเพื่อจัดตำแหน่ง · เลื่อนลูกกลิ้งเมาส์เพื่อซูมเข้า/ออก";
     if (info) {
+      const modeTag = logoEditorState.removeBg ? " · ลบพื้นหลังแล้ว" : (logoEditorState.clipCircle ? " · วงกลมโปร่งใส" : "");
       info.textContent = logoEditorState.dirty
-        ? `พร้อมบันทึก: ${size}×${size} px · ซูม ${zoomPct}% · ประมาณ ${approxKB} KB`
-        : `โลโก้ปัจจุบัน: ${size}×${size} px · ปรับขนาดหรือเลือกไฟล์ใหม่เพื่อบันทึก`;
+        ? `พร้อมบันทึก: ${size}×${size} px · ซูม ${zoomPct}%${modeTag} · ประมาณ ${approxKB} KB`
+        : `โลโก้ปัจจุบัน (${size}×${size} px${modeTag}) · ติ๊ก "ลบพื้นหลังอัตโนมัติ" หรือกดบันทึกเพื่อตัดเป็นวงกลมได้ทันที`;
     }
-    if (saveBtn) saveBtn.disabled = !logoEditorState.dirty;
+    if (saveBtn) saveBtn.disabled = !pendingLogoDataUrl;
   }
   function setLogoEditorZoom(nextZoom, markDirty) {
     const clamped = Math.min(2.5, Math.max(0.5, Number(nextZoom) || 1));
@@ -4509,6 +4668,9 @@
     logoEditorState.offsetY = 0;
     logoEditorState.outputSize = 256;
     logoEditorState.bgColor = "transparent";
+    logoEditorState.removeBg = false;
+    logoEditorState.bgTolerance = 42;
+    logoEditorState.clipCircle = true;
     logoEditorState.dirty = false;
     const input = optEl("logoFileInput");
     if (input) input.value = "";
@@ -4593,6 +4755,33 @@
       resetTransformBtn.addEventListener("click", () => {
         if (!logoEditorState.img) return;
         resetLogoEditorTransform(true);
+      });
+    }
+    const removeBgCheck = optEl("logoRemoveBgCheck");
+    if (removeBgCheck) {
+      removeBgCheck.addEventListener("change", () => {
+        if (!logoEditorState.img) return;
+        logoEditorState.removeBg = Boolean(removeBgCheck.checked);
+        if (logoEditorState.removeBg) {
+          logoEditorState.bgColor = "transparent";
+        }
+        renderLogoEditorCanvas(true);
+      });
+    }
+    const clipCircleCheck = optEl("logoClipCircleCheck");
+    if (clipCircleCheck) {
+      clipCircleCheck.addEventListener("change", () => {
+        if (!logoEditorState.img) return;
+        logoEditorState.clipCircle = Boolean(clipCircleCheck.checked);
+        renderLogoEditorCanvas(true);
+      });
+    }
+    const tolRange = optEl("logoBgTolRange");
+    if (tolRange) {
+      tolRange.addEventListener("input", () => {
+        if (!logoEditorState.img) return;
+        logoEditorState.bgTolerance = parseInt(tolRange.value || "42", 10);
+        renderLogoEditorCanvas(true);
       });
     }
     document.querySelectorAll("#logoSizeGroup .logo-seg-btn").forEach((btn) => {

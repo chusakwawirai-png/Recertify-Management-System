@@ -5844,6 +5844,54 @@ $main_site_title = $site_titles['mainTitle'];
             flex-wrap: wrap;
         }
 
+        .logo-bg-remove-box {
+            padding: 0.65rem 0.8rem;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+        }
+
+        .logo-toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .logo-check-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            font-size: 0.77rem;
+            font-weight: 600;
+            color: #1e293b;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .logo-check-label input[type="checkbox"] {
+            width: 15px;
+            height: 15px;
+            accent-color: #2563eb;
+            cursor: pointer;
+        }
+
+        .logo-tol-row {
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            padding-top: 0.35rem;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .logo-tol-row.is-hidden {
+            display: none;
+        }
+
         @media (max-width: 520px) {
             .logo-options-grid {
                 grid-template-columns: 1fr;
@@ -9912,7 +9960,7 @@ $main_site_title = $site_titles['mainTitle'];
                      src="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>"
                      data-default-logo="<?php echo htmlspecialchars($default_logo_url, ENT_QUOTES); ?>"
                      alt="Logo" 
-                     style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; box-shadow: 0 4px 6px rgba(0,0,0,0.2);">
+                     style="width: 40px; height: 40px; border-radius: 50%; object-fit: contain; background: transparent; border: none; box-shadow: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.28));">
                 <h1 id="headerAppTitle"><?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></h1>
             </div>
             <div class="header-right">
@@ -11838,6 +11886,24 @@ $main_site_title = $site_titles['mainTitle'];
                             <input type="range" id="logoZoomRange" class="logo-zoom-slider" min="50" max="250" step="1" value="100">
                             <button type="button" id="logoZoomInBtn" class="logo-step-btn" title="ขยายภาพ" aria-label="ขยายภาพ">+</button>
                             <button type="button" id="logoResetTransformBtn" class="logo-center-btn" title="รีเซ็ตตำแหน่งและขนาดเป็นค่าเริ่มต้น">จัดกึ่งกลาง</button>
+                        </div>
+                    </div>
+
+                    <div class="logo-bg-remove-box">
+                        <div class="logo-toggle-row">
+                            <label class="logo-check-label" for="logoRemoveBgCheck">
+                                <input type="checkbox" id="logoRemoveBgCheck">
+                                <span>ลบพื้นหลังอัตโนมัติ (โชว์เฉพาะรูปโลโก้)</span>
+                            </label>
+                            <label class="logo-check-label" for="logoClipCircleCheck">
+                                <input type="checkbox" id="logoClipCircleCheck" checked>
+                                <span>ตัดกรอบวงกลม (Favicon วงกลม)</span>
+                            </label>
+                        </div>
+                        <div id="logoTolRow" class="logo-tol-row is-hidden">
+                            <span class="logo-control-label" style="white-space: nowrap;">ความเข้มการลบพื้นหลัง</span>
+                            <input type="range" id="logoBgTolRange" class="logo-zoom-slider" min="10" max="95" step="1" value="42">
+                            <span id="logoBgTolValue" class="logo-zoom-readout">42</span>
                         </div>
                     </div>
 
