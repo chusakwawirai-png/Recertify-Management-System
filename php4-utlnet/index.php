@@ -10729,27 +10729,201 @@ $main_site_title = $site_titles['mainTitle'];
             color: #ffffff;
         }
 
-        /* Tables across all pages in Dark Mode */
+        /* Clear legacy Light Mode pastel page backgrounds across ALL 6 pages in Dark Mode */
+        html[data-theme="dark"] #dashboard,
+        html[data-theme="dark"] #employees,
+        html[data-theme="dark"] #expire,
+        html[data-theme="dark"] #logs,
+        html[data-theme="dark"] #users,
+        html[data-theme="dark"] #company {
+            background: transparent !important;
+        }
+        html[data-theme="dark"] #dashboard::before,
+        html[data-theme="dark"] #employees::before,
+        html[data-theme="dark"] #expire::before,
+        html[data-theme="dark"] #logs::before,
+        html[data-theme="dark"] #users::before,
+        html[data-theme="dark"] #company::before {
+            background: none !important;
+        }
+
+        /* Ensure .status-expiring-soon has crisp styling in Light Mode too */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.24rem 0.62rem;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .status-expiring,
+        .status-expiring-soon {
+            background: #fef3c7;
+            color: #92400e;
+            border: 1px solid #fcd34d;
+        }
+
+        /* Tables across all pages in Dark Mode — High-Contrast Deep Navy Rows */
         html[data-theme="dark"] #appContainer .table-container {
-            background: rgba(10, 17, 32, 0.86);
-            border: 1px solid rgba(var(--page-accent-rgb), 0.18);
+            background: #0b1324 !important;
+            border: 1px solid rgba(var(--page-accent-rgb), 0.24) !important;
             border-radius: 14px;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
         }
-        html[data-theme="dark"] #appContainer .table th {
-            background: var(--portal-table-head) !important;
+        html[data-theme="dark"] #appContainer .table,
+        html[data-theme="dark"] .modal .table {
+            background: #0b1324 !important;
+            color: #f1f5f9 !important;
+        }
+        html[data-theme="dark"] #appContainer .table th,
+        html[data-theme="dark"] .modal .table th {
+            background: #101c34 !important;
+            color: #f8fafc !important;
+            text-shadow: none !important;
+            border-bottom: 2px solid rgba(var(--page-accent-rgb), 0.38) !important;
+            border-right: 1px solid rgba(148, 163, 184, 0.14) !important;
+        }
+        html[data-theme="dark"] #appContainer .table tbody tr,
+        html[data-theme="dark"] .modal .table tbody tr {
+            background: #0b1324 !important;
+        }
+        html[data-theme="dark"] #appContainer .table tbody tr:nth-child(even),
+        html[data-theme="dark"] .modal .table tbody tr:nth-child(even) {
+            background: #111c33 !important;
+        }
+        html[data-theme="dark"] #appContainer .table tbody tr:hover,
+        html[data-theme="dark"] .modal .table tbody tr:hover {
+            background: rgba(var(--page-accent-rgb), 0.16) !important;
+        }
+        html[data-theme="dark"] #appContainer .table td,
+        html[data-theme="dark"] .modal .table td {
+            color: #f1f5f9 !important;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.15) !important;
+            background: transparent !important;
+        }
+        html[data-theme="dark"] #employees .table td:nth-child(2),
+        html[data-theme="dark"] #employees .table td:nth-child(3),
+        html[data-theme="dark"] #expire .table td:nth-child(2),
+        html[data-theme="dark"] #expire .table td:nth-child(3) {
+            color: #f8fafc !important;
+            font-weight: 600;
+        }
+
+        /* Special Row States (Urgent / Deleted / Hidden) in Dark Mode */
+        html[data-theme="dark"] #appContainer .table tbody tr.urgent-expiry,
+        html[data-theme="dark"] .modal .table tbody tr.urgent-expiry {
+            background: rgba(245, 158, 11, 0.13) !important;
+            background-color: rgba(245, 158, 11, 0.13) !important;
+        }
+        html[data-theme="dark"] #appContainer .table tbody tr.urgent-expiry:hover {
+            background: rgba(245, 158, 11, 0.22) !important;
+        }
+        html[data-theme="dark"] #appContainer .table tbody tr.urgent-expiry td,
+        html[data-theme="dark"] .modal .table tbody tr.urgent-expiry td {
+            color: #fef3c7 !important;
+        }
+        html[data-theme="dark"] #appContainer .table tbody tr.deleted-row {
+            background: rgba(244, 63, 94, 0.12) !important;
+            opacity: 0.72;
+        }
+        html[data-theme="dark"] #appContainer .table tbody tr.deleted-row td {
             color: #cbd5e1 !important;
-            border-bottom: 1px solid rgba(var(--page-accent-rgb), 0.28) !important;
         }
-        html[data-theme="dark"] #appContainer .table td {
-            color: #e2e8f0;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
-            background: transparent;
+        html[data-theme="dark"] #appContainer .table tbody tr.hidden-row {
+            background: rgba(100, 116, 139, 0.18) !important;
         }
-        html[data-theme="dark"] #appContainer .table tbody tr:nth-child(even) {
-            background: var(--portal-table-row-alt);
+        html[data-theme="dark"] #appContainer .table tbody tr.hidden-row td {
+            color: #cbd5e1 !important;
         }
-        html[data-theme="dark"] #appContainer .table tbody tr:hover {
-            background: rgba(var(--page-accent-rgb), 0.09) !important;
+
+        /* Status, Role, Company & Action Badges in Dark Mode */
+        html[data-theme="dark"] .status-active {
+            background: rgba(16, 185, 129, 0.2) !important;
+            color: #6ee7b7 !important;
+            border: 1px solid rgba(52, 211, 153, 0.42) !important;
+        }
+        html[data-theme="dark"] .status-expiring,
+        html[data-theme="dark"] .status-expiring-soon {
+            background: rgba(245, 158, 11, 0.22) !important;
+            color: #fde68a !important;
+            border: 1px solid rgba(251, 191, 36, 0.46) !important;
+        }
+        html[data-theme="dark"] .status-expired {
+            background: rgba(244, 63, 94, 0.24) !important;
+            color: #fda4af !important;
+            border: 1px solid rgba(251, 113, 133, 0.46) !important;
+        }
+        html[data-theme="dark"] .hidden-badge {
+            background: rgba(148, 163, 184, 0.24) !important;
+            color: #f1f5f9 !important;
+            border: 1px solid rgba(148, 163, 184, 0.36);
+        }
+        html[data-theme="dark"] .bulk-role-badge {
+            background: rgba(148, 163, 184, 0.2) !important;
+            color: #e2e8f0 !important;
+            border: 1px solid rgba(148, 163, 184, 0.3);
+        }
+        html[data-theme="dark"] .bulk-role-badge.r-admin {
+            background: rgba(245, 158, 11, 0.22) !important;
+            color: #fde68a !important;
+            border-color: rgba(251, 191, 36, 0.42);
+        }
+        html[data-theme="dark"] .bulk-role-badge.r-editor {
+            background: rgba(244, 63, 94, 0.22) !important;
+            color: #fda4af !important;
+            border-color: rgba(251, 113, 133, 0.42);
+        }
+        html[data-theme="dark"] .bulk-role-badge.r-user {
+            background: rgba(56, 189, 248, 0.22) !important;
+            color: #7dd3fc !important;
+            border-color: rgba(56, 189, 248, 0.42);
+        }
+        html[data-theme="dark"] .bulk-role-badge.r-viewer {
+            background: rgba(148, 163, 184, 0.2) !important;
+            color: #e2e8f0 !important;
+            border-color: rgba(148, 163, 184, 0.35);
+        }
+        html[data-theme="dark"] .company-days-pill.d-active {
+            background: rgba(16, 185, 129, 0.2) !important;
+            color: #6ee7b7 !important;
+            border-color: rgba(52, 211, 153, 0.42) !important;
+        }
+        html[data-theme="dark"] .company-days-pill.d-warn {
+            background: rgba(245, 158, 11, 0.22) !important;
+            color: #fde68a !important;
+            border-color: rgba(251, 191, 36, 0.45) !important;
+        }
+        html[data-theme="dark"] .company-days-pill.d-expired {
+            background: rgba(244, 63, 94, 0.24) !important;
+            color: #fda4af !important;
+            border-color: rgba(251, 113, 133, 0.45) !important;
+        }
+        html[data-theme="dark"] .company-days-pill.d-na {
+            background: rgba(148, 163, 184, 0.14) !important;
+            color: #94a3b8 !important;
+        }
+        html[data-theme="dark"] .company-dept-badge {
+            background: rgba(56, 189, 248, 0.18) !important;
+            color: #bae6fd !important;
+            border: 1px solid rgba(56, 189, 248, 0.34) !important;
+        }
+        html[data-theme="dark"] .resigned-status-pill.is-left {
+            background: rgba(244, 63, 94, 0.22) !important;
+            color: #fda4af !important;
+        }
+        html[data-theme="dark"] .resigned-status-pill.is-rejoined {
+            background: rgba(16, 185, 129, 0.2) !important;
+            color: #6ee7b7 !important;
+        }
+        html[data-theme="dark"] .employee-photo {
+            border-color: rgba(148, 163, 184, 0.35) !important;
+        }
+        html[data-theme="dark"] #appContainer .checkbox-group label,
+        html[data-theme="dark"] #appContainer .users-count-summary,
+        html[data-theme="dark"] #appContainer .pagination-info {
+            color: #e2e8f0 !important;
         }
 
         /* Pagination in Dark Mode */
@@ -11163,30 +11337,37 @@ $main_site_title = $site_titles['mainTitle'];
             border: 1px solid rgba(56, 189, 248, 0.22) !important;
             box-shadow: 0 18px 42px -18px rgba(2, 6, 23, 0.88) !important;
         }
+        html[data-theme="dark"] #company .company-table {
+            background: #0b1324 !important;
+            color: #f1f5f9 !important;
+        }
         html[data-theme="dark"] #company .company-table thead th {
-            background: rgba(15, 26, 48, 0.98) !important;
-            color: #cbd5e1 !important;
-            border-bottom: 1px solid rgba(56, 189, 248, 0.26) !important;
+            background: #101c34 !important;
+            color: #f8fafc !important;
+            border-bottom: 2px solid rgba(56, 189, 248, 0.34) !important;
         }
         html[data-theme="dark"] #company .company-table thead th.sortable:hover {
             color: #38bdf8 !important;
-            background: rgba(56, 189, 248, 0.1) !important;
+            background: rgba(56, 189, 248, 0.12) !important;
+        }
+        html[data-theme="dark"] #company .company-table tbody tr {
+            background: #0b1324 !important;
         }
         html[data-theme="dark"] #company .company-table tbody td {
-            color: #e2e8f0 !important;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.12) !important;
+            color: #f1f5f9 !important;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.15) !important;
             background: transparent !important;
         }
         html[data-theme="dark"] #company .company-table tbody tr:nth-child(even) {
-            background: rgba(15, 25, 45, 0.48) !important;
+            background: #111c33 !important;
         }
         html[data-theme="dark"] #company .company-table tbody tr:hover {
-            background: rgba(56, 189, 248, 0.1) !important;
+            background: rgba(56, 189, 248, 0.14) !important;
         }
         html[data-theme="dark"] #company .company-pagination-bar {
             background: rgba(10, 17, 32, 0.94) !important;
             border-top: 1px solid rgba(148, 163, 184, 0.16) !important;
-            color: #94a3b8 !important;
+            color: #cbd5e1 !important;
         }
         html[data-theme="dark"] #company .company-notice {
             background: rgba(245, 158, 11, 0.14) !important;
@@ -11198,53 +11379,72 @@ $main_site_title = $site_titles['mainTitle'];
         html[data-theme="dark"] .modal-content,
         html[data-theme="dark"] .site-alert-modal-dialog,
         html[data-theme="dark"] .ce-detail-modal,
-        html[data-theme="dark"] .resigned-modal-content {
+        html[data-theme="dark"] .resigned-modal-content,
+        html[data-theme="dark"] .employee-info {
             background: #0f1a30 !important;
-            color: #e2e8f0 !important;
-            border: 1px solid rgba(56, 189, 248, 0.24) !important;
+            color: #f1f5f9 !important;
+            border: 1px solid rgba(56, 189, 248, 0.28) !important;
             box-shadow: 0 28px 65px rgba(2, 6, 23, 0.85) !important;
         }
-        html[data-theme="dark"] .modal-header {
-            border-bottom: 1px solid rgba(148, 163, 184, 0.16) !important;
+        html[data-theme="dark"] .modal-header,
+        html[data-theme="dark"] #siteAlertModal .modal-header {
+            background: #101d35 !important;
+            color: #f8fafc !important;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.18) !important;
         }
-        html[data-theme="dark"] .modal-title {
+        html[data-theme="dark"] .modal-body,
+        html[data-theme="dark"] #siteAlertModal .modal-body,
+        html[data-theme="dark"] .modal-footer,
+        html[data-theme="dark"] .menu-perm-footer,
+        html[data-theme="dark"] .emp-hist-topbar {
+            background: #0c1528 !important;
+            color: #f1f5f9 !important;
+            border-color: rgba(148, 163, 184, 0.18) !important;
+        }
+        html[data-theme="dark"] .modal-title,
+        html[data-theme="dark"] .employee-info h3 {
             color: #f8fafc !important;
         }
         html[data-theme="dark"] .modal-body label,
-        html[data-theme="dark"] .modal-content label {
+        html[data-theme="dark"] .modal-content label,
+        html[data-theme="dark"] .employee-info p {
             color: #cbd5e1 !important;
         }
         html[data-theme="dark"] .modal-content input,
         html[data-theme="dark"] .modal-content select,
         html[data-theme="dark"] .modal-content textarea {
-            background: rgba(9, 16, 30, 0.9) !important;
+            background: rgba(9, 16, 30, 0.94) !important;
             color: #f8fafc !important;
-            border: 1px solid rgba(148, 163, 184, 0.26) !important;
+            border: 1px solid rgba(148, 163, 184, 0.28) !important;
             color-scheme: dark;
         }
         html[data-theme="dark"] .site-alert-modal-body,
         html[data-theme="dark"] .site-alert-controls,
         html[data-theme="dark"] .site-alert-table-wrap {
             background: #0c1528 !important;
-            color: #e2e8f0 !important;
-            border-color: rgba(148, 163, 184, 0.16) !important;
+            color: #f1f5f9 !important;
+            border-color: rgba(148, 163, 184, 0.18) !important;
         }
         html[data-theme="dark"] .site-alert-kpi {
-            background: rgba(15, 25, 45, 0.9) !important;
-            border-color: rgba(148, 163, 184, 0.2) !important;
-            color: #e2e8f0 !important;
+            background: rgba(15, 25, 45, 0.92) !important;
+            border-color: rgba(148, 163, 184, 0.22) !important;
+            color: #f1f5f9 !important;
         }
         html[data-theme="dark"] .site-alert-table th {
             background: #13213d !important;
-            color: #cbd5e1 !important;
-            border-bottom-color: rgba(56, 189, 248, 0.25) !important;
+            color: #f8fafc !important;
+            border-bottom-color: rgba(56, 189, 248, 0.28) !important;
         }
         html[data-theme="dark"] .site-alert-table td {
-            color: #e2e8f0 !important;
-            border-bottom-color: rgba(148, 163, 184, 0.12) !important;
+            color: #f1f5f9 !important;
+            border-bottom-color: rgba(148, 163, 184, 0.14) !important;
         }
         html[data-theme="dark"] .site-alert-table tbody tr:hover {
-            background: rgba(56, 189, 248, 0.08) !important;
+            background: rgba(56, 189, 248, 0.12) !important;
+        }
+        html[data-theme="dark"] .resigned-modal-content td div,
+        html[data-theme="dark"] .resigned-modal-content td {
+            color: #f1f5f9 !important;
         }
 
         /* Responsive header polish */
