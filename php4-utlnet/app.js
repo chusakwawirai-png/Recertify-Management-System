@@ -6038,37 +6038,560 @@
         loginPwInput.focus();
       });
     }
-    const loginCardEl = optEl("loginCard");
-    if (loginCardEl) {
-      let loginCardReady = false;
-      loginCardEl.addEventListener("animationend", () => {
-        loginCardEl.style.animation = "none";
-        loginCardReady = true;
-      }, { once: true });
-      const canHoverTilt = () => window.innerWidth > 640 && (!window.matchMedia || window.matchMedia("(pointer: fine)").matches);
-      loginCardEl.addEventListener("mousemove", (evt) => {
-        if (!canHoverTilt()) return;
-        const rect = loginCardEl.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        const relX = (evt.clientX - rect.left) / rect.width;
-        const relY = (evt.clientY - rect.top) / rect.height;
-        loginCardEl.style.setProperty("--spot-x", (relX * 100).toFixed(2) + "%");
-        loginCardEl.style.setProperty("--spot-y", (relY * 100).toFixed(2) + "%");
-        if (!loginCardReady) {
-          loginCardEl.style.animation = "none";
-          loginCardReady = true;
+    (function initLoginMotionEngine() {
+      const container = optEl("loginContainer");
+      const cardEl = optEl("loginCard");
+      if (!container || !cardEl) return;
+
+      const farLayer = container.querySelector('[data-parallax-depth="far"]');
+      const midLayer = container.querySelector('[data-parallax-depth="mid"]');
+      const nearLayer = container.querySelector('[data-parallax-depth="near"]');
+      const spotlightEl = optEl("loginViewportSpotlight");
+      const canvas = optEl("loginCircuitCanvas");
+      const ctx = canvas ? canvas.getContext("2d") : null;
+      const magneticBtns = Array.prototype.slice.call(container.querySelectorAll(".login-submit-btn"));
+
+      const reducedMotionMQ = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+      const finePointerMQ = window.matchMedia ? window.matchMedia("(hover: hover) and (pointer: fine)") : null;
+
+      function isMotionAllowed() {
+        if (reducedMotionMQ && reducedMotionMQ.matches) return false;
+        if (finePointerMQ && !finePointerMQ.matches) return false;
+        if (window.innerWidth <= 640) return false;
+        return true;
+      }
+
+      function isLoginVisible() {
+        if (document.hidden) return false;
+        if (container.style.display === "none") return false;
+        return container.offsetParent !== null || window.getComputedStyle(container).display !== "none";
+      }
+
+      function damp(current, target, lambda, dt) {
+        return current + (target - current) * (1 - Math.exp(-lambda * dt));
+      }
+
+      let rafId = 0;
+      let lastTs = 0;
+      let cardEntryDone = false;
+      let pointerInside = false;
+      let cardHovered = false;
+      let viewW = window.innerWidth || 1280;
+      let viewH = window.innerHeight || 720;
+      let canvasW = 0;
+      let canvasH = 0;
+
+      // Normalized target cursor [-1, 1] and pixel coordinates
+      const target = {
+        nx: 0,
+        ny: 0,
+        px: viewW * 0.5,
+        py: viewH * 0.5,
+        rotX: 0,
+        rotY: 0,
+        cardLift: 0,
+        sheenX: 50,
+        sheenY: 12,
+        sheenOpacity: 0.36,
+        spotOpacity: 0
+      };
+
+      const cur = {
+        farX: 0, farY: 0,
+        midX: 0, midY: 0,
+        nearX: 0, nearY: 0,
+        spotPx: viewW * 0.5,
+        spotPy: viewH * 0.5,
+        rotX: 0, rotY: 0,
+        cardLift: 0,
+        sheenX: 50, sheenY: 12,
+        sheenOpacity: 0.36,
+        spotOpacity: 0
+      };
+
+      const magStates = magneticBtns.map((btn) => ({
+        el: btn,
+        hovered: false,
+        tx: 0,
+        ty: 0,
+        cx: 0,
+        cy: 0
+      }));
+
+      // Procedural PCB/IC trace network + traveling energy pulses + cursor trail motes
+      let traces = [];
+      let pulses = [];
+      const trailSparks = [];
+      let lastTrailX = -999;
+      let lastTrailY = -999;
+
+      function buildCircuitGeometry(w, h) {
+        const specs = [
+          // Upper-right IC bus cluster (matching semiconductor cleanroom HUD)
+          { color: [34, 211, 238], pts: [[0.99, 0.06], [0.91, 0.06], [0.87, 0.11], [0.80, 0.11], [0.76, 0.16], [0.71, 0.16]] },
+          { color: [56, 189, 248], pts: [[0.99, 0.14], [0.93, 0.14], [0.88, 0.19], [0.82, 0.19], [0.77, 0.25], [0.72, 0.25]] },
+          { color: [139, 92, 246], pts: [[0.97, 0.28], [0.90, 0.28], [0.86, 0.34], [0.80, 0.34], [0.75, 0.40]] },
+          { color: [34, 211, 238], pts: [[0.94, 0.02], [0.94, 0.12], [0.89, 0.17], [0.89, 0.31], [0.84, 0.37], [0.84, 0.48]] },
+          // Left cleanroom telemetry traces
+          { color: [56, 189, 248], pts: [[0.01, 0.14], [0.09, 0.14], [0.14, 0.20], [0.22, 0.20], [0.26, 0.25]] },
+          { color: [139, 92, 246], pts: [[0.01, 0.29], [0.08, 0.29], [0.13, 0.35], [0.20, 0.35], [0.25, 0.41]] },
+          { color: [34, 211, 238], pts: [[0.05, 0.04], [0.05, 0.19], [0.10, 0.24], [0.10, 0.39], [0.15, 0.45]] },
+          // Lower-left wafer / IC board lanes
+          { color: [34, 211, 238], pts: [[0.01, 0.64], [0.11, 0.64], [0.17, 0.70], [0.27, 0.70], [0.33, 0.78]] },
+          { color: [251, 191, 36], pts: [[0.02, 0.76], [0.14, 0.76], [0.20, 0.82], [0.29, 0.82], [0.34, 0.90]] },
+          { color: [56, 189, 248], pts: [[0.04, 0.94], [0.16, 0.87], [0.24, 0.87], [0.30, 0.95]] },
+          { color: [168, 85, 247], pts: [[0.01, 0.84], [0.09, 0.84], [0.14, 0.91], [0.23, 0.91], [0.28, 0.98]] },
+          // Lower-right wafer / IC board lanes
+          { color: [34, 211, 238], pts: [[0.99, 0.63], [0.89, 0.63], [0.83, 0.69], [0.73, 0.69], [0.67, 0.77]] },
+          { color: [251, 191, 36], pts: [[0.98, 0.75], [0.86, 0.75], [0.80, 0.81], [0.71, 0.81], [0.66, 0.89]] },
+          { color: [56, 189, 248], pts: [[0.96, 0.94], [0.84, 0.86], [0.76, 0.86], [0.70, 0.95]] },
+          { color: [168, 85, 247], pts: [[0.99, 0.83], [0.91, 0.83], [0.86, 0.90], [0.77, 0.90], [0.72, 0.98]] }
+        ];
+
+        traces = specs.map((spec) => {
+          const pts = spec.pts.map((p) => ({ x: p[0] * w, y: p[1] * h }));
+          const segLens = [];
+          let totalLen = 0;
+          for (let i = 0; i < pts.length - 1; i++) {
+            const dx = pts[i + 1].x - pts[i].x;
+            const dy = pts[i + 1].y - pts[i].y;
+            const len = Math.hypot(dx, dy);
+            segLens.push(len);
+            totalLen += len;
+          }
+          return { color: spec.color, pts, segLens, totalLen };
+        });
+
+        pulses = [];
+        traces.forEach((trace, tIdx) => {
+          const count = tIdx < 7 ? 1 : 2;
+          for (let k = 0; k < count; k++) {
+            pulses.push({
+              traceIdx: tIdx,
+              progress: (k * 0.52 + (tIdx * 0.19) % 1) % 1,
+              baseSpeed: 0.085 + ((tIdx * 17 + k * 29) % 10) * 0.011,
+              dir: (tIdx + k) % 2 === 0 ? 1 : -1,
+              tailFrac: 0.14 + ((tIdx + k) % 3) * 0.035
+            });
+          }
+        });
+      }
+
+      function pointAtTrace(trace, dist) {
+        const clamped = Math.max(0, Math.min(trace.totalLen, dist));
+        let acc = 0;
+        for (let i = 0; i < trace.segLens.length; i++) {
+          const seg = trace.segLens[i];
+          if (acc + seg >= clamped || i === trace.segLens.length - 1) {
+            const t = seg > 0 ? (clamped - acc) / seg : 0;
+            const a = trace.pts[i];
+            const b = trace.pts[i + 1];
+            return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+          }
+          acc += seg;
         }
-        const maxDeg = 3.2;
-        const rotY = ((relX - 0.5) * 2 * maxDeg).toFixed(2);
-        const rotX = ((0.5 - relY) * 2 * maxDeg).toFixed(2);
-        loginCardEl.style.transform = `perspective(1000px) rotateX(${rotX}deg) rotateY(${rotY}deg) translateY(-2px)`;
+        return trace.pts[0];
+      }
+
+      function resizeCanvas() {
+        viewW = window.innerWidth || 1280;
+        viewH = window.innerHeight || 720;
+        if (!canvas || !ctx) return;
+        const rect = canvas.getBoundingClientRect();
+        canvasW = Math.max(1, Math.round(rect.width || viewW));
+        canvasH = Math.max(1, Math.round(rect.height || viewH));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(canvasW * dpr);
+        canvas.height = Math.round(canvasH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        buildCircuitGeometry(canvasW, canvasH);
+      }
+
+      function renderCircuits(dt) {
+        if (!ctx || !canvasW || !canvasH) return;
+        ctx.clearRect(0, 0, canvasW, canvasH);
+
+        // Map viewport cursor into near-layer canvas coordinates
+        const layerRect = canvas.getBoundingClientRect();
+        const cursorX = cur.spotPx - layerRect.left;
+        const cursorY = cur.spotPy - layerRect.top;
+        const activeRadius = 250;
+
+        // 1. Base PCB trace lines + cursor-proximity illumination
+        for (let i = 0; i < traces.length; i++) {
+          const tr = traces[i];
+          const c = tr.color;
+          let minDist = 9999;
+          if (pointerInside) {
+            for (let p = 0; p < tr.pts.length; p++) {
+              const d = Math.hypot(tr.pts[p].x - cursorX, tr.pts[p].y - cursorY);
+              if (d < minDist) minDist = d;
+            }
+          }
+          const boost = pointerInside ? Math.max(0, 1 - minDist / (activeRadius * 1.15)) : 0;
+
+          ctx.beginPath();
+          ctx.moveTo(tr.pts[0].x, tr.pts[0].y);
+          for (let p = 1; p < tr.pts.length; p++) {
+            ctx.lineTo(tr.pts[p].x, tr.pts[p].y);
+          }
+          ctx.lineWidth = 1.05 + boost * 0.75;
+          ctx.strokeStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${(0.11 + boost * 0.26).toFixed(3)})`;
+          ctx.stroke();
+
+          // IC endpoint pads / vias
+          const lastPt = tr.pts[tr.pts.length - 1];
+          const padR = 2.4 + boost * 1.6;
+          ctx.beginPath();
+          ctx.arc(lastPt.x, lastPt.y, padR, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${(0.28 + boost * 0.55).toFixed(3)})`;
+          ctx.fill();
+          if (boost > 0.15) {
+            ctx.beginPath();
+            ctx.arc(lastPt.x, lastPt.y, padR + 4.5 * boost, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${(boost * 0.38).toFixed(3)})`;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
+
+        // 2. Traveling glowing energy data pulses (speed up & brighten near cursor)
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let i = 0; i < pulses.length; i++) {
+          const pulse = pulses[i];
+          const tr = traces[pulse.traceIdx];
+          if (!tr || tr.totalLen <= 0) continue;
+
+          const headDist = pulse.progress * tr.totalLen;
+          const headPt = pointAtTrace(tr, headDist);
+          const distToCursor = pointerInside ? Math.hypot(headPt.x - cursorX, headPt.y - cursorY) : 9999;
+          const proximity = pointerInside ? Math.max(0, 1 - distToCursor / activeRadius) : 0;
+
+          const speedMult = 1 + proximity * 1.75;
+          pulse.progress += pulse.dir * pulse.baseSpeed * speedMult * dt;
+          if (pulse.progress > 1) pulse.progress -= 1;
+          else if (pulse.progress < 0) pulse.progress += 1;
+
+          const c = tr.color;
+          const tailLen = tr.totalLen * (pulse.tailFrac + proximity * 0.08);
+          const steps = 6;
+          for (let s = 0; s < steps; s++) {
+            const f0 = s / steps;
+            const f1 = (s + 1) / steps;
+            const d0 = headDist - pulse.dir * tailLen * f0;
+            const d1 = headDist - pulse.dir * tailLen * f1;
+            if (d0 < 0 || d0 > tr.totalLen || d1 < 0 || d1 > tr.totalLen) continue;
+            const p0 = pointAtTrace(tr, d0);
+            const p1 = pointAtTrace(tr, d1);
+            const alpha = (1 - f0) * (0.42 + proximity * 0.5);
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.lineWidth = (2.1 - f0 * 1.1) + proximity * 1.1;
+            ctx.strokeStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${alpha.toFixed(3)})`;
+            ctx.stroke();
+          }
+
+          // Bright leading energy head
+          const headR = 2.1 + proximity * 2.2;
+          const glow = ctx.createRadialGradient(headPt.x, headPt.y, 0, headPt.x, headPt.y, headR * 4.2);
+          glow.addColorStop(0, `rgba(255, 255, 255, ${(0.72 + proximity * 0.28).toFixed(3)})`);
+          glow.addColorStop(0.32, `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${(0.55 + proximity * 0.4).toFixed(3)})`);
+          glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(headPt.x, headPt.y, headR * 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 3. Faint cursor energy trail sparks
+        for (let i = trailSparks.length - 1; i >= 0; i--) {
+          const sp = trailSparks[i];
+          sp.life -= dt;
+          if (sp.life <= 0) {
+            trailSparks.splice(i, 1);
+            continue;
+          }
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          const ratio = sp.life / sp.maxLife;
+          const rad = sp.radius * (0.6 + ratio * 0.7);
+          const g = ctx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, rad * 3.4);
+          g.addColorStop(0, `rgba(224, 242, 254, ${(ratio * 0.55).toFixed(3)})`);
+          g.addColorStop(0.45, `rgba(${sp.color[0]}, ${sp.color[1]}, ${sp.color[2]}, ${(ratio * 0.34).toFixed(3)})`);
+          g.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, rad * 3.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function resetAllMotion() {
+        if (farLayer) farLayer.style.transform = "";
+        if (midLayer) midLayer.style.transform = "";
+        if (nearLayer) nearLayer.style.transform = "";
+        if (spotlightEl) {
+          spotlightEl.classList.remove("is-visible");
+          spotlightEl.style.transform = "translate3d(-999px, -999px, 0)";
+        }
+        cardEl.classList.remove("is-motion-active");
+        cardEl.style.transform = "";
+        cardEl.style.removeProperty("--sheen-x");
+        cardEl.style.removeProperty("--sheen-y");
+        cardEl.style.removeProperty("--sheen-opacity");
+        cardEl.style.removeProperty("--spot-x");
+        cardEl.style.removeProperty("--spot-y");
+        cardEl.style.removeProperty("--spot-opacity");
+        magStates.forEach((m) => {
+          m.hovered = false;
+          m.tx = 0; m.ty = 0; m.cx = 0; m.cy = 0;
+          m.el.classList.remove("is-magnetic-active");
+          m.el.style.removeProperty("--mag-x");
+          m.el.style.removeProperty("--mag-y");
+        });
+        if (ctx && canvasW && canvasH) ctx.clearRect(0, 0, canvasW, canvasH);
+      }
+
+      function stopLoop() {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        lastTs = 0;
+      }
+
+      function tick(ts) {
+        if (!isMotionAllowed() || !isLoginVisible()) {
+          stopLoop();
+          if (!isMotionAllowed()) resetAllMotion();
+          return;
+        }
+        const dt = lastTs ? Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000)) : 0.016;
+        lastTs = ts;
+
+        // 1. Multi-layer parallax opposite to cursor with smooth exponential damping
+        const farTx = -target.nx * 16;
+        const farTy = -target.ny * 10;
+        const midTx = -target.nx * 30;
+        const midTy = -target.ny * 18;
+        const nearTx = -target.nx * 44;
+        const nearTy = -target.ny * 26;
+
+        cur.farX = damp(cur.farX, farTx, 4.2, dt);
+        cur.farY = damp(cur.farY, farTy, 4.2, dt);
+        cur.midX = damp(cur.midX, midTx, 5.4, dt);
+        cur.midY = damp(cur.midY, midTy, 5.4, dt);
+        cur.nearX = damp(cur.nearX, nearTx, 6.6, dt);
+        cur.nearY = damp(cur.nearY, nearTy, 6.6, dt);
+
+        if (farLayer) farLayer.style.transform = `translate3d(${cur.farX.toFixed(2)}px, ${cur.farY.toFixed(2)}px, 0)`;
+        if (midLayer) midLayer.style.transform = `translate3d(${cur.midX.toFixed(2)}px, ${cur.midY.toFixed(2)}px, 0)`;
+        if (nearLayer) nearLayer.style.transform = `translate3d(${cur.nearX.toFixed(2)}px, ${cur.nearY.toFixed(2)}px, 0)`;
+
+        // 2. Smooth viewport cursor spotlight
+        cur.spotPx = damp(cur.spotPx, target.px, 9.0, dt);
+        cur.spotPy = damp(cur.spotPy, target.py, 9.0, dt);
+        if (spotlightEl) {
+          spotlightEl.style.transform = `translate3d(${cur.spotPx.toFixed(1)}px, ${cur.spotPy.toFixed(1)}px, 0)`;
+        }
+
+        // 3. Subtle 3D card tilt (max ~5 deg) + dynamic border sheen
+        cur.rotX = damp(cur.rotX, target.rotX, 7.5, dt);
+        cur.rotY = damp(cur.rotY, target.rotY, 7.5, dt);
+        cur.cardLift = damp(cur.cardLift, target.cardLift, 7.5, dt);
+        cur.sheenX = damp(cur.sheenX, target.sheenX, 9.5, dt);
+        cur.sheenY = damp(cur.sheenY, target.sheenY, 9.5, dt);
+        cur.sheenOpacity = damp(cur.sheenOpacity, target.sheenOpacity, 8.0, dt);
+        cur.spotOpacity = damp(cur.spotOpacity, target.spotOpacity, 8.0, dt);
+
+        if (cardEntryDone) {
+          cardEl.style.transform = `perspective(1200px) rotateX(${cur.rotX.toFixed(3)}deg) rotateY(${cur.rotY.toFixed(3)}deg) translate3d(0, ${cur.cardLift.toFixed(2)}px, 0)`;
+        }
+        cardEl.style.setProperty("--sheen-x", `${cur.sheenX.toFixed(2)}%`);
+        cardEl.style.setProperty("--sheen-y", `${cur.sheenY.toFixed(2)}%`);
+        cardEl.style.setProperty("--sheen-opacity", cur.sheenOpacity.toFixed(3));
+        cardEl.style.setProperty("--spot-x", `${cur.sheenX.toFixed(2)}%`);
+        cardEl.style.setProperty("--spot-y", `${cur.sheenY.toFixed(2)}%`);
+        cardEl.style.setProperty("--spot-opacity", cur.spotOpacity.toFixed(3));
+
+        // 4. Magnetic Sign In button smooth pull
+        for (let i = 0; i < magStates.length; i++) {
+          const m = magStates[i];
+          m.cx = damp(m.cx, m.tx, 12.5, dt);
+          m.cy = damp(m.cy, m.ty, 12.5, dt);
+          if (Math.abs(m.cx) > 0.02 || Math.abs(m.cy) > 0.02 || m.hovered) {
+            m.el.style.setProperty("--mag-x", `${m.cx.toFixed(2)}px`);
+            m.el.style.setProperty("--mag-y", `${m.cy.toFixed(2)}px`);
+          } else {
+            m.el.style.setProperty("--mag-x", "0px");
+            m.el.style.setProperty("--mag-y", "0px");
+          }
+        }
+
+        // 5. Render PCB/IC traces + energy pulses + cursor trail
+        renderCircuits(dt);
+
+        rafId = window.requestAnimationFrame(tick);
+      }
+
+      function syncEngineState() {
+        if (!isMotionAllowed()) {
+          stopLoop();
+          resetAllMotion();
+          return;
+        }
+        if (!isLoginVisible()) {
+          stopLoop();
+          return;
+        }
+        resizeCanvas();
+        magStates.forEach((m) => m.el.classList.add("is-magnetic-active"));
+        if (!rafId) {
+          lastTs = 0;
+          rafId = window.requestAnimationFrame(tick);
+        }
+      }
+
+      cardEl.addEventListener("animationend", () => {
+        cardEl.style.animation = "none";
+        cardEntryDone = true;
+        if (isMotionAllowed()) cardEl.classList.add("is-motion-active");
+      }, { once: true });
+
+      container.addEventListener("pointermove", (evt) => {
+        if (evt.pointerType === "touch" || !isMotionAllowed() || !isLoginVisible()) return;
+        pointerInside = true;
+        if (!cardEntryDone) {
+          cardEl.style.animation = "none";
+          cardEntryDone = true;
+          cardEl.classList.add("is-motion-active");
+        }
+        if (spotlightEl) spotlightEl.classList.add("is-visible");
+
+        const rect = container.getBoundingClientRect();
+        const x = evt.clientX - rect.left;
+        const y = evt.clientY - rect.top;
+        target.px = x;
+        target.py = y;
+        target.nx = Math.max(-1, Math.min(1, (x / Math.max(1, rect.width)) * 2 - 1));
+        target.ny = Math.max(-1, Math.min(1, (y / Math.max(1, rect.height)) * 2 - 1));
+
+        // Update 3D card tilt & dynamic outer border sheen
+        const cRect = cardEl.getBoundingClientRect();
+        if (cRect.width && cRect.height) {
+          const relX = (evt.clientX - cRect.left) / cRect.width;
+          const relY = (evt.clientY - cRect.top) / cRect.height;
+          const clampedX = Math.max(-0.25, Math.min(1.25, relX));
+          const clampedY = Math.max(-0.25, Math.min(1.25, relY));
+          target.sheenX = clampedX * 100;
+          target.sheenY = clampedY * 100;
+
+          if (cardHovered) {
+            const maxDeg = 5.0;
+            target.rotY = Math.max(-maxDeg, Math.min(maxDeg, (relX - 0.5) * 2 * maxDeg));
+            target.rotX = Math.max(-maxDeg, Math.min(maxDeg, (0.5 - relY) * 2 * maxDeg));
+            target.cardLift = -3;
+            target.sheenOpacity = 0.92;
+            target.spotOpacity = 0.95;
+          } else {
+            const ambientDeg = 2.1;
+            target.rotY = target.nx * ambientDeg;
+            target.rotX = -target.ny * ambientDeg;
+            target.cardLift = 0;
+            target.sheenOpacity = 0.52;
+            target.spotOpacity = 0.32;
+          }
+        }
+
+        // Spawn subtle energy trail sparks along cursor path
+        if (canvas && Math.hypot(x - lastTrailX, y - lastTrailY) > 22) {
+          lastTrailX = x;
+          lastTrailY = y;
+          const cRectCanvas = canvas.getBoundingClientRect();
+          if (trailSparks.length < 26) {
+            trailSparks.push({
+              x: evt.clientX - cRectCanvas.left,
+              y: evt.clientY - cRectCanvas.top,
+              vx: (Math.random() - 0.5) * 22,
+              vy: (Math.random() - 0.5) * 22 - 8,
+              radius: 1.8 + Math.random() * 1.4,
+              life: 0.48,
+              maxLife: 0.48,
+              color: Math.random() > 0.38 ? [34, 211, 238] : [168, 85, 247]
+            });
+          }
+        }
+      }, { passive: true });
+
+      container.addEventListener("pointerleave", () => {
+        pointerInside = false;
+        cardHovered = false;
+        target.nx = 0;
+        target.ny = 0;
+        target.rotX = 0;
+        target.rotY = 0;
+        target.cardLift = 0;
+        target.sheenX = 50;
+        target.sheenY = 12;
+        target.sheenOpacity = 0.36;
+        target.spotOpacity = 0;
+        if (spotlightEl) spotlightEl.classList.remove("is-visible");
       });
-      loginCardEl.addEventListener("mouseleave", () => {
-        loginCardEl.style.transform = "";
-        loginCardEl.style.removeProperty("--spot-x");
-        loginCardEl.style.removeProperty("--spot-y");
+
+      cardEl.addEventListener("pointerenter", (evt) => {
+        if (evt.pointerType === "touch") return;
+        cardHovered = true;
       });
-    }
+      cardEl.addEventListener("pointerleave", () => {
+        cardHovered = false;
+      });
+
+      // Magnetic hover pull on Sign In / Create Admin buttons
+      magStates.forEach((m) => {
+        m.el.addEventListener("pointerenter", (evt) => {
+          if (evt.pointerType === "touch" || !isMotionAllowed()) return;
+          m.hovered = true;
+        });
+        m.el.addEventListener("pointermove", (evt) => {
+          if (evt.pointerType === "touch" || !isMotionAllowed()) return;
+          const bRect = m.el.getBoundingClientRect();
+          if (!bRect.width || !bRect.height) return;
+          const rx = (evt.clientX - bRect.left) / bRect.width;
+          const ry = (evt.clientY - bRect.top) / bRect.height;
+          m.el.style.setProperty("--btn-x", `${(rx * 100).toFixed(1)}%`);
+          m.el.style.setProperty("--btn-y", `${(ry * 100).toFixed(1)}%`);
+          m.tx = (rx - 0.5) * 13;
+          m.ty = (ry - 0.5) * 7.5 - 2;
+        }, { passive: true });
+        m.el.addEventListener("pointerleave", () => {
+          m.hovered = false;
+          m.tx = 0;
+          m.ty = 0;
+        });
+      });
+
+      let resizeTimer = 0;
+      window.addEventListener("resize", () => {
+        window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(syncEngineState, 120);
+      });
+      document.addEventListener("visibilitychange", syncEngineState);
+      if (reducedMotionMQ && typeof reducedMotionMQ.addEventListener === "function") {
+        reducedMotionMQ.addEventListener("change", syncEngineState);
+      }
+      if (finePointerMQ && typeof finePointerMQ.addEventListener === "function") {
+        finePointerMQ.addEventListener("change", syncEngineState);
+      }
+      if (typeof MutationObserver === "function") {
+        const visObserver = new MutationObserver(syncEngineState);
+        visObserver.observe(container, { attributes: true, attributeFilter: ["style", "class"] });
+      }
+
+      syncEngineState();
+    })();
     el("logoutBtn").addEventListener("click", () => {
       void logout();
     });

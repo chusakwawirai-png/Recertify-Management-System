@@ -16,19 +16,31 @@
 <body>
 <!-- Login Screen -->
     <div id="loginContainer" class="login-container">
-        <div class="login-bg-grid" aria-hidden="true"></div>
-        <div class="login-aurora orb-1" aria-hidden="true"></div>
-        <div class="login-aurora orb-2" aria-hidden="true"></div>
-        <div class="login-aurora orb-3" aria-hidden="true"></div>
-        <div class="login-particles" aria-hidden="true">
-            <span class="login-particle p1"></span>
-            <span class="login-particle p2"></span>
-            <span class="login-particle p3"></span>
-            <span class="login-particle p4"></span>
-            <span class="login-particle p5"></span>
-            <span class="login-particle p6"></span>
+        <div class="login-parallax-layer login-layer-far" data-parallax-depth="far" aria-hidden="true">
+            <div class="login-bg-factory"></div>
         </div>
+        <div class="login-parallax-layer login-layer-mid" data-parallax-depth="mid" aria-hidden="true">
+            <div class="login-mid-wafer"></div>
+            <div class="login-bg-grid"></div>
+            <div class="login-aurora orb-1"></div>
+            <div class="login-aurora orb-2"></div>
+            <div class="login-aurora orb-3"></div>
+        </div>
+        <div class="login-parallax-layer login-layer-near" data-parallax-depth="near" aria-hidden="true">
+            <canvas id="loginCircuitCanvas" class="login-circuit-canvas"></canvas>
+            <div class="login-particles">
+                <span class="login-particle p1"></span>
+                <span class="login-particle p2"></span>
+                <span class="login-particle p3"></span>
+                <span class="login-particle p4"></span>
+                <span class="login-particle p5"></span>
+                <span class="login-particle p6"></span>
+            </div>
+        </div>
+        <div class="login-bg-vignette" aria-hidden="true"></div>
+        <div id="loginViewportSpotlight" class="login-viewport-spotlight" aria-hidden="true"></div>
         <div id="loginCard" class="login-card">
+            <div class="login-card-border-sheen" aria-hidden="true"></div>
             <div class="login-card-spotlight" aria-hidden="true"></div>
             <div class="login-brand">
                 <div class="login-logo-stage">
