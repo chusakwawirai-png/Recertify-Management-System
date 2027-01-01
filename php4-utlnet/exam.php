@@ -1,5 +1,9 @@
 <?php
 header('Content-Type: text/html; charset=utf-8');
+require_once dirname(__FILE__) . '/site_titles_helper.php';
+$site_titles = cs2_load_site_titles(dirname(__FILE__));
+$main_site_title = $site_titles['mainTitle'];
+$exam_site_title = $site_titles['examTitle'];
 $default_logo_url = 'https://i.pinimg.com/1200x/aa/0f/2b/aa0f2bd873a441d87e92e4c408031307.jpg';
 $logo_file_path = dirname(__FILE__) . '/data/logo.php';
 $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtime($logo_file_path)) : $default_logo_url;
@@ -9,7 +13,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>UTL e-Learning · ระบบตรวจสอบสถานะการสอบพนักงาน</title>
+<title><?php echo htmlspecialchars($exam_site_title, ENT_QUOTES); ?></title>
 <link id="appFavicon" rel="icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>">
 <link id="appShortcutIcon" rel="shortcut icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>">
 <link rel="apple-touch-icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>">
@@ -1089,10 +1093,10 @@ html.dark .hist-recent-tag {
 <header>
   <div class="header-inner">
     <div class="brand">
-      <a class="brand-mark" href="index.php" title="กลับไปหน้า Certification System 2.0">
-        <img id="brandLogoImg" src="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" alt="Certification System 2.0" onerror="this.style.display='none';this.parentNode.textContent='U';">
+      <a id="examBrandHomeLink" class="brand-mark" href="index.php" title="กลับไปหน้า <?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?>">
+        <img id="brandLogoImg" src="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" alt="<?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?>" onerror="this.style.display='none';this.parentNode.textContent='U';">
       </a>
-      <div class="brand-title">UTL e-Learning · ระบบตรวจสอบสถานะการสอบพนักงาน</div>
+      <div id="examBrandTitle" class="brand-title"><?php echo htmlspecialchars($exam_site_title, ENT_QUOTES); ?></div>
     </div>
     <div id="header-actions" class="header-actions">
       <span id="connLabel" class="conn-text viewer-hidden">รอข้อมูลจาก Moodle</span>
@@ -1429,7 +1433,7 @@ html.dark .hist-recent-tag {
     <div class="modal-head">
       <div>
         <div class="modal-title">เข้าสู่ระบบเพื่อแก้ไขข้อมูล</div>
-        <div class="c-muted">ใช้บัญชีเดียวกับ Certification System 2.0 (Admin / Editor / User)</div>
+        <div class="c-muted">ใช้บัญชีเดียวกับ <span id="examLoginBrandName"><?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></span> (Admin / Editor / User)</div>
       </div>
       <button id="loginClose" class="btn" type="button">ปิด</button>
     </div>
@@ -4415,9 +4419,33 @@ html.dark .hist-recent-tag {
     }
   });
 
-  // อัปเดตหน้า exam.php ที่เปิดค้างไว้ในแท็บอื่นทันที เมื่อมีแท็บ Moodle ส่งผลสอบใหม่กลับมาบันทึกใน localStorage
+  // อัปเดตหน้า exam.php ที่เปิดค้างไว้ในแท็บอื่นทันที เมื่อมีแท็บ Moodle ส่งผลสอบใหม่หรือเมื่อ Admin เปลี่ยนชื่อเว็บเพจ
   window.addEventListener('storage', (ev) => {
-    if (!ev || ev.key !== K_EXAMS || !state.payload) return;
+    if (!ev) return;
+    if (ev.key === 'cs2_site_titles_v1' && ev.newValue) {
+      try {
+        const parsed = JSON.parse(ev.newValue);
+        if (parsed && typeof parsed === 'object') {
+          if (typeof parsed.examTitle === 'string' && parsed.examTitle.trim()) {
+            const nextExamTitle = parsed.examTitle.trim();
+            document.title = nextExamTitle;
+            const brandEl = document.getElementById('examBrandTitle');
+            if (brandEl) brandEl.textContent = nextExamTitle;
+          }
+          if (typeof parsed.mainTitle === 'string' && parsed.mainTitle.trim()) {
+            const nextMainTitle = parsed.mainTitle.trim();
+            const loginBrandEl = document.getElementById('examLoginBrandName');
+            if (loginBrandEl) loginBrandEl.textContent = nextMainTitle;
+            const homeLink = document.getElementById('examBrandHomeLink');
+            if (homeLink) homeLink.title = 'กลับไปหน้า ' + nextMainTitle;
+            const logoImg = document.getElementById('brandLogoImg');
+            if (logoImg) logoImg.alt = nextMainTitle;
+          }
+        }
+      } catch (e) {}
+      return;
+    }
+    if (ev.key !== K_EXAMS || !state.payload) return;
     const realUid = state.payload.uid && state.payload.uid !== '-';
     const uidKey = realUid ? state.payload.uid : state.payload.user;
     if (!uidKey) return;

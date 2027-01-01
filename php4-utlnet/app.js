@@ -85,6 +85,9 @@
     if (url === "/api/users/bulk-role" && method === "POST") return postWith("user_bulk_role");
     if (url === "/api/logo/upload" && method === "POST") return postWith("logo_upload");
     if (url === "/api/logo/reset" && method === "POST") return postWith("logo_reset");
+    if (url === "/api/site-titles" && method === "GET") return { url: "api.php?action=site_titles_get", options: { ...options, method: "GET" } };
+    if (url === "/api/site-titles/save" && method === "POST") return postWith("site_titles_save");
+    if (url === "/api/site-titles/reset" && method === "POST") return postWith("site_titles_reset");
     if (url === "/api/settings/menu-permissions" && method === "POST") return postWith("menu_permissions_save");
     if (url === "/api/expire/download-moodle-bat" && method === "GET") return { url: "api.php?action=download_moodle_bat", options: { ...options, method: "GET" } };
     if (url === "/api/employees/pending-expire" && method === "GET") return { url: "api.php?action=exam_passed_pending", options: { ...options, method: "GET" } };
@@ -229,6 +232,7 @@
           && action !== "bulk_role"
           && action !== "menu_permissions"
           && action !== "upload_logo"
+          && action !== "site_titles"
           && action !== "manage_admins";
       case "user":
         return action === "view"
@@ -345,6 +349,7 @@
       { id: "addUserBtn", permission: "add_user" },
       { id: "bulkRoleBtn", permission: "bulk_role" },
       { id: "uploadLogoBtn", permission: "upload_logo" },
+      { id: "siteTitlesBtn", permission: "site_titles" },
       { id: "menuPermissionsBtn", permission: "menu_permissions" },
       { id: "deleteLogsBtn", permission: "delete_logs" }
     ];
@@ -1298,13 +1303,13 @@
       });
     });
   }
-  function getFilteredEmployeesForDashboard() {
+  function getFilteredEmployeesForDashboard(ignoreSite) {
     var _a, _b, _c, _d, _e, _f, _g;
     const supervisorFilter = ((_a = optEl("dashSupervisorFilter")) == null ? void 0 : _a.value) || "";
     const expireYearFilter = ((_b = optEl("dashExpireYearFilter")) == null ? void 0 : _b.value) || "";
     const expireMonthFilter = ((_c = optEl("dashExpireMonthFilter")) == null ? void 0 : _c.value) || "";
     const lineFilter = ((_d = optEl("dashLineFilter")) == null ? void 0 : _d.value) || "";
-    const siteFilter = ((_e = optEl("dashSiteFilter")) == null ? void 0 : _e.value) || "";
+    const siteFilter = ignoreSite ? "" : (((_e = optEl("dashSiteFilter")) == null ? void 0 : _e.value) || "");
     const recertifyFilter = ((_f = optEl("dashRecertifyFilter")) == null ? void 0 : _f.value) || "";
     const positionFilter = ((_g = optEl("dashPositionFilter")) == null ? void 0 : _g.value) || "";
     return Object.values(employees).filter((emp) => {
@@ -4467,6 +4472,142 @@
       showNotification(msg, "error");
     }
   }
+  var SITE_TITLES_STORAGE_KEY = "cs2_site_titles_v1";
+  var DEFAULT_SITE_TITLES = {
+    mainTitle: "Certification System 2.0",
+    examTitle: "UTL e-Learning \u00B7 \u0E23\u0E30\u0E1A\u0E1A\u0E15\u0E23\u0E27\u0E08\u0E2A\u0E2D\u0E1A\u0E2A\u0E16\u0E32\u0E19\u0E30\u0E01\u0E32\u0E23\u0E2A\u0E2D\u0E1A\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19",
+    cleanerTitle: "UTL e-Learning \u00B7 \u0E25\u0E1A\u0E1B\u0E23\u0E30\u0E27\u0E31\u0E15\u0E34\u0E01\u0E32\u0E23\u0E2A\u0E2D\u0E1A"
+  };
+  function readCurrentSiteTitlesFromDom() {
+    const modal = optEl("siteTitlesModal");
+    if (!modal) return { ...DEFAULT_SITE_TITLES };
+    return {
+      mainTitle: (modal.getAttribute("data-main-title") || "").trim() || DEFAULT_SITE_TITLES.mainTitle,
+      examTitle: (modal.getAttribute("data-exam-title") || "").trim() || DEFAULT_SITE_TITLES.examTitle,
+      cleanerTitle: (modal.getAttribute("data-cleaner-title") || "").trim() || DEFAULT_SITE_TITLES.cleanerTitle
+    };
+  }
+  function applySiteTitlesToDom(titles, broadcast) {
+    const t = {
+      mainTitle: (titles && typeof titles.mainTitle === "string" && titles.mainTitle.trim()) ? titles.mainTitle.trim() : DEFAULT_SITE_TITLES.mainTitle,
+      examTitle: (titles && typeof titles.examTitle === "string" && titles.examTitle.trim()) ? titles.examTitle.trim() : DEFAULT_SITE_TITLES.examTitle,
+      cleanerTitle: (titles && typeof titles.cleanerTitle === "string" && titles.cleanerTitle.trim()) ? titles.cleanerTitle.trim() : DEFAULT_SITE_TITLES.cleanerTitle
+    };
+    document.title = t.mainTitle;
+    const loginTitleEl = optEl("loginTitle");
+    if (loginTitleEl) loginTitleEl.textContent = t.mainTitle;
+    const headerTitleEl = optEl("headerAppTitle");
+    if (headerTitleEl) headerTitleEl.textContent = t.mainTitle;
+    const modal = optEl("siteTitlesModal");
+    if (modal) {
+      modal.setAttribute("data-main-title", t.mainTitle);
+      modal.setAttribute("data-exam-title", t.examTitle);
+      modal.setAttribute("data-cleaner-title", t.cleanerTitle);
+    }
+    if (broadcast) {
+      try {
+        window.localStorage.setItem(SITE_TITLES_STORAGE_KEY, JSON.stringify({ ...t, updatedAt: Date.now() }));
+      } catch (e) {
+      }
+    }
+  }
+  async function openSiteTitlesModal() {
+    if (!checkPermissionAndShow("site_titles")) return;
+    let current = readCurrentSiteTitlesFromDom();
+    const mainIn = optEl("siteTitleMainInput");
+    const examIn = optEl("siteTitleExamInput");
+    const cleanerIn = optEl("siteTitleCleanerInput");
+    if (mainIn) mainIn.value = current.mainTitle;
+    if (examIn) examIn.value = current.examTitle;
+    if (cleanerIn) cleanerIn.value = current.cleanerTitle;
+    const modal = optEl("siteTitlesModal");
+    if (modal) modal.classList.add("active");
+    try {
+      const res = await apiRequest("/api/site-titles", { method: "GET" });
+      if (res && res.titles) {
+        applySiteTitlesToDom(res.titles, false);
+        if (mainIn) mainIn.value = res.titles.mainTitle || DEFAULT_SITE_TITLES.mainTitle;
+        if (examIn) examIn.value = res.titles.examTitle || DEFAULT_SITE_TITLES.examTitle;
+        if (cleanerIn) cleanerIn.value = res.titles.cleanerTitle || DEFAULT_SITE_TITLES.cleanerTitle;
+      }
+    } catch (e) {
+    }
+    if (mainIn) {
+      try { mainIn.focus(); } catch (e) {}
+    }
+  }
+  function closeSiteTitlesModal() {
+    const modal = optEl("siteTitlesModal");
+    if (modal) modal.classList.remove("active");
+  }
+  function syncAllThreeSiteTitles() {
+    const mainIn = optEl("siteTitleMainInput");
+    const examIn = optEl("siteTitleExamInput");
+    const cleanerIn = optEl("siteTitleCleanerInput");
+    const baseName = mainIn ? mainIn.value.trim() : "";
+    if (!baseName) {
+      showNotification("\u0E01\u0E23\u0E38\u0E13\u0E32\u0E01\u0E23\u0E2D\u0E01\u0E0A\u0E37\u0E48\u0E2D\u0E2B\u0E19\u0E49\u0E32\u0E2B\u0E25\u0E31\u0E01\u0E01\u0E48\u0E2D\u0E19", "warning");
+      return;
+    }
+    if (examIn) examIn.value = baseName;
+    if (cleanerIn) cleanerIn.value = baseName;
+    showNotification("\u0E04\u0E31\u0E14\u0E25\u0E2D\u0E01\u0E0A\u0E37\u0E48\u0E2D\u0E44\u0E1B\u0E17\u0E31\u0E49\u0E07 3 \u0E2B\u0E19\u0E49\u0E32\u0E41\u0E25\u0E49\u0E27 \u0E01\u0E14\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E43\u0E0A\u0E49\u0E07\u0E32\u0E19", "info");
+  }
+  async function saveSiteTitles() {
+    if (!checkPermissionAndShow("site_titles")) return;
+    const mainIn = optEl("siteTitleMainInput");
+    const examIn = optEl("siteTitleExamInput");
+    const cleanerIn = optEl("siteTitleCleanerInput");
+    const mainTitle = mainIn ? mainIn.value.trim() : "";
+    const examTitle = examIn ? examIn.value.trim() : "";
+    const cleanerTitle = cleanerIn ? cleanerIn.value.trim() : "";
+    if (!mainTitle || !examTitle || !cleanerTitle) {
+      showNotification("\u0E01\u0E23\u0E38\u0E13\u0E32\u0E01\u0E23\u0E2D\u0E01\u0E0A\u0E37\u0E48\u0E2D\u0E40\u0E27\u0E47\u0E1A\u0E40\u0E1E\u0E08\u0E43\u0E2B\u0E49\u0E04\u0E23\u0E1A\u0E17\u0E31\u0E49\u0E07 3 \u0E0A\u0E48\u0E2D\u0E07", "warning");
+      return;
+    }
+    const saveBtn = optEl("saveSiteTitlesBtn");
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      const res = await apiRequest("/api/site-titles/save", {
+        method: "POST",
+        body: JSON.stringify({ mainTitle, examTitle, cleanerTitle })
+      });
+      if (res && res.titles) {
+        applySiteTitlesToDom(res.titles, true);
+      }
+      if (res && res.log && res.log.id && res.log.entry) {
+        logs[res.log.id] = res.log.entry;
+        updateLogsTable();
+        updateLogFilters();
+      }
+      showNotification("\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E0A\u0E37\u0E48\u0E2D\u0E40\u0E27\u0E47\u0E1A\u0E40\u0E1E\u0E08\u0E17\u0E31\u0E49\u0E07 3 \u0E2B\u0E19\u0E49\u0E32\u0E41\u0E25\u0E30\u0E2B\u0E19\u0E49\u0E32 Login \u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27", "success");
+      closeSiteTitlesModal();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E0A\u0E37\u0E48\u0E2D\u0E40\u0E27\u0E47\u0E1A\u0E40\u0E1E\u0E08\u0E44\u0E14\u0E49";
+      showNotification(msg, "error");
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  }
+  async function resetDefaultSiteTitles() {
+    if (!checkPermissionAndShow("site_titles")) return;
+    if (!await showModernConfirm("\u0E15\u0E49\u0E2D\u0E07\u0E01\u0E32\u0E23\u0E23\u0E35\u0E40\u0E0B\u0E47\u0E15\u0E0A\u0E37\u0E48\u0E2D\u0E40\u0E27\u0E47\u0E1A\u0E40\u0E1E\u0E08\u0E17\u0E31\u0E49\u0E07 3 \u0E2B\u0E19\u0E49\u0E32\u0E01\u0E25\u0E31\u0E1A\u0E40\u0E1B\u0E47\u0E19\u0E04\u0E48\u0E32\u0E40\u0E23\u0E34\u0E48\u0E21\u0E15\u0E49\u0E19\u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48?", "\u0E23\u0E35\u0E40\u0E0B\u0E47\u0E15\u0E0A\u0E37\u0E48\u0E2D\u0E40\u0E27\u0E47\u0E1A\u0E40\u0E1E\u0E08", "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01", "warning")) return;
+    try {
+      const res = await apiRequest("/api/site-titles/reset", { method: "POST" });
+      const titles = (res && res.titles) ? res.titles : DEFAULT_SITE_TITLES;
+      applySiteTitlesToDom(titles, true);
+      if (res && res.log && res.log.id && res.log.entry) {
+        logs[res.log.id] = res.log.entry;
+        updateLogsTable();
+        updateLogFilters();
+      }
+      showNotification("\u0E23\u0E35\u0E40\u0E0B\u0E47\u0E15\u0E0A\u0E37\u0E48\u0E2D\u0E40\u0E27\u0E47\u0E1A\u0E40\u0E1E\u0E08\u0E01\u0E25\u0E31\u0E1A\u0E40\u0E1B\u0E47\u0E19\u0E04\u0E48\u0E32\u0E40\u0E23\u0E34\u0E48\u0E21\u0E15\u0E49\u0E19\u0E41\u0E25\u0E49\u0E27", "success");
+      closeSiteTitlesModal();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E23\u0E35\u0E40\u0E0B\u0E47\u0E15\u0E0A\u0E37\u0E48\u0E2D\u0E40\u0E27\u0E47\u0E1A\u0E40\u0E1E\u0E08\u0E44\u0E14\u0E49";
+      showNotification(msg, "error");
+    }
+  }
   function getDeleteLogsSelection() {
     const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     if (deleteLogsMode === "month") {
@@ -4598,64 +4739,286 @@
       confirmBtn.disabled = false;
     }
   }
-  function buildEmployeeDetailRowsHtml(list, showSiteBadge) {
+  function normalizeEmpSite(emp) {
+    return emp && emp.site && String(emp.site).trim() ? String(emp.site).trim() : "Unspecified";
+  }
+  function getSiteAlertModalSvg(kind) {
+    if (kind === "danger") {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+    }
+    if (kind === "warning") {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
+    }
+    if (kind === "success") {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>';
+    }
+    if (kind === "calendar") {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/><path d="M9 18v.01"/></svg>';
+  }
+  function setSiteAlertModalHeader(titleText, subtitleText, tone, iconKind) {
+    el("siteAlertModalTitle").textContent = titleText;
+    const subEl = optEl("siteAlertModalSubtitle");
+    if (subEl) subEl.textContent = subtitleText || "";
+    const emblem = optEl("siteAlertHeaderEmblem");
+    if (emblem) {
+      emblem.className = `sa-header-emblem tone-${tone || "info"}`;
+      emblem.innerHTML = getSiteAlertModalSvg(iconKind || tone || "info");
+    }
+  }
+  function buildEmployeeDetailRowsHtml(list, showSiteBadge, allowResetButton) {
     if (list.length === 0) {
-      return `<tr><td colspan="10" style="text-align: center; padding: 1.5rem; color: #64748b; font-size: 0.85rem;">ไม่พบรายชื่อพนักงานตามเงื่อนไขที่เลือก</td></tr>`;
+      const resetHtml = allowResetButton
+        ? '<button type="button" id="saEmptyResetBtn" class="sa-empty-reset">แสดงทั้งหมด</button>'
+        : "";
+      return `
+        <tr>
+          <td colspan="10">
+            <div class="sa-empty-state">
+              <div class="sa-empty-title">ไม่พบรายชื่อพนักงานตามเงื่อนไขที่เลือก</div>
+              <div class="sa-empty-desc">ลองเปลี่ยน Site ตัวกรอง หรือคำค้นหาอื่น</div>
+              ${resetHtml}
+            </div>
+          </td>
+        </tr>
+      `;
     }
     return list.map((emp, idx) => {
       const daysLeft = calculateDaysLeft(emp.expire);
       const status = getStatus(daysLeft);
       const statusClass = status.toLowerCase().replace(" ", "-");
-      const isUrgent = daysLeft <= 10;
       const photoUrl = sanitizeImageUrl(emp.picture, DEFAULT_AVATAR_SM);
       const enVal = ceGetLinkedEn(emp) || "-";
       const enTitle = ceGetLinkedEnTitle(emp);
       const nameVal = ceGetLinkedName(emp);
       const nameTitle = ceGetLinkedNameTitle(emp);
       const siteVal = emp.site ? String(emp.site).trim() : "";
-      const siteChip = showSiteBadge && siteVal
-        ? ` <span style="display: inline-block; margin-left: 0.35rem; font-size: 0.62rem; font-weight: 700; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; padding: 0.06rem 0.36rem; border-radius: 999px; vertical-align: middle;">${escapeHtml(siteVal)}</span>`
+      const siteMetaHtml = showSiteBadge && siteVal
+        ? `<div class="sa-name-meta">${escapeHtml(siteVal)}</div>`
         : "";
-      const posVal = ceGetLinkedPosition(emp);
+      const posVal = ceGetLinkedPosition(emp) || "-";
       const posTitle = ceGetLinkedPositionTitle(emp);
       const supVal = ceGetLinkedSupervisor(emp) || "-";
       const supTitle = ceGetLinkedSupervisorTitle(emp);
+      const lineVal = emp.line || emp.Line || "-";
       const details = `${enVal} | ${posVal} | ${supVal}`;
-      const animClass = idx < 15 ? "popup-row-anim" : "";
-      const animStyle = idx < 15 ? `animation-delay: ${idx * 18}ms;` : "";
+      const animClass = idx < 18 ? "popup-row-anim" : "";
+      const animStyle = idx < 18 ? ` style="animation-delay: ${idx * 14}ms;"` : "";
+      const daysClass = daysLeft < 0 ? "is-expired" : daysLeft <= 10 ? "is-critical" : "is-ok";
+      const daysDisplay = daysLeft > 0 ? `+${daysLeft}` : `${daysLeft}`;
       return `
-        <tr class="${isUrgent ? "urgent-expiry " : ""}${animClass}" style="height: 38px; ${animStyle}">
-          <td style="padding: 0.25rem; vertical-align: middle; text-align: center;">
+        <tr class="${animClass}"${animStyle}>
+          <td style="text-align: center;">
             <img src="${escapeHtml(photoUrl)}"
                  alt="${escapeHtml(nameVal)}"
-                 class="employee-photo"
+                 class="employee-photo sa-avatar"
                  referrerpolicy="no-referrer"
-                 style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover;"
                  data-photo-url="${escapeHtml(emp.picture ? photoUrl : "")}"
                  data-photo-name="${escapeHtml(nameVal)}"
                  data-photo-details="${escapeHtml(details)}">
           </td>
-          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; text-align: center;"${enTitle ? ` title="${escapeHtml(enTitle)}"` : ""}>${escapeHtml(enVal)}</td>
-          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 600; color: #1f2937; text-align: left;"${nameTitle ? ` title="${escapeHtml(nameTitle)}"` : ""}>${escapeHtml(nameVal)}${siteChip}</td>
-          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;"${posTitle ? ` title="${escapeHtml(posTitle)}"` : ""}>${escapeHtml(posVal)}</td>
-          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;"${supTitle ? ` title="${escapeHtml(supTitle)}"` : ""}>${escapeHtml(supVal)}</td>
-          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; text-align: center;">${escapeHtml(emp.line || emp.Line || "-")}</td>
-          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; text-align: center;"><span class="${getRecertifyClass(emp.recertify)}" style="font-size: 0.65rem; padding: 0.15rem 0.3rem;">${escapeHtml(emp.recertify)}</span></td>
-          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.7rem; font-weight: 500; text-align: center;">${escapeHtml(formatDate(emp.expire))}</td>
-          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; font-size: 0.75rem; font-weight: 700; text-align: center; color: ${daysLeft < 0 ? "#dc2626" : daysLeft <= 10 ? "#ea580c" : "#059669"};">${daysLeft}</td>
-          <td style="padding: 0.25rem 0.3rem; vertical-align: middle; text-align: center;"><span class="status-badge status-${statusClass}" style="font-size: 0.65rem; padding: 0.2rem 0.4rem;">${escapeHtml(status)}</span></td>
+          <td class="sa-en-cell"${enTitle ? ` title="${escapeHtml(enTitle)}"` : ""}>${escapeHtml(enVal)}</td>
+          <td${nameTitle ? ` title="${escapeHtml(nameTitle)}"` : ""}>
+            <div class="sa-name-primary">${escapeHtml(nameVal)}</div>
+            ${siteMetaHtml}
+          </td>
+          <td class="sa-muted-cell"${posTitle ? ` title="${escapeHtml(posTitle)}"` : ""}>${escapeHtml(posVal)}</td>
+          <td class="sa-muted-cell"${supTitle ? ` title="${escapeHtml(supTitle)}"` : ""}>${escapeHtml(supVal)}</td>
+          <td class="sa-muted-cell">${escapeHtml(lineVal)}</td>
+          <td style="text-align: center;"><span class="${getRecertifyClass(emp.recertify)} sa-recert-tag">${escapeHtml(emp.recertify)}</span></td>
+          <td class="sa-date-cell">${escapeHtml(formatDate(emp.expire))}</td>
+          <td class="sa-days-cell ${daysClass}">${daysDisplay}</td>
+          <td style="text-align: center;"><span class="sa-status-text status-${statusClass}">${escapeHtml(status)}</span></td>
         </tr>
       `;
     }).join("");
   }
-  function openSiteDetailModal(siteName, initialTab) {
-    const allForSite = getFilteredEmployeesForDashboard().filter((emp) => {
-      const normalized = emp.site && String(emp.site).trim() ? String(emp.site).trim() : "Unspecified";
-      return normalized === siteName;
+  function renderModernEmployeeDetailModal(config) {
+    const baseList = Array.isArray(config.baseList) ? config.baseList : [];
+    const enableSiteFilter = Boolean(config.enableSiteFilter);
+    const metrics = Array.isArray(config.metrics) ? config.metrics : [];
+    const allKnownSites = Array.isArray(config.allKnownSites) ? config.allKnownSites : [];
+    let selectedSite = config.initialSite || "ALL";
+    let activeMetricId = config.initialMetricId || (metrics[0] ? metrics[0].id : "all");
+    let searchTerm = "";
+    const siteCountsMap = {};
+    allKnownSites.forEach((s) => {
+      if (s) siteCountsMap[s] = 0;
     });
+    baseList.forEach((emp) => {
+      const s = normalizeEmpSite(emp);
+      siteCountsMap[s] = (siteCountsMap[s] || 0) + 1;
+    });
+    const siteOptions = Object.keys(siteCountsMap).sort((a, b) => {
+      if (a === "Unspecified") return 1;
+      if (b === "Unspecified") return -1;
+      return a.localeCompare(b);
+    });
+    if (selectedSite !== "ALL" && !siteOptions.includes(selectedSite)) {
+      selectedSite = "ALL";
+    }
+    const summaryEl = el("siteAlertSummary");
+    const tbody = el("siteAlertEmployeesTable");
+    const siteSelectorHtml = enableSiteFilter && siteOptions.length > 0
+      ? (siteOptions.length <= 6
+        ? `
+          <div class="sa-site-bar">
+            <span class="sa-filter-label">Site</span>
+            <div class="sa-site-segmented" id="saSiteSegmented" role="tablist" aria-label="กรองตาม Site">
+              <button type="button" class="sa-site-tab" data-site="ALL">
+                <span>ทั้งหมด</span>
+                <span class="sa-site-tab-count">${baseList.length}</span>
+              </button>
+              ${siteOptions.map((siteName) => `
+                <button type="button" class="sa-site-tab" data-site="${escapeHtml(siteName)}">
+                  <span>${escapeHtml(siteName)}</span>
+                  <span class="sa-site-tab-count">${siteCountsMap[siteName] || 0}</span>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        `
+        : `
+          <div class="sa-site-bar">
+            <label for="saSiteSelect" class="sa-filter-label">Site</label>
+            <select id="saSiteSelect" class="sa-site-select">
+              <option value="ALL">ทุก Site (${baseList.length})</option>
+              ${siteOptions.map((siteName) => `<option value="${escapeHtml(siteName)}">${escapeHtml(siteName)} (${siteCountsMap[siteName] || 0})</option>`).join("")}
+            </select>
+          </div>
+        `)
+      : (config.leftToolbarHtml || "");
+    summaryEl.innerHTML = `
+      ${config.progressHtml || ""}
+      <div class="sa-metrics-grid" id="saMetricsGrid">
+        ${metrics.map((m) => `
+          <button type="button" class="sa-metric-btn tone-${escapeHtml(m.tone || "info")}" data-metric-id="${escapeHtml(m.id)}">
+            <span class="sa-metric-label">${escapeHtml(m.label)}</span>
+            <div class="sa-metric-row">
+              <span class="sa-metric-num" data-metric-num="${escapeHtml(m.id)}">0</span>
+              <span class="sa-metric-sub" data-metric-sub="${escapeHtml(m.id)}"></span>
+            </div>
+          </button>
+        `).join("")}
+      </div>
+      <div class="sa-toolbar">
+        ${siteSelectorHtml}
+        <div class="sa-toolbar-right">
+          <div class="sa-search-wrap">
+            <svg class="sa-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="saSearchInput" class="sa-search-input" placeholder="ค้นหาชื่อ, EN, ตำแหน่ง, Supervisor, Line..." autocomplete="off">
+          </div>
+          <span id="saResultMeta" class="sa-result-meta"></span>
+        </div>
+      </div>
+    `;
+    const renderView = () => {
+      const siteScoped = enableSiteFilter && selectedSite !== "ALL"
+        ? baseList.filter((emp) => normalizeEmpSite(emp) === selectedSite)
+        : baseList;
+      const siteTotal = siteScoped.length;
+      const titleText = typeof config.getTitle === "function"
+        ? config.getTitle(siteTotal, selectedSite)
+        : `${config.title} (${siteTotal})`;
+      const subtitleText = typeof config.getSubtitle === "function"
+        ? config.getSubtitle(siteTotal, selectedSite)
+        : (config.subtitle || "");
+      setSiteAlertModalHeader(titleText, subtitleText, config.tone, config.iconKind);
+      metrics.forEach((m) => {
+        const count = typeof m.match === "function" ? siteScoped.filter(m.match).length : siteTotal;
+        const numEl = summaryEl.querySelector(`[data-metric-num="${m.id}"]`);
+        const subEl = summaryEl.querySelector(`[data-metric-sub="${m.id}"]`);
+        if (numEl) numEl.textContent = String(count);
+        if (subEl) {
+          if (typeof m.getSubtext === "function") {
+            subEl.textContent = m.getSubtext(count, siteTotal);
+          } else {
+            const pct = siteTotal > 0 ? Math.round((count / siteTotal) * 100) : 0;
+            subEl.textContent = `${pct}%`;
+          }
+        }
+      });
+      summaryEl.querySelectorAll(".sa-metric-btn").forEach((btn) => {
+        btn.classList.toggle("is-active", btn.getAttribute("data-metric-id") === activeMetricId);
+      });
+      summaryEl.querySelectorAll(".sa-site-tab").forEach((btn) => {
+        btn.classList.toggle("is-active", btn.getAttribute("data-site") === selectedSite);
+      });
+      const siteSelect = optEl("saSiteSelect");
+      if (siteSelect && siteSelect.value !== selectedSite) {
+        siteSelect.value = selectedSite;
+      }
+      const activeMetric = metrics.find((m) => m.id === activeMetricId) || metrics[0];
+      const metricScoped = activeMetric && typeof activeMetric.match === "function"
+        ? siteScoped.filter(activeMetric.match)
+        : siteScoped;
+      const q = searchTerm.trim().toLowerCase();
+      const visibleRows = q
+        ? metricScoped.filter((emp) => {
+            const hay = `${ceGetLinkedEn(emp)} ${emp.en || emp.EN || ""} ${ceGetLinkedName(emp)} ${ceGetLinkedGroup(emp)} ${ceGetLinkedPosition(emp)} ${ceGetLinkedSupervisor(emp)} ${emp.line || emp.Line || ""} ${normalizeEmpSite(emp)} ${emp.recertify || ""}`.toLowerCase();
+            return hay.includes(q);
+          })
+        : metricScoped;
+      const metaEl = optEl("saResultMeta");
+      if (metaEl) {
+        metaEl.textContent = visibleRows.length === siteTotal
+          ? `ทั้งหมด ${siteTotal} คน`
+          : `แสดง ${visibleRows.length} จาก ${siteTotal} คน`;
+      }
+      const showSiteInRow = config.showSiteBadge === true && (!enableSiteFilter || selectedSite === "ALL");
+      const hasActiveFilter = (enableSiteFilter && selectedSite !== "ALL") || activeMetricId !== (metrics[0] ? metrics[0].id : "all") || Boolean(q);
+      tbody.innerHTML = buildEmployeeDetailRowsHtml(visibleRows, showSiteInRow, hasActiveFilter);
+      bindPhotoClicks(tbody);
+      const resetBtn = optEl("saEmptyResetBtn");
+      if (resetBtn) {
+        resetBtn.addEventListener("click", () => {
+          selectedSite = "ALL";
+          activeMetricId = metrics[0] ? metrics[0].id : "all";
+          searchTerm = "";
+          const searchInputEl = optEl("saSearchInput");
+          if (searchInputEl) searchInputEl.value = "";
+          renderView();
+        });
+      }
+    };
+    summaryEl.querySelectorAll(".sa-metric-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeMetricId = btn.getAttribute("data-metric-id") || "all";
+        renderView();
+      });
+    });
+    summaryEl.querySelectorAll(".sa-site-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedSite = btn.getAttribute("data-site") || "ALL";
+        renderView();
+      });
+    });
+    const siteSelect = optEl("saSiteSelect");
+    if (siteSelect) {
+      siteSelect.addEventListener("change", () => {
+        selectedSite = siteSelect.value || "ALL";
+        renderView();
+      });
+    }
+    const searchInput = optEl("saSearchInput");
+    if (searchInput) {
+      searchInput.addEventListener("input", () => {
+        searchTerm = searchInput.value || "";
+        renderView();
+      });
+    }
+    if (typeof config.onMount === "function") {
+      config.onMount(summaryEl);
+    }
+    renderView();
+    el("siteAlertModal").classList.add("active");
+  }
+  function openSiteDetailModal(siteName, initialTab) {
+    const allForSite = getFilteredEmployeesForDashboard().filter((emp) => normalizeEmpSite(emp) === siteName);
     allForSite.sort((a, b) => calculateDaysLeft(a.expire) - calculateDaysLeft(b.expire));
     if (allForSite.length === 0) {
-      showNotification("\u0E44\u0E21\u0E48\u0E1E\u0E1A\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E2A\u0E33\u0E2B\u0E23\u0E31\u0E1A Site \u0E19\u0E35\u0E49", "warning");
+      showNotification("ไม่พบข้อมูลพนักงานสำหรับ Site นี้", "warning");
       return;
     }
     const total = allForSite.length;
@@ -4668,138 +5031,66 @@
       else if (st === "Expiring Soon") expiringCount += 1;
       else expiredCount += 1;
     });
-    const activePct = (activeCount / total * 100);
-    const expiringPct = (expiringCount / total * 100);
-    const expiredPct = (expiredCount / total * 100);
-    const healthClass = expiredCount > 0 ? "danger" : expiringCount > 0 ? "warn" : "ok";
-    const healthText = expiredCount > 0 ? "\u26A0 Action Required" : expiringCount > 0 ? "\u23F3 Needs Attention" : "\u2705 Healthy";
-    const accentColor = expiredCount > 0 ? "#ef4444" : expiringCount > 0 ? "#f59e0b" : "#10b981";
+    const activePct = activeCount / total * 100;
+    const expiringPct = expiringCount / total * 100;
+    const expiredPct = expiredCount / total * 100;
+    const tone = expiredCount > 0 ? "danger" : expiringCount > 0 ? "warning" : "success";
+    const healthLabel = expiredCount > 0 ? "ต้องดำเนินการเร่งด่วน" : expiringCount > 0 ? "ใกล้ครบกำหนด" : "สถานะปกติทั้งหมด";
     const siteFilterEl = optEl("dashSiteFilter");
     const isDashFiltered = Boolean(siteFilterEl && siteFilterEl.value === siteName);
-    const filterBtnHtml = siteName !== "Unspecified"
-      ? `<button type="button" id="popupDashFilterBtn" class="popup-filter-btn${isDashFiltered ? " is-on" : ""}">${isDashFiltered ? "\u2713 \u0E01\u0E23\u0E2D\u0E07 Dashboard \u0E2D\u0E22\u0E39\u0E48 (\u0E04\u0E25\u0E34\u0E01\u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E25\u0E49\u0E32\u0E07)" : "\u{1F50D} \u0E01\u0E23\u0E2D\u0E07\u0E17\u0E31\u0E49\u0E07 Dashboard \u0E14\u0E49\u0E27\u0E22 Site \u0E19\u0E35\u0E49"}</button>`
+    const leftToolbarHtml = siteName !== "Unspecified"
+      ? `<button type="button" id="popupDashFilterBtn" class="sa-dash-sync-btn${isDashFiltered ? " is-on" : ""}">${isDashFiltered ? "กำลังกรอง Dashboard อยู่ (คลิกเพื่อล้าง)" : "กรองทั้ง Dashboard ด้วย Site นี้"}</button>`
       : "";
-    el("siteAlertModalTitle").textContent = `\u{1F3E2} ${siteName} - Employee Overview`;
-    const summaryEl = el("siteAlertSummary");
-    summaryEl.style.borderLeftColor = accentColor;
-    summaryEl.innerHTML = `
-      <div class="popup-hero-top">
-        <div class="popup-hero-info">
-          <div class="popup-hero-icon">\u{1F3E2}</div>
-          <div>
-            <h3 style="margin: 0; color: #0f172a; font-size: 1.25rem; font-weight: 800;">
-              ${escapeHtml(siteName)}
-              <span class="popup-health-badge ${healthClass}">${healthText}</span>
-            </h3>
-            <p style="margin: 0.15rem 0 0; color: #64748b; font-size: 0.84rem;">\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14 ${total} \u0E04\u0E19 \u2022 \u0E04\u0E25\u0E34\u0E01\u0E41\u0E17\u0E47\u0E1A\u0E2A\u0E16\u0E32\u0E19\u0E30\u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E01\u0E23\u0E2D\u0E07\u0E23\u0E32\u0E22\u0E0A\u0E37\u0E48\u0E2D\u0E44\u0E14\u0E49\u0E17\u0E31\u0E19\u0E17\u0E35</p>
-          </div>
-        </div>
-        ${filterBtnHtml}
-      </div>
-      <div class="popup-progress-wrap">
+    const progressHtml = `
+      <div class="sa-progress-track">
         ${activePct > 0 ? `<div class="site-progress-seg active" style="width: ${activePct.toFixed(2)}%;"></div>` : ""}
         ${expiringPct > 0 ? `<div class="site-progress-seg expiring" style="width: ${expiringPct.toFixed(2)}%;"></div>` : ""}
         ${expiredPct > 0 ? `<div class="site-progress-seg expired" style="width: ${expiredPct.toFixed(2)}%;"></div>` : ""}
       </div>
-      <div class="popup-tabs-grid">
-        <button type="button" class="popup-tab-card all" data-tab="All">
-          <div class="popup-tab-num">${total}</div>
-          <div class="popup-tab-label">All Employees</div>
-          <div class="popup-tab-pct">100%</div>
-        </button>
-        <button type="button" class="popup-tab-card active" data-tab="Active">
-          <div class="popup-tab-num">${activeCount}</div>
-          <div class="popup-tab-label">Active</div>
-          <div class="popup-tab-pct">${activePct.toFixed(1)}%</div>
-        </button>
-        <button type="button" class="popup-tab-card expiring" data-tab="Expiring Soon">
-          <div class="popup-tab-num">${expiringCount}</div>
-          <div class="popup-tab-label">Expiring Soon</div>
-          <div class="popup-tab-pct">${expiringPct.toFixed(1)}%</div>
-        </button>
-        <button type="button" class="popup-tab-card expired" data-tab="Expired">
-          <div class="popup-tab-num">${expiredCount}</div>
-          <div class="popup-tab-label">Expired</div>
-          <div class="popup-tab-pct">${expiredPct.toFixed(1)}%</div>
-        </button>
-      </div>
-      <div class="popup-search-row">
-        <input type="text" id="popupSiteSearchInput" class="popup-search-input" placeholder="\u{1F50D} \u0E04\u0E49\u0E19\u0E2B\u0E32\u0E0A\u0E37\u0E48\u0E2D, EN, \u0E15\u0E33\u0E41\u0E2B\u0E19\u0E48\u0E07, Supervisor, Line...">
-        <span id="popupSiteCountPill" class="popup-count-pill"></span>
-      </div>
     `;
-    let activeTab = initialTab || "All";
-    let searchTerm = "";
-    const tbody = el("siteAlertEmployeesTable");
-    const countPill = el("popupSiteCountPill");
-    const renderFilteredRows = () => {
-      const q = searchTerm.trim().toLowerCase();
-      const rows = allForSite.filter((emp) => {
-        if (activeTab !== "All" && getStatus(calculateDaysLeft(emp.expire)) !== activeTab) return false;
-        if (!q) return true;
-        const hay = `${ceGetLinkedEn(emp)} ${emp.en || emp.EN || ""} ${ceGetLinkedName(emp)} ${ceGetLinkedGroup(emp)} ${ceGetLinkedPosition(emp)} ${ceGetLinkedSupervisor(emp)} ${emp.line || emp.Line || ""}`.toLowerCase();
-        return hay.includes(q);
-      });
-      summaryEl.querySelectorAll(".popup-tab-card").forEach((btn) => {
-        btn.classList.toggle("is-selected", btn.getAttribute("data-tab") === activeTab);
-      });
-      countPill.textContent = `\u0E41\u0E2A\u0E14\u0E07 ${rows.length} / ${total} \u0E04\u0E19`;
-      tbody.innerHTML = buildEmployeeDetailRowsHtml(rows, false);
-      bindPhotoClicks(tbody);
+    const tabToMetric = {
+      All: "all",
+      Active: "active",
+      "Expiring Soon": "expiring",
+      Expired: "expired"
     };
-    summaryEl.querySelectorAll(".popup-tab-card").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        activeTab = btn.getAttribute("data-tab") || "All";
-        renderFilteredRows();
-      });
+    renderModernEmployeeDetailModal({
+      title: `${siteName} · ภาพรวมพนักงาน`,
+      subtitle: `${healthLabel} · พนักงานทั้งหมด ${total} คน · คลิกกล่องสถิติเพื่อกรองรายชื่อ`,
+      tone,
+      iconKind: "building",
+      baseList: allForSite,
+      enableSiteFilter: false,
+      showSiteBadge: false,
+      progressHtml,
+      leftToolbarHtml,
+      initialMetricId: tabToMetric[initialTab] || "all",
+      metrics: [
+        { id: "all", label: "All Employees", tone: "info", match: null },
+        { id: "active", label: "Active", tone: "success", match: (emp) => getStatus(calculateDaysLeft(emp.expire)) === "Active" },
+        { id: "expiring", label: "Expiring Soon", tone: "warning", match: (emp) => getStatus(calculateDaysLeft(emp.expire)) === "Expiring Soon" },
+        { id: "expired", label: "Expired", tone: "danger", match: (emp) => getStatus(calculateDaysLeft(emp.expire)) === "Expired" }
+      ],
+      onMount: () => {
+        const dashFilterBtn = optEl("popupDashFilterBtn");
+        if (dashFilterBtn && siteFilterEl) {
+          dashFilterBtn.addEventListener("click", () => {
+            const nextVal = siteFilterEl.value === siteName ? "" : siteName;
+            siteFilterEl.value = nextVal;
+            dashFilterBtn.classList.toggle("is-on", nextVal === siteName);
+            dashFilterBtn.textContent = nextVal === siteName
+              ? "กำลังกรอง Dashboard อยู่ (คลิกเพื่อล้าง)"
+              : "กรองทั้ง Dashboard ด้วย Site นี้";
+            updateDashboard();
+          });
+        }
+      }
     });
-    const searchInput = optEl("popupSiteSearchInput");
-    if (searchInput) {
-      searchInput.addEventListener("input", () => {
-        searchTerm = searchInput.value || "";
-        renderFilteredRows();
-      });
-    }
-    const dashFilterBtn = optEl("popupDashFilterBtn");
-    if (dashFilterBtn && siteFilterEl) {
-      dashFilterBtn.addEventListener("click", () => {
-        const nextVal = siteFilterEl.value === siteName ? "" : siteName;
-        siteFilterEl.value = nextVal;
-        dashFilterBtn.classList.toggle("is-on", nextVal === siteName);
-        dashFilterBtn.textContent = nextVal === siteName
-          ? "\u2713 \u0E01\u0E23\u0E2D\u0E07 Dashboard \u0E2D\u0E22\u0E39\u0E48 (\u0E04\u0E25\u0E34\u0E01\u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E25\u0E49\u0E32\u0E07)"
-          : "\u{1F50D} \u0E01\u0E23\u0E2D\u0E07\u0E17\u0E31\u0E49\u0E07 Dashboard \u0E14\u0E49\u0E27\u0E22 Site \u0E19\u0E35\u0E49";
-        updateDashboard();
-      });
-    }
-    renderFilteredRows();
-    el("siteAlertModal").classList.add("active");
-  }
-  function renderEmployeesDetailModal(modalTitle, heading, subtitle, summaryIcon, summaryColor, cardsHtml, list, showSiteBadge) {
-    el("siteAlertModalTitle").textContent = modalTitle;
-    const summaryEl = el("siteAlertSummary");
-    summaryEl.style.borderLeftColor = summaryColor;
-    summaryEl.innerHTML = `
-    <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem;">
-      <span style="font-size: 2rem;">${summaryIcon}</span>
-      <div>
-        <h3 style="margin: 0; color: #1f2937; font-size: 1.25rem;">${escapeHtml(heading)}</h3>
-        <p style="margin: 0; color: #6b7280; font-size: 0.9rem;">${escapeHtml(subtitle)}</p>
-      </div>
-    </div>
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1rem;">
-      ${cardsHtml}
-    </div>
-  `;
-    const tbody = el("siteAlertEmployeesTable");
-    tbody.innerHTML = buildEmployeeDetailRowsHtml(list, showSiteBadge);
-    bindPhotoClicks(tbody);
-    el("siteAlertModal").classList.add("active");
   }
   function openSiteAlertModal(siteName) {
     const list = siteAlertData[siteName] || [];
     if (list.length === 0) {
-      showNotification("\u0E44\u0E21\u0E48\u0E1E\u0E1A\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E2A\u0E33\u0E2B\u0E23\u0E31\u0E1A Site \u0E19\u0E35\u0E49", "warning");
+      showNotification("ไม่พบข้อมูลพนักงานสำหรับ Site นี้", "warning");
       return;
     }
     const expired = list.filter((emp) => calculateDaysLeft(emp.expire) < 0).length;
@@ -4807,170 +5098,195 @@
       const d = calculateDaysLeft(emp.expire);
       return d >= 0 && d <= 10;
     }).length;
-    const warning = list.filter((emp) => {
-      const d = calculateDaysLeft(emp.expire);
-      return d > 10 && d <= 60;
-    }).length;
-    const summaryIcon = expired > 0 ? "\u{1F6A8}" : critical > 0 ? "\u26A0\uFE0F" : "\u{1F4CB}";
-    const summaryColor = expired > 0 ? "#ef4444" : critical > 0 ? "#f59e0b" : "#10b981";
-    const cardsHtml = `
-      <div style="text-align: center; padding: 0.75rem; background: #fee2e2; border-radius: 8px; border: 1px solid #fecaca;">
-        <div style="font-size: 1.5rem; font-weight: bold; color: #991b1b;">${expired}</div>
-        <div style="font-size: 0.8rem; color: #991b1b;">Expired</div>
-      </div>
-      <div style="text-align: center; padding: 0.75rem; background: #fef3c7; border-radius: 8px; border: 1px solid #fde68a;">
-        <div style="font-size: 1.5rem; font-weight: bold; color: #92400e;">${critical}</div>
-        <div style="font-size: 0.8rem; color: #92400e;">Critical (\u226410 days)</div>
-      </div>
-      <div style="text-align: center; padding: 0.75rem; background: #dbeafe; border-radius: 8px; border: 1px solid #bfdbfe;">
-        <div style="font-size: 1.5rem; font-weight: bold; color: #1e40af;">${warning}</div>
-        <div style="font-size: 0.8rem; color: #1e40af;">Warning (11-60 days)</div>
-      </div>
-    `;
-    renderEmployeesDetailModal(
-      `\u{1F3E2} ${siteName} - Expiration Alerts`,
-      siteName,
-      `Total employees with upcoming expirations: ${list.length}`,
-      summaryIcon,
-      summaryColor,
-      cardsHtml,
-      list,
-      false
-    );
+    const tone = expired > 0 ? "danger" : critical > 0 ? "warning" : "info";
+    renderModernEmployeeDetailModal({
+      title: `${siteName} · Expiration Alerts`,
+      subtitle: `รายการใบรับรองหมดอายุและใกล้ครบกำหนดของ ${siteName} · ทั้งหมด ${list.length} คน`,
+      tone,
+      iconKind: tone,
+      baseList: list,
+      enableSiteFilter: false,
+      showSiteBadge: false,
+      metrics: [
+        { id: "all", label: "Total Alerts", tone: "info", match: null },
+        { id: "expired", label: "Expired", tone: "danger", match: (emp) => calculateDaysLeft(emp.expire) < 0 },
+        {
+          id: "critical",
+          label: "Critical (≤10 Days)",
+          tone: "warning",
+          match: (emp) => {
+            const d = calculateDaysLeft(emp.expire);
+            return d >= 0 && d <= 10;
+          }
+        },
+        {
+          id: "warning",
+          label: "Warning (11–60 Days)",
+          tone: "info",
+          match: (emp) => {
+            const d = calculateDaysLeft(emp.expire);
+            return d > 10 && d <= 60;
+          }
+        }
+      ]
+    });
   }
   function openStatusDetailModal(targetStatus) {
-    const filtered = getFilteredEmployeesForDashboard().filter((emp) => getStatus(calculateDaysLeft(emp.expire)) === targetStatus);
-    filtered.sort((a, b) => calculateDaysLeft(a.expire) - calculateDaysLeft(b.expire));
-    if (filtered.length === 0) {
-      showNotification(`\u0E44\u0E21\u0E48\u0E21\u0E35\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E43\u0E19\u0E2A\u0E16\u0E32\u0E19\u0E30 ${targetStatus} \u0E15\u0E32\u0E21\u0E15\u0E31\u0E27\u0E01\u0E23\u0E2D\u0E07\u0E17\u0E35\u0E48\u0E40\u0E25\u0E37\u0E2D\u0E01`, "success");
+    const dashSiteVal = (optEl("dashSiteFilter") && optEl("dashSiteFilter").value) || "";
+    const allDashboardIgnoringSite = getFilteredEmployeesForDashboard(true);
+    const allKnownSites = uniqueSorted(allDashboardIgnoringSite.map((emp) => normalizeEmpSite(emp)));
+    const allMatchingStatus = allDashboardIgnoringSite.filter((emp) => getStatus(calculateDaysLeft(emp.expire)) === targetStatus);
+    allMatchingStatus.sort((a, b) => calculateDaysLeft(a.expire) - calculateDaysLeft(b.expire));
+    const currentVisibleCount = dashSiteVal
+      ? allMatchingStatus.filter((emp) => normalizeEmpSite(emp) === dashSiteVal).length
+      : allMatchingStatus.length;
+    if (allMatchingStatus.length === 0 || currentVisibleCount === 0) {
+      showNotification(`ไม่มีพนักงานในสถานะ ${targetStatus} ตามตัวกรองที่เลือก`, "success");
       return;
     }
+    const initialSite = dashSiteVal || "ALL";
     if (targetStatus === "Expired") {
-      const recent = filtered.filter((emp) => calculateDaysLeft(emp.expire) >= -7).length;
-      const older = filtered.length - recent;
-      const cardsHtml = `
-        <div style="text-align: center; padding: 0.75rem; background: #fee2e2; border-radius: 8px; border: 1px solid #fecaca;">
-          <div style="font-size: 1.5rem; font-weight: bold; color: #991b1b;">${filtered.length}</div>
-          <div style="font-size: 0.8rem; color: #991b1b;">Total Expired</div>
-        </div>
-        <div style="text-align: center; padding: 0.75rem; background: #ffedd5; border-radius: 8px; border: 1px solid #fed7aa;">
-          <div style="font-size: 1.5rem; font-weight: bold; color: #c2410c;">${recent}</div>
-          <div style="font-size: 0.8rem; color: #c2410c;">Overdue 1-7 Days</div>
-        </div>
-        <div style="text-align: center; padding: 0.75rem; background: #fef2f2; border-radius: 8px; border: 1px solid #fca5a5;">
-          <div style="font-size: 1.5rem; font-weight: bold; color: #7f1d1d;">${older}</div>
-          <div style="font-size: 0.8rem; color: #7f1d1d;">Overdue &gt;7 Days</div>
-        </div>
-      `;
-      renderEmployeesDetailModal(
-        `\u{1F6A8} Expired Employees (${filtered.length})`,
-        "Expired Certifications",
-        `\u0E23\u0E32\u0E22\u0E0A\u0E37\u0E48\u0E2D\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E17\u0E35\u0E48\u0E2B\u0E21\u0E14\u0E2D\u0E32\u0E22\u0E38\u0E41\u0E25\u0E49\u0E27 (\u0E40\u0E23\u0E35\u0E22\u0E07\u0E08\u0E32\u0E01\u0E40\u0E01\u0E34\u0E19\u0E01\u0E33\u0E2B\u0E19\u0E14\u0E21\u0E32\u0E01\u0E2A\u0E38\u0E14): ${filtered.length} \u0E04\u0E19`,
-        "\u{1F6A8}",
-        "#ef4444",
-        cardsHtml,
-        filtered,
-        true
-      );
+      renderModernEmployeeDetailModal({
+        getTitle: (count, site) => site === "ALL" ? `Expired Employees (${count})` : `Expired Employees · ${site} (${count})`,
+        getSubtitle: (count, site) => site === "ALL"
+          ? `รายชื่อพนักงานที่ใบรับรองหมดอายุแล้ว · เรียงจากเกินกำหนดมากสุด (${count} คน)`
+          : `รายชื่อพนักงานที่ใบรับรองหมดอายุแล้วใน ${site} · เรียงจากเกินกำหนดมากสุด (${count} คน)`,
+        tone: "danger",
+        iconKind: "danger",
+        baseList: allMatchingStatus,
+        allKnownSites,
+        enableSiteFilter: true,
+        initialSite,
+        showSiteBadge: true,
+        metrics: [
+          {
+            id: "all",
+            label: "Total Expired",
+            tone: "danger",
+            match: null,
+            getSubtext: (c) => `${c} คน`
+          },
+          {
+            id: "overdue_1_7",
+            label: "Overdue 1–7 Days",
+            tone: "orange",
+            match: (emp) => calculateDaysLeft(emp.expire) >= -7
+          },
+          {
+            id: "overdue_gt_7",
+            label: "Overdue >7 Days",
+            tone: "crimson",
+            match: (emp) => calculateDaysLeft(emp.expire) < -7
+          }
+        ]
+      });
     } else if (targetStatus === "Active") {
-      const midTerm = filtered.filter((emp) => {
-        const d = calculateDaysLeft(emp.expire);
-        return d > 30 && d <= 90;
-      }).length;
-      const longTerm = filtered.length - midTerm;
-      const cardsHtml = `
-        <div style="text-align: center; padding: 0.75rem; background: #d1fae5; border-radius: 8px; border: 1px solid #a7f3d0;">
-          <div style="font-size: 1.5rem; font-weight: bold; color: #065f46;">${filtered.length}</div>
-          <div style="font-size: 0.8rem; color: #065f46;">Total Active</div>
-        </div>
-        <div style="text-align: center; padding: 0.75rem; background: #dbeafe; border-radius: 8px; border: 1px solid #bfdbfe;">
-          <div style="font-size: 1.5rem; font-weight: bold; color: #1e40af;">${midTerm}</div>
-          <div style="font-size: 0.8rem; color: #1e40af;">31\u201390 Days</div>
-        </div>
-        <div style="text-align: center; padding: 0.75rem; background: #ecfdf5; border-radius: 8px; border: 1px solid #6ee7b7;">
-          <div style="font-size: 1.5rem; font-weight: bold; color: #047857;">${longTerm}</div>
-          <div style="font-size: 0.8rem; color: #047857;">&gt;90 Days</div>
-        </div>
-      `;
-      renderEmployeesDetailModal(
-        `\u2705 Active Employees (${filtered.length})`,
-        "Active Certifications (>30 Days)",
-        `\u0E23\u0E32\u0E22\u0E0A\u0E37\u0E48\u0E2D\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E17\u0E35\u0E48\u0E22\u0E31\u0E07\u0E43\u0E0A\u0E49\u0E07\u0E32\u0E19\u0E44\u0E14\u0E49\u0E1B\u0E01\u0E15\u0E34 (\u0E40\u0E23\u0E35\u0E22\u0E07\u0E08\u0E32\u0E01\u0E43\u0E01\u0E25\u0E49\u0E04\u0E23\u0E1A\u0E01\u0E33\u0E2B\u0E19\u0E14\u0E01\u0E48\u0E2D\u0E19): ${filtered.length} \u0E04\u0E19`,
-        "\u2705",
-        "#10b981",
-        cardsHtml,
-        filtered,
-        false
-      );
+      renderModernEmployeeDetailModal({
+        getTitle: (count, site) => site === "ALL" ? `Active Employees (${count})` : `Active Employees · ${site} (${count})`,
+        getSubtitle: (count, site) => site === "ALL"
+          ? `รายชื่อพนักงานที่ใบรับรองใช้งานได้ปกติ (>30 วัน) · เรียงจากใกล้ครบกำหนดก่อน (${count} คน)`
+          : `รายชื่อพนักงานที่ใบรับรองใช้งานได้ปกติใน ${site} · เรียงจากใกล้ครบกำหนดก่อน (${count} คน)`,
+        tone: "success",
+        iconKind: "success",
+        baseList: allMatchingStatus,
+        allKnownSites,
+        enableSiteFilter: true,
+        initialSite,
+        showSiteBadge: true,
+        metrics: [
+          {
+            id: "all",
+            label: "Total Active",
+            tone: "success",
+            match: null,
+            getSubtext: (c) => `${c} คน`
+          },
+          {
+            id: "mid_term",
+            label: "31–90 Days",
+            tone: "info",
+            match: (emp) => {
+              const d = calculateDaysLeft(emp.expire);
+              return d > 30 && d <= 90;
+            }
+          },
+          {
+            id: "long_term",
+            label: ">90 Days",
+            tone: "success",
+            match: (emp) => calculateDaysLeft(emp.expire) > 90
+          }
+        ]
+      });
     } else {
-      const critical = filtered.filter((emp) => calculateDaysLeft(emp.expire) <= 10).length;
-      const upcoming = filtered.length - critical;
-      const cardsHtml = `
-        <div style="text-align: center; padding: 0.75rem; background: #fef3c7; border-radius: 8px; border: 1px solid #fde68a;">
-          <div style="font-size: 1.5rem; font-weight: bold; color: #92400e;">${filtered.length}</div>
-          <div style="font-size: 0.8rem; color: #92400e;">Total Expiring Soon</div>
-        </div>
-        <div style="text-align: center; padding: 0.75rem; background: #ffedd5; border-radius: 8px; border: 1px solid #fed7aa;">
-          <div style="font-size: 1.5rem; font-weight: bold; color: #c2410c;">${critical}</div>
-          <div style="font-size: 0.8rem; color: #c2410c;">Critical (0-10 Days)</div>
-        </div>
-        <div style="text-align: center; padding: 0.75rem; background: #dbeafe; border-radius: 8px; border: 1px solid #bfdbfe;">
-          <div style="font-size: 1.5rem; font-weight: bold; color: #1e40af;">${upcoming}</div>
-          <div style="font-size: 0.8rem; color: #1e40af;">Upcoming (11-30 Days)</div>
-        </div>
-      `;
-      renderEmployeesDetailModal(
-        `\u23F3 Expiring Soon Employees (${filtered.length})`,
-        "Expiring Soon (\u226430 Days)",
-        `\u0E23\u0E32\u0E22\u0E0A\u0E37\u0E48\u0E2D\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E17\u0E35\u0E48\u0E43\u0E01\u0E25\u0E49\u0E2B\u0E21\u0E14\u0E2D\u0E32\u0E22\u0E38 (\u0E40\u0E23\u0E35\u0E22\u0E07\u0E08\u0E32\u0E01\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E27\u0E31\u0E19\u0E19\u0E49\u0E2D\u0E22\u0E2A\u0E38\u0E14): ${filtered.length} \u0E04\u0E19`,
-        "\u23F3",
-        "#f59e0b",
-        cardsHtml,
-        filtered,
-        true
-      );
+      renderModernEmployeeDetailModal({
+        getTitle: (count, site) => site === "ALL" ? `Expiring Soon Employees (${count})` : `Expiring Soon · ${site} (${count})`,
+        getSubtitle: (count, site) => site === "ALL"
+          ? `รายชื่อพนักงานที่ใกล้หมดอายุ (≤30 วัน) · เรียงจากเหลือวันน้อยสุด (${count} คน)`
+          : `รายชื่อพนักงานที่ใกล้หมดอายุใน ${site} · เรียงจากเหลือวันน้อยสุด (${count} คน)`,
+        tone: "warning",
+        iconKind: "warning",
+        baseList: allMatchingStatus,
+        allKnownSites,
+        enableSiteFilter: true,
+        initialSite,
+        showSiteBadge: true,
+        metrics: [
+          {
+            id: "all",
+            label: "Total Expiring Soon",
+            tone: "warning",
+            match: null,
+            getSubtext: (c) => `${c} คน`
+          },
+          {
+            id: "critical",
+            label: "Critical (0–10 Days)",
+            tone: "orange",
+            match: (emp) => calculateDaysLeft(emp.expire) <= 10
+          },
+          {
+            id: "upcoming",
+            label: "Upcoming (11–30 Days)",
+            tone: "info",
+            match: (emp) => calculateDaysLeft(emp.expire) > 10
+          }
+        ]
+      });
     }
   }
   function openMonthlyDetailModal(year, month, label) {
-    const list = getFilteredEmployeesForDashboard().filter((emp) => {
+    const dashSiteVal = (optEl("dashSiteFilter") && optEl("dashSiteFilter").value) || "";
+    const allDashboardIgnoringSite = getFilteredEmployeesForDashboard(true);
+    const allKnownSites = uniqueSorted(allDashboardIgnoringSite.map((emp) => normalizeEmpSite(emp)));
+    const list = allDashboardIgnoringSite.filter((emp) => {
       const ym = getExpireYearMonth(emp.expire);
       return ym && ym.year === year && ym.month === month;
     });
     list.sort((a, b) => calculateDaysLeft(a.expire) - calculateDaysLeft(b.expire));
     if (list.length === 0) return;
-    let activeCount = 0;
-    let expiringCount = 0;
-    let expiredCount = 0;
-    list.forEach((emp) => {
-      const st = getStatus(calculateDaysLeft(emp.expire));
-      if (st === "Active") activeCount += 1;
-      else if (st === "Expiring Soon") expiringCount += 1;
-      else expiredCount += 1;
+    const expiredCount = list.filter((emp) => getStatus(calculateDaysLeft(emp.expire)) === "Expired").length;
+    const expiringCount = list.filter((emp) => getStatus(calculateDaysLeft(emp.expire)) === "Expiring Soon").length;
+    const tone = expiredCount > 0 ? "danger" : expiringCount > 0 ? "warning" : "info";
+    renderModernEmployeeDetailModal({
+      getTitle: (count, site) => site === "ALL" ? `${label} · Expiring Employees (${count})` : `${label} · ${site} (${count})`,
+      getSubtitle: (count, site) => site === "ALL"
+        ? `พนักงานที่ครบกำหนดหมดอายุในเดือน ${label} · ทั้งหมด ${count} คน`
+        : `พนักงานที่ครบกำหนดหมดอายุในเดือน ${label} (${site}) · ทั้งหมด ${count} คน`,
+      tone,
+      iconKind: "calendar",
+      baseList: list,
+      allKnownSites,
+      enableSiteFilter: true,
+      initialSite: dashSiteVal || "ALL",
+      showSiteBadge: true,
+      metrics: [
+        { id: "all", label: "Total", tone: "info", match: null },
+        { id: "active", label: "Active", tone: "success", match: (emp) => getStatus(calculateDaysLeft(emp.expire)) === "Active" },
+        { id: "expiring", label: "Expiring Soon", tone: "warning", match: (emp) => getStatus(calculateDaysLeft(emp.expire)) === "Expiring Soon" },
+        { id: "expired", label: "Expired", tone: "danger", match: (emp) => getStatus(calculateDaysLeft(emp.expire)) === "Expired" }
+      ]
     });
-    const cardsHtml = `
-      <div style="text-align: center; padding: 0.75rem; background: #ecfdf5; border-radius: 8px; border: 1px solid #a7f3d0;">
-        <div style="font-size: 1.5rem; font-weight: bold; color: #047857;">${activeCount}</div>
-        <div style="font-size: 0.8rem; color: #047857;">Active</div>
-      </div>
-      <div style="text-align: center; padding: 0.75rem; background: #fef3c7; border-radius: 8px; border: 1px solid #fde68a;">
-        <div style="font-size: 1.5rem; font-weight: bold; color: #92400e;">${expiringCount}</div>
-        <div style="font-size: 0.8rem; color: #92400e;">Expiring Soon</div>
-      </div>
-      <div style="text-align: center; padding: 0.75rem; background: #fee2e2; border-radius: 8px; border: 1px solid #fecaca;">
-        <div style="font-size: 1.5rem; font-weight: bold; color: #991b1b;">${expiredCount}</div>
-        <div style="font-size: 0.8rem; color: #991b1b;">Expired</div>
-      </div>
-    `;
-    renderEmployeesDetailModal(
-      `\u{1F4C5} ${label} - Expiring Employees (${list.length})`,
-      `Expiring in ${label}`,
-      `\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19\u0E17\u0E35\u0E48\u0E2B\u0E21\u0E14\u0E2D\u0E32\u0E22\u0E38\u0E43\u0E19\u0E40\u0E14\u0E37\u0E2D\u0E19 ${label}: ${list.length} \u0E04\u0E19`,
-      "\u{1F4C8}",
-      expiredCount > 0 ? "#ef4444" : expiringCount > 0 ? "#f59e0b" : "#3b82f6",
-      cardsHtml,
-      list,
-      true
-    );
   }
   function closeSiteAlertModal() {
     el("siteAlertModal").classList.remove("active");
@@ -5422,6 +5738,33 @@
     });
     const uploadLogoBtn = optEl("uploadLogoBtn");
     if (uploadLogoBtn) uploadLogoBtn.addEventListener("click", openLogoModal);
+    const siteTitlesBtn = optEl("siteTitlesBtn");
+    if (siteTitlesBtn) siteTitlesBtn.addEventListener("click", () => void openSiteTitlesModal());
+    const closeSiteTitlesModalBtn = optEl("closeSiteTitlesModalBtn");
+    if (closeSiteTitlesModalBtn) closeSiteTitlesModalBtn.addEventListener("click", closeSiteTitlesModal);
+    const cancelSiteTitlesBtn = optEl("cancelSiteTitlesBtn");
+    if (cancelSiteTitlesBtn) cancelSiteTitlesBtn.addEventListener("click", closeSiteTitlesModal);
+    const syncAllTitlesBtn = optEl("syncAllTitlesBtn");
+    if (syncAllTitlesBtn) syncAllTitlesBtn.addEventListener("click", syncAllThreeSiteTitles);
+    const saveSiteTitlesBtn = optEl("saveSiteTitlesBtn");
+    if (saveSiteTitlesBtn) saveSiteTitlesBtn.addEventListener("click", () => void saveSiteTitles());
+    const resetSiteTitlesBtn = optEl("resetSiteTitlesBtn");
+    if (resetSiteTitlesBtn) resetSiteTitlesBtn.addEventListener("click", () => void resetDefaultSiteTitles());
+    const siteTitlesModalEl = optEl("siteTitlesModal");
+    if (siteTitlesModalEl) {
+      siteTitlesModalEl.addEventListener("click", (e) => {
+        if (e.target === siteTitlesModalEl) closeSiteTitlesModal();
+      });
+    }
+    window.addEventListener("storage", (e) => {
+      if (e && e.key === SITE_TITLES_STORAGE_KEY && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (parsed && typeof parsed === "object") applySiteTitlesToDom(parsed, false);
+        } catch (err) {
+        }
+      }
+    });
     const menuPermissionsBtn = optEl("menuPermissionsBtn");
     if (menuPermissionsBtn) menuPermissionsBtn.addEventListener("click", openMenuPermissionsModal);
     const menuPermCloseBtn = optEl("menuPermCloseBtn");

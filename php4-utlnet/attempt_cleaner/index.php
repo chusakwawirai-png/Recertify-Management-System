@@ -1,5 +1,9 @@
 <?php
 header('Content-Type: text/html; charset=utf-8');
+require_once dirname(dirname(__FILE__)) . '/site_titles_helper.php';
+$site_titles = cs2_load_site_titles(dirname(dirname(__FILE__)));
+$main_site_title = $site_titles['mainTitle'];
+$cleaner_site_title = $site_titles['cleanerTitle'];
 $default_logo_url = 'https://i.pinimg.com/1200x/aa/0f/2b/aa0f2bd873a441d87e92e4c408031307.jpg';
 $logo_file_path = dirname(dirname(__FILE__)) . '/data/logo.php';
 $logo_url = file_exists($logo_file_path) ? ('../api.php?action=logo&v=' . @filemtime($logo_file_path)) : $default_logo_url;
@@ -11,7 +15,7 @@ if (!$cleaner_js_ver) { $cleaner_js_ver = 1; }
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>UTL e-Learning · ลบประวัติการสอบใน Moodle (Attempt Cleaner)</title>
+<title><?php echo htmlspecialchars($cleaner_site_title, ENT_QUOTES); ?></title>
 <link id="appFavicon" rel="icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>">
 <link id="appShortcutIcon" rel="shortcut icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -723,7 +727,7 @@ main {
       <a class="brand-mark" id="backLogoLink" href="../exam.php" title="กลับไปหน้าตรวจสอบผลสอบ">
         <img src="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" alt="UTL" onerror="this.style.display='none';this.parentNode.textContent='U';">
       </a>
-      <div class="brand-title">UTL e-Learning · ลบประวัติการสอบ</div>
+      <div id="cleanerBrandTitle" class="brand-title"><?php echo htmlspecialchars($cleaner_site_title, ENT_QUOTES); ?></div>
     </div>
   </div>
 </header>
@@ -736,7 +740,7 @@ main {
 <main>
   <div id="viewerNotice" class="notice-bar" style="display:none;">
     <div>
-      <strong>โหมดดูอย่างเดียว:</strong> เข้าสู่ระบบ Certification System 2.0 เพื่อค้นหาข้อมูลพนักงานจากฐานข้อมูลอัตโนมัติ
+      <strong>โหมดดูอย่างเดียว:</strong> เข้าสู่ระบบ <span data-cs2-main-title="1"><?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></span> เพื่อค้นหาข้อมูลพนักงานจากฐานข้อมูลอัตโนมัติ
     </div>
     <button id="authBtn" class="btn sm primary" type="button">เข้าสู่ระบบ CS2</button>
   </div>
@@ -878,12 +882,12 @@ main {
 <div id="authModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
   <div class="modal-card">
     <div class="modal-head">
-      <h3 id="authModalTitle">เข้าสู่ระบบ Certification System 2.0</h3>
+      <h3 id="authModalTitle">เข้าสู่ระบบ <span data-cs2-main-title="1"><?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></span></h3>
       <button type="button" id="authCloseBtn" class="notice-close" aria-label="ปิด">&times;</button>
     </div>
     <form id="authForm">
       <div class="modal-body">
-        <p style="margin:0;font-size:12px;color:var(--muted);">ใช้บัญชี <b>Certification System 2.0</b> สำหรับค้นหาข้อมูลพนักงานและบันทึก Log (ห้ามกรอกรหัสผ่าน Moodle ในหน้านี้)</p>
+        <p style="margin:0;font-size:12px;color:var(--muted);">ใช้บัญชี <b data-cs2-main-title="1"><?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></b> สำหรับค้นหาข้อมูลพนักงานและบันทึก Log (ห้ามกรอกรหัสผ่าน Moodle ในหน้านี้)</p>
         <div class="field">
           <label for="authUserInput">ชื่อผู้ใช้ (Username)</label>
           <input type="text" id="authUserInput" autocomplete="username" required>
@@ -903,5 +907,29 @@ main {
 </div>
 
 <script src="cleaner.js?v=<?php echo $cleaner_js_ver; ?>"></script>
+<script>
+(function () {
+  window.addEventListener('storage', function (ev) {
+    if (!ev || ev.key !== 'cs2_site_titles_v1' || !ev.newValue) return;
+    try {
+      var parsed = JSON.parse(ev.newValue);
+      if (!parsed || typeof parsed !== 'object') return;
+      if (typeof parsed.cleanerTitle === 'string' && parsed.cleanerTitle.trim()) {
+        var nextCleanerTitle = parsed.cleanerTitle.trim();
+        document.title = nextCleanerTitle;
+        var brandEl = document.getElementById('cleanerBrandTitle');
+        if (brandEl) brandEl.textContent = nextCleanerTitle;
+      }
+      if (typeof parsed.mainTitle === 'string' && parsed.mainTitle.trim()) {
+        var nextMainTitle = parsed.mainTitle.trim();
+        var nodes = document.querySelectorAll('[data-cs2-main-title]');
+        for (var i = 0; i < nodes.length; i++) {
+          nodes[i].textContent = nextMainTitle;
+        }
+      }
+    } catch (e) {}
+  });
+})();
+</script>
 </body>
 </html>

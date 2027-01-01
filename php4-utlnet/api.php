@@ -11,12 +11,14 @@ error_reporting(0);
 
 require_once dirname(__FILE__) . '/sha256_compat.php';
 require_once dirname(__FILE__) . '/json_compat.php';
+require_once dirname(__FILE__) . '/site_titles_helper.php';
 
 define('DATA_DIR', dirname(__FILE__) . '/data');
 define('DB_FILE', DATA_DIR . '/db.php');
 define('SESSIONS_FILE', DATA_DIR . '/sessions.php');
 define('VERSION_FILE', DATA_DIR . '/version.php');
 define('LOGO_FILE', DATA_DIR . '/logo.php');
+define('SITE_TITLES_FILE', DATA_DIR . '/site_titles.php');
 define('EXAM_PLANS_FILE', DATA_DIR . '/exam_plans.php');
 define('PHP_DATA_GUARD', "<?php header('HTTP/1.0 403 Forbidden'); exit; ?>\n");
 define('SESSION_TTL', 86400);
@@ -1368,6 +1370,40 @@ if ($action === 'logo_reset' && $method === 'POST') {
     $log = api_add_log($db, 'LOGO_RESET', $session['username'], array('action' => 'Reset logo to default'), null);
     api_save_db($db);
     api_send_json(array('ok' => true, 'version' => $db['version'], 'log' => $log), 200, 'OK');
+}
+
+if ($action === 'site_titles_get' && $method === 'GET') {
+    $titles = cs2_load_site_titles(dirname(__FILE__));
+    api_send_json(array('ok' => true, 'titles' => $titles, 'defaults' => cs2_default_site_titles()), 200, 'OK');
+}
+
+if ($action === 'site_titles_save' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin'));
+    $body = api_read_json_body();
+    $clean = cs2_sanitize_site_titles($body);
+    if (!api_write_guarded_data(SITE_TITLES_FILE, $clean)) {
+        api_send_error(500, 'Internal Server Error', 'ไม่สามารถบันทึกชื่อเว็บเพจได้ กรุณาตรวจสอบสิทธิ์เขียนโฟลเดอร์ data/');
+    }
+    $log = api_add_log($db, 'SITE_TITLE_UPDATE', $session['username'], array(
+        'mainTitle' => $clean['mainTitle'],
+        'examTitle' => $clean['examTitle'],
+        'cleanerTitle' => $clean['cleanerTitle']
+    ), null);
+    api_save_db($db);
+    api_send_json(array('ok' => true, 'titles' => $clean, 'version' => $db['version'], 'log' => $log), 200, 'OK');
+}
+
+if ($action === 'site_titles_reset' && $method === 'POST') {
+    $session = api_require_auth($db);
+    api_require_role($session, array('admin'));
+    if (file_exists(SITE_TITLES_FILE)) {
+        @unlink(SITE_TITLES_FILE);
+    }
+    $defaults = cs2_default_site_titles();
+    $log = api_add_log($db, 'SITE_TITLE_RESET', $session['username'], array('action' => 'Reset site titles to default'), null);
+    api_save_db($db);
+    api_send_json(array('ok' => true, 'titles' => $defaults, 'version' => $db['version'], 'log' => $log), 200, 'OK');
 }
 
 if ($action === 'menu_permissions_save' && $method === 'POST') {

@@ -5,13 +5,16 @@ header('Cache-Control: no-cache, no-store, must-revalidate');
 $default_logo_url = 'https://i.pinimg.com/1200x/aa/0f/2b/aa0f2bd873a441d87e92e4c408031307.jpg';
 $logo_file_path = dirname(__FILE__) . '/data/logo.php';
 $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtime($logo_file_path)) : $default_logo_url;
+require_once dirname(__FILE__) . '/site_titles_helper.php';
+$site_titles = cs2_load_site_titles(dirname(__FILE__));
+$main_site_title = $site_titles['mainTitle'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Recertify Management System</title>
+    <title><?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></title>
     <meta name="description" content="Local-server employee certification and expiration tracking system (Certification System 2.0)." />
     <link id="appFavicon" rel="icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" />
     <link id="appShortcutIcon" rel="shortcut icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" />
@@ -4957,182 +4960,612 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
             animation: modalPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
 
+        /* Modern Dashboard Detail Modal (#siteAlertModal) */
         #siteAlertModal .modal-content {
-            max-width: 980px;
+            max-width: 1180px;
+            width: 95vw;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            border-radius: 18px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 24px 64px -16px rgba(15, 23, 42, 0.28);
+            overflow: hidden;
         }
 
-        .popup-hero-top {
+        #siteAlertModal .modal-header {
+            background: #ffffff;
+            color: #0f172a;
+            padding: 1.1rem 1.5rem;
+            border-bottom: 1px solid #e2e8f0;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 0.75rem;
-            margin-bottom: 0.85rem;
-        }
-
-        .popup-hero-info {
-            display: flex;
-            align-items: center;
-            gap: 0.85rem;
-        }
-
-        .popup-hero-icon {
-            width: 48px;
-            height: 48px;
-            border-radius: 14px;
-            background: white;
-            border: 1px solid #e2e8f0;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.55rem;
-            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+            gap: 1rem;
             flex-shrink: 0;
         }
 
-        .popup-health-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.3rem;
-            font-size: 0.72rem;
-            font-weight: 700;
-            padding: 0.22rem 0.65rem;
-            border-radius: 999px;
-            margin-left: 0.45rem;
-            vertical-align: middle;
+        #siteAlertModal .modal-header::before {
+            display: none;
+            content: none;
         }
 
-        .popup-health-badge.ok { background: #dcfce7; color: #166534; }
-        .popup-health-badge.warn { background: #fef3c7; color: #92400e; }
-        .popup-health-badge.danger { background: #fee2e2; color: #991b1b; }
+        .sa-header-left {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            min-width: 0;
+        }
 
-        .popup-filter-btn {
-            background: white;
-            border: 1px solid #cbd5e1;
-            color: #334155;
-            padding: 0.42rem 0.8rem;
-            border-radius: 999px;
-            font-size: 0.76rem;
+        .sa-header-emblem {
+            width: 40px;
+            height: 40px;
+            border-radius: 11px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            background: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+        }
+
+        .sa-header-emblem.tone-danger { background: #fef2f2; color: #dc2626; border-color: #fecaca; }
+        .sa-header-emblem.tone-warning { background: #fffbeb; color: #d97706; border-color: #fde68a; }
+        .sa-header-emblem.tone-success { background: #ecfdf5; color: #059669; border-color: #a7f3d0; }
+        .sa-header-emblem.tone-info { background: #eff6ff; color: #2563eb; border-color: #bfdbfe; }
+
+        .sa-header-emblem svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .sa-header-copy {
+            min-width: 0;
+        }
+
+        #siteAlertModal .modal-title {
+            margin: 0;
+            font-size: 1.12rem;
             font-weight: 700;
+            color: #0f172a;
+            text-shadow: none;
+            line-height: 1.25;
+            letter-spacing: -0.01em;
+            display: block;
+            font-variant-numeric: tabular-nums;
+        }
+
+        #siteAlertModal .modal-title::before {
+            display: none;
+            content: none;
+        }
+
+        .sa-header-subtitle {
+            margin: 0.18rem 0 0;
+            font-size: 0.78rem;
+            color: #64748b;
+            line-height: 1.35;
+        }
+
+        #siteAlertModal .sa-close-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #475569;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+
+        #siteAlertModal .sa-close-btn:hover {
+            background: #f1f5f9;
+            border-color: #cbd5e1;
+            color: #0f172a;
+        }
+
+        #siteAlertModal .sa-close-btn:focus-visible {
+            outline: 2px solid #2563eb;
+            outline-offset: 2px;
+        }
+
+        #siteAlertModal .modal-body {
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            flex: 1;
+            overflow: hidden;
+            background: #ffffff;
+        }
+
+        #siteAlertSummary {
+            margin: 0;
+            padding: 1rem 1.5rem 0.95rem;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            flex-shrink: 0;
+        }
+
+        .sa-metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+            gap: 0.75rem;
+            margin-bottom: 0.9rem;
+        }
+
+        .sa-metric-btn {
+            appearance: none;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 0.2rem;
+            padding: 0.75rem 0.95rem;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            text-align: left;
+            cursor: pointer;
+            transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease, background-color 0.16s ease;
+        }
+
+        .sa-metric-btn:hover {
+            border-color: #cbd5e1;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+        }
+
+        .sa-metric-btn:focus-visible {
+            outline: 2px solid #2563eb;
+            outline-offset: 2px;
+        }
+
+        .sa-metric-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #64748b;
+            white-space: nowrap;
+        }
+
+        .sa-metric-row {
+            display: flex;
+            align-items: baseline;
+            gap: 0.45rem;
+            width: 100%;
+        }
+
+        .sa-metric-num {
+            font-size: 1.55rem;
+            font-weight: 700;
+            line-height: 1.15;
+            font-variant-numeric: tabular-nums;
+            color: #0f172a;
+        }
+
+        .sa-metric-sub {
+            font-size: 0.72rem;
+            color: #94a3b8;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .sa-metric-btn.tone-danger .sa-metric-num { color: #dc2626; }
+        .sa-metric-btn.tone-orange .sa-metric-num { color: #ea580c; }
+        .sa-metric-btn.tone-crimson .sa-metric-num { color: #991b1b; }
+        .sa-metric-btn.tone-warning .sa-metric-num { color: #d97706; }
+        .sa-metric-btn.tone-success .sa-metric-num { color: #059669; }
+        .sa-metric-btn.tone-info .sa-metric-num { color: #2563eb; }
+
+        .sa-metric-btn.is-active {
+            border-color: #0f172a;
+            box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.08);
+        }
+        .sa-metric-btn.is-active.tone-danger { border-color: #dc2626; background: #fffafa; box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.12); }
+        .sa-metric-btn.is-active.tone-orange { border-color: #ea580c; background: #fffaf5; box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.12); }
+        .sa-metric-btn.is-active.tone-crimson { border-color: #991b1b; background: #fff8f8; box-shadow: 0 0 0 2px rgba(153, 27, 27, 0.12); }
+        .sa-metric-btn.is-active.tone-warning { border-color: #d97706; background: #fffdf5; box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.12); }
+        .sa-metric-btn.is-active.tone-success { border-color: #059669; background: #f6fef9; box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.12); }
+        .sa-metric-btn.is-active.tone-info { border-color: #2563eb; background: #f5f9ff; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12); }
+
+        .sa-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .sa-site-bar {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            min-width: 0;
+        }
+
+        .sa-filter-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #475569;
+            white-space: nowrap;
+        }
+
+        .sa-site-segmented {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.2rem;
+            padding: 3px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            flex-wrap: wrap;
+        }
+
+        .sa-site-tab {
+            appearance: none;
+            border: none;
+            background: transparent;
+            color: #475569;
+            font-size: 0.76rem;
+            font-weight: 600;
+            padding: 0.36rem 0.7rem;
+            border-radius: 8px;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
             gap: 0.35rem;
-            transition: all 0.18s ease;
+            white-space: nowrap;
+            transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
         }
 
-        .popup-filter-btn:hover {
-            background: #eff6ff;
-            border-color: #93c5fd;
-            color: #1d4ed8;
-            transform: translateY(-1px);
+        .sa-site-tab:hover {
+            color: #0f172a;
         }
 
-        .popup-filter-btn.is-on {
+        .sa-site-tab.is-active {
+            background: #ffffff;
+            color: #0f172a;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+        }
+
+        .sa-site-tab-count {
+            font-size: 0.71rem;
+            font-weight: 600;
+            color: #64748b;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .sa-site-tab.is-active .sa-site-tab-count {
+            color: #2563eb;
+        }
+
+        .sa-site-select {
+            height: 36px;
+            padding: 0 0.75rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 9px;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            outline: none;
+        }
+
+        .sa-site-select:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+
+        .sa-toolbar-right {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex: 1;
+            justify-content: flex-end;
+            min-width: 240px;
+        }
+
+        .sa-search-wrap {
+            position: relative;
+            flex: 1;
+            max-width: 310px;
+            min-width: 190px;
+        }
+
+        .sa-search-icon {
+            position: absolute;
+            left: 0.7rem;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 15px;
+            height: 15px;
+            color: #94a3b8;
+            pointer-events: none;
+        }
+
+        .sa-search-input {
+            width: 100%;
+            height: 36px;
+            padding: 0 0.8rem 0 2.15rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 9px;
+            font-size: 0.8rem;
+            color: #0f172a;
+            background: #ffffff;
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .sa-search-input::placeholder {
+            color: #94a3b8;
+        }
+
+        .sa-search-input:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+
+        .sa-result-meta {
+            font-size: 0.76rem;
+            font-weight: 500;
+            color: #64748b;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .sa-dash-sync-btn {
+            height: 34px;
+            padding: 0 0.78rem;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            font-size: 0.76rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            white-space: nowrap;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+
+        .sa-dash-sync-btn:hover {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+            color: #0f172a;
+        }
+
+        .sa-dash-sync-btn.is-on {
             background: #2563eb;
             border-color: #2563eb;
-            color: white;
+            color: #ffffff;
         }
 
-        .popup-progress-wrap {
-            height: 9px;
+        .sa-progress-track {
+            height: 6px;
             border-radius: 999px;
             background: #e2e8f0;
             overflow: hidden;
             display: flex;
-            margin-bottom: 0.9rem;
-            transform-origin: left center;
-            animation: popupBarFill 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
-        }
-
-        .popup-tabs-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-            gap: 0.65rem;
             margin-bottom: 0.85rem;
+            transform-origin: left center;
+            animation: popupBarFill 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
 
-        .popup-tab-card {
-            border: 2px solid transparent;
-            border-radius: 12px;
-            padding: 0.65rem 0.5rem;
-            text-align: center;
-            cursor: pointer;
-            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-            background: white;
-        }
-
-        .popup-tab-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
-        }
-
-        .popup-tab-card.all { background: #eff6ff; color: #1e40af; }
-        .popup-tab-card.active { background: #ecfdf5; color: #047857; }
-        .popup-tab-card.expiring { background: #fffbeb; color: #b45309; }
-        .popup-tab-card.expired { background: #fef2f2; color: #b91c1c; }
-
-        .popup-tab-card.is-selected.all { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16); }
-        .popup-tab-card.is-selected.active { border-color: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18); }
-        .popup-tab-card.is-selected.expiring { border-color: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2); }
-        .popup-tab-card.is-selected.expired { border-color: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2); }
-
-        .popup-tab-num {
-            font-size: 1.4rem;
-            font-weight: 800;
-            line-height: 1.15;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .popup-tab-label {
-            font-size: 0.74rem;
-            font-weight: 700;
-            margin-top: 0.1rem;
-        }
-
-        .popup-tab-pct {
-            font-size: 0.68rem;
-            opacity: 0.8;
-        }
-
-        .popup-search-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.75rem;
-            flex-wrap: wrap;
-        }
-
-        .popup-search-input {
+        #siteAlertModal .sa-table-wrap {
             flex: 1;
-            min-width: 220px;
-            padding: 0.5rem 0.85rem;
-            border: 1px solid #cbd5e1;
-            border-radius: 10px;
-            font-size: 0.85rem;
-            background: white;
-            outline: none;
-            transition: border-color 0.18s ease, box-shadow 0.18s ease;
+            min-height: 0;
+            overflow: auto;
+            background: #ffffff;
+            border: none;
+            border-radius: 0;
+            box-shadow: none;
         }
 
-        .popup-search-input:focus {
-            border-color: #3b82f6;
-            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+        #siteAlertModal .sa-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 0.8rem;
         }
 
-        .popup-count-pill {
-            font-size: 0.76rem;
-            font-weight: 700;
-            color: #475569;
-            background: white;
+        #siteAlertModal .sa-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: #f8fafc !important;
+            color: #475569 !important;
+            font-size: 0.72rem !important;
+            font-weight: 600 !important;
+            text-transform: none !important;
+            letter-spacing: 0.01em !important;
+            text-shadow: none !important;
+            box-shadow: none !important;
+            border-bottom: 1px solid #e2e8f0 !important;
+            padding: 0.68rem 0.65rem !important;
+            white-space: nowrap !important;
+            text-align: left;
+            vertical-align: middle;
+        }
+
+        #siteAlertModal .sa-table thead th.col-center { text-align: center; }
+        #siteAlertModal .sa-table thead th.col-right { text-align: right; }
+
+        #siteAlertModal .sa-table tbody tr {
+            background: #ffffff;
+            transition: background-color 0.14s ease;
+        }
+
+        #siteAlertModal .sa-table tbody tr:hover {
+            background: #f8fafc;
+        }
+
+        #siteAlertModal .sa-table tbody td {
+            padding: 0.58rem 0.65rem;
+            border-bottom: 1px solid #f1f5f9;
+            vertical-align: middle;
+            color: #334155;
+            font-size: 0.79rem;
+            line-height: 1.35;
+        }
+
+        #siteAlertModal .sa-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .sa-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            object-fit: cover;
             border: 1px solid #e2e8f0;
-            padding: 0.35rem 0.75rem;
-            border-radius: 999px;
+            display: block;
+            margin: 0 auto;
+            cursor: pointer;
+            transition: transform 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        .sa-avatar:hover {
+            transform: scale(1.1);
+            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16);
+        }
+
+        .sa-en-cell {
+            font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.77rem;
+            font-weight: 600;
+            color: #0f172a;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+            text-align: center;
+        }
+
+        .sa-name-primary {
+            font-weight: 600;
+            color: #0f172a;
+            font-size: 0.81rem;
+            line-height: 1.3;
+        }
+
+        .sa-name-meta {
+            font-size: 0.71rem;
+            color: #64748b;
+            margin-top: 0.1rem;
+            font-weight: 500;
+        }
+
+        .sa-muted-cell {
+            color: #475569;
+            font-size: 0.76rem;
+        }
+
+        .sa-date-cell {
+            font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.76rem;
+            color: #334155;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+            text-align: center;
+        }
+
+        .sa-days-cell {
+            font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.79rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+            text-align: right;
+        }
+
+        .sa-days-cell.is-expired { color: #dc2626; }
+        .sa-days-cell.is-critical { color: #d97706; }
+        .sa-days-cell.is-ok { color: #059669; }
+
+        .sa-status-text {
+            font-size: 0.74rem;
+            font-weight: 600;
+            white-space: nowrap;
+            display: inline-block;
+        }
+
+        .sa-status-text.status-expired { color: #dc2626; }
+        .sa-status-text.status-expiring-soon { color: #d97706; }
+        .sa-status-text.status-active { color: #059669; }
+
+        .sa-recert-tag {
+            display: inline-block;
+            font-size: 0.68rem;
+            font-weight: 700;
+            padding: 0.16rem 0.45rem;
+            border-radius: 6px;
+            letter-spacing: 0.02em;
             white-space: nowrap;
         }
 
+        .sa-empty-state {
+            padding: 2.5rem 1.5rem;
+            text-align: center;
+            color: #64748b;
+        }
+
+        .sa-empty-title {
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 0.3rem;
+        }
+
+        .sa-empty-desc {
+            font-size: 0.79rem;
+            color: #94a3b8;
+            margin-bottom: 0.85rem;
+        }
+
+        .sa-empty-reset {
+            padding: 0.42rem 0.9rem;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .sa-empty-reset:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+
         #siteAlertEmployeesTable tr.popup-row-anim {
-            animation: popupRowFade 0.22s ease both;
+            animation: popupRowFade 0.18s ease both;
+        }
+
+        @media (max-width: 768px) {
+            #siteAlertModal .modal-content {
+                width: 98vw;
+                max-height: 92vh;
+                border-radius: 14px;
+            }
+            #siteAlertModal .modal-header,
+            #siteAlertSummary {
+                padding-left: 1rem;
+                padding-right: 1rem;
+            }
+            .sa-toolbar-right {
+                width: 100%;
+                justify-content: space-between;
+            }
+            .sa-search-wrap {
+                max-width: none;
+            }
         }
 
         /* Smaller modal for user management */
@@ -9120,7 +9553,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                          data-default-logo="<?php echo htmlspecialchars($default_logo_url, ENT_QUOTES); ?>"
                          alt="Logo">
                 </div>
-                <h1 class="login-title">Certification System 2.0</h1>
+                <h1 id="loginTitle" class="login-title"><?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></h1>
                 <p class="login-subtitle">Tech Trainer Portal</p>
             </div>
             <div id="loginNy2027Notice" class="login-ny2027-notice" role="status" aria-live="polite">
@@ -9198,7 +9631,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                      data-default-logo="<?php echo htmlspecialchars($default_logo_url, ENT_QUOTES); ?>"
                      alt="Logo" 
                      style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; box-shadow: 0 4px 6px rgba(0,0,0,0.2);">
-                <h1>Certification System 2.0</h1>
+                <h1 id="headerAppTitle"><?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></h1>
             </div>
             <div class="header-right">
                 <div style="display: flex; align-items: center; gap: 0.75rem;">
@@ -9917,6 +10350,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                             <button id="bulkRoleBtn" type="button" class="bulk-role-btn-trigger">🔄 เปลี่ยน Role</button>
                             <button id="menuPermissionsBtn" type="button" class="menu-perm-btn-trigger">🔐 สิทธิ์เมนู</button>
                             <button id="uploadLogoBtn" type="button" class="btn btn-secondary">🖼️ Upload Logo</button>
+                            <button id="siteTitlesBtn" type="button" class="btn btn-secondary" style="display: none;">✏️ ชื่อเว็บเพจ</button>
                             <button id="addUserBtn" class="btn">Add User</button>
                         </div>
                     </div>
@@ -11032,29 +11466,39 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
     </div>
 
     <!-- Site Alert Details Modal -->
-    <div id="siteAlertModal" class="modal">
-        <div class="modal-content" style="max-width: 900px;">
+    <div id="siteAlertModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="siteAlertModalTitle">
+        <div class="modal-content">
             <div class="modal-header">
-                <h3 id="siteAlertModalTitle" class="modal-title">🏢 Site Alert Details</h3>
-                <button class="close-btn" onclick="closeSiteAlertModal()">&times;</button>
+                <div class="sa-header-left">
+                    <div id="siteAlertHeaderEmblem" class="sa-header-emblem tone-danger" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    </div>
+                    <div class="sa-header-copy">
+                        <h3 id="siteAlertModalTitle" class="modal-title">Certification Details</h3>
+                        <p id="siteAlertModalSubtitle" class="sa-header-subtitle"></p>
+                    </div>
+                </div>
+                <button type="button" class="sa-close-btn" onclick="closeSiteAlertModal()" aria-label="ปิดหน้าต่าง">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
             </div>
             <div class="modal-body">
-                <div id="siteAlertSummary" style="margin-bottom: 1.5rem; padding: 1rem; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border-radius: 12px; border-left: 4px solid #3b82f6;"></div>
+                <div id="siteAlertSummary"></div>
                 
-                <div class="table-container">
-                    <table class="table">
+                <div class="table-container sa-table-wrap">
+                    <table class="table sa-table">
                         <thead>
                             <tr>
-                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">Photo</th>
-                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">EN</th>
-                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">Name</th>
-                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">Position</th>
-                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">Supervisor</th>
-                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">Line</th>
-                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">Recertify</th>
-                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">Expire Date</th>
-                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">Days Left</th>
-                                <th style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%) !important; color: white !important; font-weight: 600 !important; text-shadow: 0 1px 2px rgba(0,0,0,0.5) !important; border-bottom: 2px solid #1e3a8a !important; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2) !important; padding: 0.4rem 0.3rem !important; font-size: 0.7rem !important;">Status</th>
+                                <th class="col-center" style="width: 56px;">Photo</th>
+                                <th class="col-center" style="width: 84px;">EN</th>
+                                <th>Employee</th>
+                                <th>Position</th>
+                                <th>Supervisor</th>
+                                <th>Line</th>
+                                <th class="col-center" style="width: 86px;">Recertify</th>
+                                <th class="col-center" style="width: 108px;">Expire Date</th>
+                                <th class="col-right" style="width: 92px;">Days Left</th>
+                                <th class="col-center" style="width: 112px;">Status</th>
                             </tr>
                         </thead>
                         <tbody id="siteAlertEmployeesTable"></tbody>
@@ -11102,6 +11546,47 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
                     <div style="display: flex; gap: 0.75rem;">
                         <button type="button" class="btn btn-secondary" onclick="closeLogoModal()">ยกเลิก</button>
                         <button type="button" id="saveLogoBtn" class="btn" disabled>💾 บันทึกโลโก้</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Site Titles Modal (Admin Only) -->
+    <div id="siteTitlesModal"
+         class="modal"
+         data-main-title="<?php echo htmlspecialchars($site_titles['mainTitle'], ENT_QUOTES); ?>"
+         data-exam-title="<?php echo htmlspecialchars($site_titles['examTitle'], ENT_QUOTES); ?>"
+         data-cleaner-title="<?php echo htmlspecialchars($site_titles['cleanerTitle'], ENT_QUOTES); ?>">
+        <div class="modal-content" style="max-width: 560px;">
+            <div class="modal-header">
+                <h3 class="modal-title">✏️ เปลี่ยนชื่อเว็บเพจ (ทั้ง 3 หน้า + หน้า Login)</h3>
+                <button class="close-btn" type="button" id="closeSiteTitlesModalBtn" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="margin-bottom: 1rem; padding: 0.72rem 0.9rem; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 0.84rem; color: #475569; line-height: 1.5;">
+                    ชื่อที่บันทึกจะอัปเดตเชื่อมถึงกันทั้ง <strong>หน้า Login</strong>, <strong>หน้าหลักระบบ</strong>, <strong>หน้าตรวจสอบสถานะการสอบ</strong> และ <strong>หน้าลบประวัติการสอบ</strong> ทันที
+                </div>
+                <div class="form-group">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.35rem; flex-wrap: wrap;">
+                        <label for="siteTitleMainInput" style="margin: 0;">1. ชื่อหน้าหลัก &amp; หน้า Login</label>
+                        <button type="button" id="syncAllTitlesBtn" class="btn btn-secondary btn-sm" style="padding: 0.22rem 0.6rem; font-size: 0.75rem;">🔗 ใช้ชื่อนี้ทั้ง 3 หน้า</button>
+                    </div>
+                    <input type="text" id="siteTitleMainInput" maxlength="200" placeholder="เช่น Certification System 2.0" value="<?php echo htmlspecialchars($site_titles['mainTitle'], ENT_QUOTES); ?>">
+                </div>
+                <div class="form-group">
+                    <label for="siteTitleExamInput">2. ชื่อหน้าตรวจสอบสถานะการสอบ (UTL e-Learning)</label>
+                    <input type="text" id="siteTitleExamInput" maxlength="200" placeholder="เช่น UTL e-Learning · ระบบตรวจสอบสถานะการสอบพนักงาน" value="<?php echo htmlspecialchars($site_titles['examTitle'], ENT_QUOTES); ?>">
+                </div>
+                <div class="form-group">
+                    <label for="siteTitleCleanerInput">3. ชื่อหน้าลบประวัติการสอบ (Attempt Cleaner)</label>
+                    <input type="text" id="siteTitleCleanerInput" maxlength="200" placeholder="เช่น UTL e-Learning · ลบประวัติการสอบ" value="<?php echo htmlspecialchars($site_titles['cleanerTitle'], ENT_QUOTES); ?>">
+                </div>
+                <div style="margin-top: 1.4rem; padding-top: 1.15rem; border-top: 1px solid #e2e8f0; display: flex; gap: 0.75rem; justify-content: space-between; flex-wrap: wrap;">
+                    <button type="button" id="resetSiteTitlesBtn" class="btn btn-secondary btn-sm">↩ รีเซ็ตค่าเริ่มต้น</button>
+                    <div style="display: flex; gap: 0.65rem;">
+                        <button type="button" id="cancelSiteTitlesBtn" class="btn btn-secondary">ยกเลิก</button>
+                        <button type="button" id="saveSiteTitlesBtn" class="btn">💾 บันทึกชื่อเว็บเพจ</button>
                     </div>
                 </div>
             </div>
