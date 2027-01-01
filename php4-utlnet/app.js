@@ -4742,6 +4742,18 @@
   function normalizeEmpSite(emp) {
     return emp && emp.site && String(emp.site).trim() ? String(emp.site).trim() : "Unspecified";
   }
+  function getUniqueSitesFromList(empList) {
+    const seen = new Set();
+    (empList || []).forEach((emp) => {
+      const s = normalizeEmpSite(emp);
+      if (s) seen.add(s);
+    });
+    return [...seen].sort((a, b) => {
+      if (a === "Unspecified") return 1;
+      if (b === "Unspecified") return -1;
+      return a.localeCompare(b);
+    });
+  }
   function getSiteAlertModalSvg(kind) {
     if (kind === "danger") {
       return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
@@ -5134,7 +5146,7 @@
   function openStatusDetailModal(targetStatus) {
     const dashSiteVal = (optEl("dashSiteFilter") && optEl("dashSiteFilter").value) || "";
     const allDashboardIgnoringSite = getFilteredEmployeesForDashboard(true);
-    const allKnownSites = uniqueSorted(allDashboardIgnoringSite.map((emp) => normalizeEmpSite(emp)));
+    const allKnownSites = getUniqueSitesFromList(allDashboardIgnoringSite);
     const allMatchingStatus = allDashboardIgnoringSite.filter((emp) => getStatus(calculateDaysLeft(emp.expire)) === targetStatus);
     allMatchingStatus.sort((a, b) => calculateDaysLeft(a.expire) - calculateDaysLeft(b.expire));
     const currentVisibleCount = dashSiteVal
@@ -5258,7 +5270,7 @@
   function openMonthlyDetailModal(year, month, label) {
     const dashSiteVal = (optEl("dashSiteFilter") && optEl("dashSiteFilter").value) || "";
     const allDashboardIgnoringSite = getFilteredEmployeesForDashboard(true);
-    const allKnownSites = uniqueSorted(allDashboardIgnoringSite.map((emp) => normalizeEmpSite(emp)));
+    const allKnownSites = getUniqueSitesFromList(allDashboardIgnoringSite);
     const list = allDashboardIgnoringSite.filter((emp) => {
       const ym = getExpireYearMonth(emp.expire);
       return ym && ym.year === year && ym.month === month;
