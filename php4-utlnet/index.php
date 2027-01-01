@@ -10630,7 +10630,18 @@ $main_site_title = $site_titles['mainTitle'];
 
         html[data-theme="dark"] #appContainer .card-title,
         html[data-theme="dark"] #dashboard .card-title {
-            color: var(--portal-text-strong) !important;
+            color: #f8fafc !important;
+        }
+        html[data-theme="dark"] #employees .card-title,
+        html[data-theme="dark"] #expire .card-title,
+        html[data-theme="dark"] #logs .card-title,
+        html[data-theme="dark"] #users .card-title {
+            background: linear-gradient(135deg, rgba(var(--page-accent-rgb), 0.18) 0%, rgba(15, 25, 45, 0.94) 100%) !important;
+            color: #f8fafc !important;
+            border: 1px solid rgba(var(--page-accent-rgb), 0.36) !important;
+            border-left: 4px solid var(--page-accent) !important;
+            box-shadow: 0 8px 24px -12px rgba(var(--page-accent-rgb), 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+            text-shadow: 0 0 18px rgba(var(--page-accent-rgb), 0.28);
         }
 
         html[data-theme="dark"] #appContainer .filters {
@@ -10675,13 +10686,32 @@ $main_site_title = $site_titles['mainTitle'];
             color: #f1f5f9;
         }
 
-        /* Multi-select dropdowns (Employees, Expire, Company) */
+        /* Multi-select dropdowns (Employees, Expire, Company, Modals) */
+        html[data-theme="dark"] #appContainer .multi-dropdown-toggle,
+        html[data-theme="dark"] .modal .multi-dropdown-toggle,
         html[data-theme="dark"] #appContainer .multi-dropdown-trigger,
         html[data-theme="dark"] #appContainer .ce-multi-trigger {
             background: var(--portal-input-bg) !important;
-            border: 1px solid rgba(148, 163, 184, 0.26) !important;
+            border: 1px solid rgba(148, 163, 184, 0.28) !important;
+            color: #f1f5f9 !important;
+        }
+        html[data-theme="dark"] #appContainer .multi-dropdown-label,
+        html[data-theme="dark"] .modal .multi-dropdown-label {
             color: #e2e8f0 !important;
         }
+        html[data-theme="dark"] #appContainer .multi-dropdown-label.has-selection,
+        html[data-theme="dark"] .modal .multi-dropdown-label.has-selection {
+            color: var(--page-accent) !important;
+            font-weight: 700;
+        }
+        html[data-theme="dark"] #appContainer .multi-dropdown-arrow,
+        html[data-theme="dark"] .modal .multi-dropdown-arrow {
+            color: #94a3b8 !important;
+        }
+        html[data-theme="dark"] #appContainer .multi-dropdown-toggle:hover,
+        html[data-theme="dark"] #appContainer .multi-dropdown.open .multi-dropdown-toggle,
+        html[data-theme="dark"] .modal .multi-dropdown-toggle:hover,
+        html[data-theme="dark"] .modal .multi-dropdown.open .multi-dropdown-toggle,
         html[data-theme="dark"] #appContainer .multi-dropdown-trigger:hover,
         html[data-theme="dark"] #appContainer .ce-multi-trigger:hover,
         html[data-theme="dark"] #appContainer .ce-multi.open .ce-multi-trigger {
@@ -10689,32 +10719,46 @@ $main_site_title = $site_titles['mainTitle'];
             box-shadow: 0 0 0 3px rgba(var(--page-accent-rgb), 0.18) !important;
         }
         html[data-theme="dark"] #appContainer .multi-dropdown-menu,
+        html[data-theme="dark"] .modal .multi-dropdown-menu,
         html[data-theme="dark"] #appContainer .ce-multi-menu {
             background: #0f1b31 !important;
-            border: 1px solid rgba(var(--page-accent-rgb), 0.34) !important;
+            border: 1px solid rgba(var(--page-accent-rgb), 0.36) !important;
             box-shadow: 0 18px 42px rgba(2, 6, 23, 0.85) !important;
-            color: #e2e8f0 !important;
+            color: #f1f5f9 !important;
             z-index: 600 !important;
         }
         html[data-theme="dark"] #appContainer .multi-dropdown-item,
+        html[data-theme="dark"] .modal .multi-dropdown-item,
         html[data-theme="dark"] #appContainer .ce-multi-item,
         html[data-theme="dark"] #appContainer .ce-multi-placeholder {
-            color: #cbd5e1 !important;
+            color: #e2e8f0 !important;
         }
         html[data-theme="dark"] #appContainer .multi-dropdown-item:hover,
+        html[data-theme="dark"] .modal .multi-dropdown-item:hover,
         html[data-theme="dark"] #appContainer .ce-multi-item:hover {
-            background: rgba(var(--page-accent-rgb), 0.14) !important;
+            background: rgba(var(--page-accent-rgb), 0.16) !important;
             color: #ffffff !important;
         }
+        html[data-theme="dark"] #appContainer .multi-dropdown-actions,
+        html[data-theme="dark"] #appContainer .multi-dropdown-search-wrap,
+        html[data-theme="dark"] .modal .multi-dropdown-actions,
+        html[data-theme="dark"] .modal .multi-dropdown-search-wrap,
         html[data-theme="dark"] #appContainer .ce-multi-actions,
         html[data-theme="dark"] #appContainer .ce-multi-search-wrap {
-            background: rgba(9, 16, 30, 0.85) !important;
+            background: rgba(9, 16, 30, 0.9) !important;
             border-color: rgba(148, 163, 184, 0.18) !important;
         }
+        html[data-theme="dark"] #appContainer .multi-dropdown-action,
+        html[data-theme="dark"] .modal .multi-dropdown-action,
         html[data-theme="dark"] #appContainer .ce-multi-action {
             background: rgba(var(--page-accent-rgb), 0.14) !important;
             color: var(--page-accent) !important;
             border-color: rgba(var(--page-accent-rgb), 0.32) !important;
+        }
+        html[data-theme="dark"] #appContainer .multi-dropdown-action:hover,
+        html[data-theme="dark"] .modal .multi-dropdown-action:hover {
+            background: rgba(var(--page-accent-rgb), 0.24) !important;
+            color: #ffffff !important;
         }
 
         /* Secondary buttons in Dark Mode */
