@@ -1194,27 +1194,209 @@
       syncQuizReportLink();
     });
 
-    const shellEl = el('consoleShell');
-    if (shellEl) {
-      let spotRaf = 0;
-      shellEl.addEventListener('pointermove', (e) => {
-        if (spotRaf) return;
-        const rect = shellEl.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-        spotRaf = window.requestAnimationFrame(() => {
-          shellEl.style.setProperty('--mx', x + 'px');
-          shellEl.style.setProperty('--my', y + 'px');
-          spotRaf = 0;
-        });
-      });
-    }
+    initSemiconductorMotion();
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closeAuthModal();
       }
     });
+  }
+
+  function initSemiconductorMotion() {
+    const root = document.documentElement;
+    const shellEl = el('consoleShell');
+    if (!root || !shellEl) return;
+
+    const reduceMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    const finePointerMq = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : null;
+
+    const isTouchOnly = () => {
+      if (finePointerMq && !finePointerMq.matches) return true;
+      return ('ontouchstart' in window && navigator.maxTouchPoints > 0 && !(finePointerMq && finePointerMq.matches));
+    };
+
+    const isDisabled = () => Boolean((reduceMq && reduceMq.matches) || isTouchOnly());
+
+    const MAX_TILT_DEG = 2.4;
+    const CARD_PROXIMITY_PX = 96;
+    const LERP_VIEW = 0.095;
+    const LERP_CARD = 0.11;
+    const EPS = 0.0006;
+
+    const cur = {
+      mx: window.innerWidth * 0.5,
+      my: window.innerHeight * 0.4,
+      tx: 0,
+      ty: 0,
+      spot: 0,
+      rx: 0,
+      ry: 0,
+      cmx: 50,
+      cmy: 20,
+      glow: 0
+    };
+    const tgt = Object.assign({}, cur);
+
+    let rafId = 0;
+    let active = false;
+
+    const applyVars = () => {
+      root.style.setProperty('--mx', cur.mx.toFixed(1) + 'px');
+      root.style.setProperty('--my', cur.my.toFixed(1) + 'px');
+      root.style.setProperty('--tx', cur.tx.toFixed(4));
+      root.style.setProperty('--ty', cur.ty.toFixed(4));
+      root.style.setProperty('--spot-alpha', cur.spot.toFixed(3));
+
+      shellEl.style.setProperty('--rx', cur.rx.toFixed(3) + 'deg');
+      shellEl.style.setProperty('--ry', cur.ry.toFixed(3) + 'deg');
+      shellEl.style.setProperty('--card-mx', cur.cmx.toFixed(2) + '%');
+      shellEl.style.setProperty('--card-my', cur.cmy.toFixed(2) + '%');
+      shellEl.style.setProperty('--card-glow', cur.glow.toFixed(3));
+    };
+
+    const resetTargets = () => {
+      tgt.tx = 0;
+      tgt.ty = 0;
+      tgt.spot = 0;
+      tgt.rx = 0;
+      tgt.ry = 0;
+      tgt.glow = 0;
+      startLoop();
+    };
+
+    const hardDisable = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      root.classList.add('ic-motion-off');
+      cur.tx = cur.ty = cur.spot = cur.rx = cur.ry = cur.glow = 0;
+      tgt.tx = tgt.ty = tgt.spot = tgt.rx = tgt.ry = tgt.glow = 0;
+      applyVars();
+    };
+
+    const tick = () => {
+      rafId = 0;
+      if (isDisabled()) {
+        hardDisable();
+        return;
+      }
+
+      cur.mx += (tgt.mx - cur.mx) * LERP_VIEW;
+      cur.my += (tgt.my - cur.my) * LERP_VIEW;
+      cur.tx += (tgt.tx - cur.tx) * LERP_VIEW;
+      cur.ty += (tgt.ty - cur.ty) * LERP_VIEW;
+      cur.spot += (tgt.spot - cur.spot) * LERP_VIEW;
+
+      cur.rx += (tgt.rx - cur.rx) * LERP_CARD;
+      cur.ry += (tgt.ry - cur.ry) * LERP_CARD;
+      cur.cmx += (tgt.cmx - cur.cmx) * LERP_CARD;
+      cur.cmy += (tgt.cmy - cur.cmy) * LERP_CARD;
+      cur.glow += (tgt.glow - cur.glow) * LERP_CARD;
+
+      applyVars();
+
+      const settled =
+        Math.abs(tgt.mx - cur.mx) < 0.2 &&
+        Math.abs(tgt.my - cur.my) < 0.2 &&
+        Math.abs(tgt.tx - cur.tx) < EPS &&
+        Math.abs(tgt.ty - cur.ty) < EPS &&
+        Math.abs(tgt.spot - cur.spot) < EPS &&
+        Math.abs(tgt.rx - cur.rx) < EPS &&
+        Math.abs(tgt.ry - cur.ry) < EPS &&
+        Math.abs(tgt.cmx - cur.cmx) < 0.08 &&
+        Math.abs(tgt.cmy - cur.cmy) < 0.08 &&
+        Math.abs(tgt.glow - cur.glow) < EPS;
+
+      if (!settled) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const startLoop = () => {
+      if (rafId || isDisabled()) return;
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const onPointerMove = (e) => {
+      if (!active || isDisabled()) return;
+      if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+
+      const vw = Math.max(window.innerWidth || 1, 1);
+      const vh = Math.max(window.innerHeight || 1, 1);
+      const x = e.clientX;
+      const y = e.clientY;
+
+      tgt.mx = x;
+      tgt.my = y;
+      tgt.tx = ((x / vw) - 0.5) * 2;
+      tgt.ty = ((y / vh) - 0.5) * 2;
+      tgt.spot = 1;
+
+      const authModalEl = el('authModal');
+      const modalOpen = authModalEl && authModalEl.classList.contains('open');
+      if (modalOpen) {
+        tgt.rx = 0;
+        tgt.ry = 0;
+        tgt.glow = 0;
+        startLoop();
+        return;
+      }
+
+      const rect = shellEl.getBoundingClientRect();
+      const clampedX = Math.max(rect.left, Math.min(rect.right, x));
+      const clampedY = Math.max(rect.top, Math.min(rect.bottom, y));
+      const dist = Math.hypot(x - clampedX, y - clampedY);
+
+      if (dist <= CARD_PROXIMITY_PX && rect.width > 0 && rect.height > 0) {
+        const proximity = 1 - (dist / CARD_PROXIMITY_PX);
+        const relX = (x - rect.left) / rect.width;
+        const relY = (y - rect.top) / rect.height;
+        const nx = Math.max(-1, Math.min(1, (relX - 0.5) * 2));
+        const ny = Math.max(-1, Math.min(1, (relY - 0.5) * 2));
+
+        tgt.ry = nx * MAX_TILT_DEG * proximity;
+        tgt.rx = -ny * MAX_TILT_DEG * proximity;
+        tgt.cmx = Math.max(-10, Math.min(110, relX * 100));
+        tgt.cmy = Math.max(-10, Math.min(110, relY * 100));
+        tgt.glow = Math.max(0.25, proximity);
+      } else {
+        tgt.rx = 0;
+        tgt.ry = 0;
+        tgt.glow = 0;
+      }
+
+      startLoop();
+    };
+
+    const onPointerLeave = (e) => {
+      if (!e || !e.relatedTarget) {
+        resetTargets();
+      }
+    };
+
+    const syncEnabledState = () => {
+      if (isDisabled()) {
+        active = false;
+        hardDisable();
+      } else {
+        active = true;
+        root.classList.remove('ic-motion-off');
+      }
+    };
+
+    syncEnabledState();
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.addEventListener('pointerleave', onPointerLeave, { passive: true });
+    window.addEventListener('blur', resetTargets);
+    if (reduceMq) {
+      if (typeof reduceMq.addEventListener === 'function') {
+        reduceMq.addEventListener('change', syncEnabledState);
+      } else if (typeof reduceMq.addListener === 'function') {
+        reduceMq.addListener(syncEnabledState);
+      }
+    }
   }
 
   function applyIncomingCleanerResult() {
