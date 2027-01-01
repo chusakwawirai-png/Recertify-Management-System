@@ -15,11 +15,12 @@
     <script>
         (function () {
             try {
-                var saved = localStorage.getItem('cs2_portal_theme');
-                var theme = (saved === 'light' || saved === 'dark') ? saved : 'dark';
+                var activeUser = localStorage.getItem('cs2_portal_theme_active_user');
+                var saved = activeUser ? localStorage.getItem('cs2_portal_theme_u_' + activeUser) : '';
+                var theme = (saved === 'dark' || saved === 'light') ? saved : 'light';
                 document.documentElement.setAttribute('data-theme', theme);
             } catch (e) {
-                document.documentElement.setAttribute('data-theme', 'dark');
+                document.documentElement.setAttribute('data-theme', 'light');
             }
         })();
     </script>
@@ -158,7 +159,7 @@
                              onerror="this.src='data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iMjAiIGN5PSIyMCIgcj0iMjAiIGZpbGw9IiNGRkZGRkYiLz4KPHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4PSI4IiB5PSI4Ij4KPHBhdGggZD0iTTEyIDEyQzE0LjIwOTEgMTIgMTYgMTAuMjA5MSAxNiA4QzE2IDUuNzkwODYgMTQuMjA5MSA0IDEyIDRDOS43OTA4NiA0IDggNS43OTA4NiA4IDhDOCAxMC4yMDkxIDkuNzkwODYgMTIgMTIgMTJaIiBmaWxsPSIjOUI5QkEwIi8+CjxwYXRoIGQ9Ik0xMiAxNEM5LjMzIDEzLjk5IDcuMDEgMTUuNzQgNiAxOC4yNFYyMEgxOFYxOC4yNEMxNi45OSAxNS43NCAxNC42NyAxMy45OSAxMiAxNFoiIGZpbGw9IiM5QjlCQTAiLz4KPC9zdmc+Cjwvc3ZnPgo='">
                         <span id="currentUser" class="user-info"></span>
                     </div>
-                    <button type="button" id="portalThemeToggle" class="portal-theme-toggle" role="switch" aria-checked="true" aria-label="สลับโหมดสี Light / Dark" title="สลับโหมด Light / Dark">
+                    <button type="button" id="portalThemeToggle" class="portal-theme-toggle" role="switch" aria-checked="false" aria-label="สลับโหมดสี Light / Dark" title="สลับโหมด Light / Dark">
                         <span class="portal-theme-thumb" aria-hidden="true"></span>
                         <span class="portal-theme-opt is-light">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>

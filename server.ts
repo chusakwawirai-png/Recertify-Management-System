@@ -15,6 +15,7 @@ interface UserRecord {
   fullName?: string;
   profilePicture?: string;
   createdAt: number;
+  theme?: 'light' | 'dark';
 }
 
 interface SanitizedUser {
@@ -23,6 +24,7 @@ interface SanitizedUser {
   fullName: string;
   profilePicture: string;
   createdAt: number;
+  theme: 'light' | 'dark' | '';
 }
 
 interface EmployeeRecord {
@@ -210,6 +212,7 @@ function sanitizeUserRecord(username: string, record: UserRecord): SanitizedUser
     fullName: typeof record.fullName === 'string' ? record.fullName : '',
     profilePicture: sanitizeUrl(record.profilePicture),
     createdAt: typeof record.createdAt === 'number' ? record.createdAt : Date.now(),
+    theme: record.theme === 'dark' || record.theme === 'light' ? record.theme : '',
   };
 }
 
@@ -857,6 +860,25 @@ app.get('/api/auth/me', requireAuth, (req: AuthenticatedRequest, res) => {
     user: sanitizeUserRecord(username, record),
     menuPermissions: sanitizeMenuPermissions(db.menuPermissions),
   });
+});
+
+// Save per-user portal theme preference ('light' | 'dark')
+app.post('/api/auth/theme', requireAuth, async (req: AuthenticatedRequest, res) => {
+  const username = req.session?.username || '';
+  const record = username ? db.users[username] : undefined;
+  if (!username || !record) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  const theme = body.theme === 'dark' || body.theme === 'light' ? body.theme : '';
+  if (!theme) {
+    res.status(400).json({ error: 'Invalid theme value' });
+    return;
+  }
+  record.theme = theme;
+  await persistDatabase();
+  res.json({ ok: true, theme });
 });
 
 // Real-time event stream (Bearer token header via fetch streaming)

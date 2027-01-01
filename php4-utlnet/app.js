@@ -77,6 +77,7 @@
     if (url === "/api/auth/setup") return postWith("setup");
     if (url === "/api/auth/login") return postWith("login");
     if (url === "/api/auth/logout") return postWith("logout");
+    if (url === "/api/auth/theme") return postWith("save_theme");
     if (url === "/api/data") return { url: "api.php?action=data", options: { ...options, method: "GET" } };
     if (url === "/api/refresh-log") return postWith("refresh_log");
     if (url === "/api/logs/delete-by-month") return postWith("logs_delete_month");
@@ -1143,6 +1144,9 @@
     userProfileImg.src = sanitizeImageUrl(userData.profilePicture, DEFAULT_AVATAR_SM);
     el("loginContainer").style.display = "none";
     el("appContainer").style.display = "block";
+    if (typeof window.__cs2SyncUserTheme === "function") {
+      window.__cs2SyncUserTheme(username, userData && userData.theme ? userData.theme : "");
+    }
     const targetPage = isRestore ? getStoredActivePage() : "";
     if (targetPage && isPageAllowedForRole(targetPage, currentUserRole)) {
       switchPage(targetPage, true);
@@ -1164,6 +1168,9 @@
     stopEventStream();
     clearStoredSession();
     NY2027Guard.clearRelatedCookies();
+    if (typeof window.__cs2ClearActiveUserTheme === "function") {
+      window.__cs2ClearActiveUserTheme();
+    }
     authToken = null;
     currentUser = null;
     currentUserRole = null;
@@ -6625,48 +6632,85 @@
       void logout();
     });
     (function initPortalThemeAndMotion() {
-      const THEME_STORAGE_KEY = "cs2_portal_theme";
+      const ACTIVE_USER_KEY = "cs2_portal_theme_active_user";
+      const USER_THEME_PREFIX = "cs2_portal_theme_u_";
       const toggleBtn = optEl("portalThemeToggle");
       const appContainer = optEl("appContainer");
       const spotlight = optEl("portalCursorSpotlight");
 
-      function readTheme() {
-        try {
-          const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-          if (saved === "light" || saved === "dark") return saved;
-        } catch (e) {
-        }
-        return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+      function userThemeKey(uname) {
+        return USER_THEME_PREFIX + String(uname || "").trim().toLowerCase();
       }
 
-      function applyPortalTheme(theme, persist) {
-        const next = theme === "light" ? "light" : "dark";
+      function readStoredUserTheme(uname) {
+        if (!uname) return "";
+        try {
+          const saved = window.localStorage.getItem(userThemeKey(uname));
+          if (saved === "dark" || saved === "light") return saved;
+        } catch (e) {
+        }
+        return "";
+      }
+
+      function applyPortalTheme(theme, persistForUser, syncServer) {
+        const next = theme === "dark" ? "dark" : "light";
         document.documentElement.setAttribute("data-theme", next);
         if (toggleBtn) {
           toggleBtn.setAttribute("aria-checked", next === "dark" ? "true" : "false");
           toggleBtn.setAttribute("data-mode", next);
         }
-        if (persist) {
+        const uname = persistForUser || currentUser || "";
+        if (uname) {
           try {
-            window.localStorage.setItem(THEME_STORAGE_KEY, next);
+            window.localStorage.setItem(ACTIVE_USER_KEY, String(uname).trim().toLowerCase());
+            window.localStorage.setItem(userThemeKey(uname), next);
           } catch (e) {
+          }
+          if (syncServer && authToken) {
+            void apiRequest("/api/auth/theme", {
+              method: "POST",
+              body: JSON.stringify({ theme: next })
+            }).catch(() => {});
           }
         }
         updateNavTabIndicator(true);
       }
 
-      applyPortalTheme(readTheme(), false);
+      window.__cs2SyncUserTheme = function (uname, serverTheme) {
+        const cleanUser = String(uname || "").trim().toLowerCase();
+        const resolved = (serverTheme === "dark" || serverTheme === "light")
+          ? serverTheme
+          : (readStoredUserTheme(cleanUser) || "light");
+        applyPortalTheme(resolved, cleanUser, false);
+      };
+
+      window.__cs2ClearActiveUserTheme = function () {
+        try {
+          window.localStorage.removeItem(ACTIVE_USER_KEY);
+        } catch (e) {
+        }
+        applyPortalTheme("light", "", false);
+      };
+
+      let initUser = "";
+      try {
+        initUser = window.localStorage.getItem(ACTIVE_USER_KEY) || "";
+      } catch (e) {
+      }
+      const initialTheme = initUser ? (readStoredUserTheme(initUser) || "light") : "light";
+      applyPortalTheme(initialTheme, "", false);
 
       if (toggleBtn) {
         toggleBtn.addEventListener("click", () => {
-          const current = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
-          applyPortalTheme(current === "dark" ? "light" : "dark", true);
+          const current = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+          applyPortalTheme(current === "dark" ? "light" : "dark", currentUser || initUser, true);
         });
       }
 
       window.addEventListener("storage", (evt) => {
-        if (evt.key === THEME_STORAGE_KEY && (evt.newValue === "light" || evt.newValue === "dark")) {
-          applyPortalTheme(evt.newValue, false);
+        const activeU = (currentUser || initUser || "").trim().toLowerCase();
+        if (activeU && evt.key === userThemeKey(activeU) && (evt.newValue === "light" || evt.newValue === "dark")) {
+          applyPortalTheme(evt.newValue, "", false);
         }
       });
 

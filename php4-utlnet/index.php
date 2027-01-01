@@ -22,11 +22,12 @@ $main_site_title = $site_titles['mainTitle'];
     <script>
         (function () {
             try {
-                var saved = localStorage.getItem('cs2_portal_theme');
-                var theme = (saved === 'light' || saved === 'dark') ? saved : 'dark';
+                var activeUser = localStorage.getItem('cs2_portal_theme_active_user');
+                var saved = activeUser ? localStorage.getItem('cs2_portal_theme_u_' + activeUser) : '';
+                var theme = (saved === 'dark' || saved === 'light') ? saved : 'light';
                 document.documentElement.setAttribute('data-theme', theme);
             } catch (e) {
-                document.documentElement.setAttribute('data-theme', 'dark');
+                document.documentElement.setAttribute('data-theme', 'light');
             }
         })();
     </script>
@@ -10003,11 +10004,11 @@ $main_site_title = $site_titles['mainTitle'];
         /* Interactive hotspot aligned directly onto the card's "เข้าสู่ระบบ (Dashboard)" button */
         .ny2027-enter-hotspot {
             position: absolute;
-            left: 34.0%;
-            top: 85.1%;
-            width: 32.0%;
-            height: 8.8%;
-            border-radius: 999px;
+            left: 33.4%;
+            top: 84.0%;
+            width: 33.2%;
+            height: 8.6%;
+            border-radius: 14px;
             border: 2px solid transparent;
             background: transparent;
             padding: 0;
@@ -10016,9 +10017,9 @@ $main_site_title = $site_titles['mainTitle'];
         }
         .ny2027-enter-hotspot:hover,
         .ny2027-enter-hotspot:focus-visible {
-            background: rgba(255, 248, 220, 0.14);
-            border-color: rgba(246, 213, 122, 0.95);
-            box-shadow: 0 0 22px rgba(232, 196, 106, 0.65), inset 0 0 12px rgba(255, 255, 255, 0.22);
+            background: rgba(56, 189, 248, 0.14);
+            border-color: rgba(103, 232, 249, 0.92);
+            box-shadow: 0 0 24px rgba(56, 189, 248, 0.65), inset 0 0 14px rgba(167, 139, 250, 0.25);
             transform: scale(1.018);
             outline: none;
         }
@@ -11452,6 +11453,57 @@ $main_site_title = $site_titles['mainTitle'];
         html[data-theme="dark"] #company .company-table tbody tr:hover {
             background: rgba(56, 189, 248, 0.14) !important;
         }
+        /* Company Employees Table Cells & Pills in Dark Mode */
+        html[data-theme="dark"] #company .company-en-btn {
+            color: #7dd3fc !important;
+        }
+        html[data-theme="dark"] #company .company-en-btn:hover {
+            background: rgba(56, 189, 248, 0.18) !important;
+            color: #e0f2fe !important;
+        }
+        html[data-theme="dark"] #company .company-eng-name {
+            color: #f8fafc !important;
+        }
+        html[data-theme="dark"] #company .company-thai-name {
+            color: #cbd5e1 !important;
+        }
+        html[data-theme="dark"] #company .company-recert-chip {
+            background: rgba(16, 185, 129, 0.2) !important;
+            color: #6ee7b7 !important;
+            border: 1px solid rgba(52, 211, 153, 0.44) !important;
+        }
+        html[data-theme="dark"] #company .ce-sub-chip {
+            background: rgba(99, 102, 241, 0.24) !important;
+            color: #c7d2fe !important;
+            border: 1px solid rgba(129, 140, 248, 0.45) !important;
+        }
+        html[data-theme="dark"] #company .company-tenure-pill.t-new {
+            background: rgba(56, 189, 248, 0.2) !important;
+            color: #7dd3fc !important;
+            border: 1px solid rgba(56, 189, 248, 0.36);
+        }
+        html[data-theme="dark"] #company .company-tenure-pill.t-mid {
+            background: rgba(16, 185, 129, 0.2) !important;
+            color: #6ee7b7 !important;
+            border: 1px solid rgba(52, 211, 153, 0.38);
+        }
+        html[data-theme="dark"] #company .company-tenure-pill.t-senior {
+            background: rgba(245, 158, 11, 0.2) !important;
+            color: #fde68a !important;
+            border: 1px solid rgba(251, 191, 36, 0.38);
+        }
+        html[data-theme="dark"] #company .company-tenure-pill.t-vet {
+            background: rgba(139, 92, 246, 0.24) !important;
+            color: #ddd6fe !important;
+            border: 1px solid rgba(167, 139, 250, 0.42);
+        }
+        html[data-theme="dark"] #company .company-tenure-pill.t-na {
+            background: rgba(148, 163, 184, 0.16) !important;
+            color: #94a3b8 !important;
+        }
+        html[data-theme="dark"] #company .company-expire-text {
+            color: #e2e8f0 !important;
+        }
         html[data-theme="dark"] #company .company-pagination-bar {
             background: rgba(10, 17, 32, 0.94) !important;
             border-top: 1px solid rgba(148, 163, 184, 0.16) !important;
@@ -11506,29 +11558,202 @@ $main_site_title = $site_titles['mainTitle'];
             border: 1px solid rgba(148, 163, 184, 0.28) !important;
             color-scheme: dark;
         }
-        html[data-theme="dark"] .site-alert-modal-body,
-        html[data-theme="dark"] .site-alert-controls,
-        html[data-theme="dark"] .site-alert-table-wrap {
+
+        /* Site Alert / Expiring Soon / Expired Popup Modal (#siteAlertModal) in Dark Mode */
+        html[data-theme="dark"] #siteAlertModal .sa-header-subtitle {
+            color: #cbd5e1 !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-close-btn {
+            background: rgba(15, 25, 45, 0.92) !important;
+            color: #e2e8f0 !important;
+            border-color: rgba(148, 163, 184, 0.3) !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-close-btn:hover {
+            background: rgba(244, 63, 94, 0.24) !important;
+            color: #ffffff !important;
+            border-color: rgba(251, 113, 133, 0.5) !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-header-emblem.tone-warning { background: rgba(245, 158, 11, 0.18) !important; color: #fbbf24 !important; border-color: rgba(251, 191, 36, 0.42) !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-header-emblem.tone-danger { background: rgba(244, 63, 94, 0.2) !important; color: #fb7185 !important; border-color: rgba(251, 113, 133, 0.42) !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-header-emblem.tone-success { background: rgba(16, 185, 129, 0.18) !important; color: #34d399 !important; border-color: rgba(52, 211, 153, 0.42) !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-header-emblem.tone-info { background: rgba(56, 189, 248, 0.18) !important; color: #38bdf8 !important; border-color: rgba(56, 189, 248, 0.42) !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-metrics-grid,
+        html[data-theme="dark"] #siteAlertModal .sa-toolbar {
             background: #0c1528 !important;
-            color: #f1f5f9 !important;
             border-color: rgba(148, 163, 184, 0.18) !important;
         }
-        html[data-theme="dark"] .site-alert-kpi {
+        html[data-theme="dark"] #siteAlertModal .sa-metric-btn {
+            background: #101c34 !important;
+            border: 1px solid rgba(148, 163, 184, 0.22) !important;
+            color: #f1f5f9 !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-metric-btn:hover {
+            background: #152544 !important;
+            border-color: rgba(56, 189, 248, 0.42) !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-metric-label { color: #cbd5e1 !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-metric-sub { color: #94a3b8 !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-metric-btn.tone-danger .sa-metric-num { color: #fb7185 !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-metric-btn.tone-orange .sa-metric-num { color: #fb923c !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-metric-btn.tone-crimson .sa-metric-num { color: #fda4af !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-metric-btn.tone-warning .sa-metric-num { color: #fbbf24 !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-metric-btn.tone-success .sa-metric-num { color: #34d399 !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-metric-btn.tone-info .sa-metric-num { color: #60a5fa !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-metric-btn.is-active.tone-danger { border-color: #fb7185 !important; background: rgba(244, 63, 94, 0.16) !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-metric-btn.is-active.tone-orange { border-color: #fb923c !important; background: rgba(249, 115, 22, 0.16) !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-metric-btn.is-active.tone-crimson { border-color: #fda4af !important; background: rgba(225, 29, 72, 0.18) !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-metric-btn.is-active.tone-warning { border-color: #fbbf24 !important; background: rgba(245, 158, 11, 0.16) !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-metric-btn.is-active.tone-success { border-color: #34d399 !important; background: rgba(16, 185, 129, 0.16) !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-metric-btn.is-active.tone-info { border-color: #60a5fa !important; background: rgba(59, 130, 246, 0.16) !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-filter-label,
+        html[data-theme="dark"] #siteAlertModal .sa-result-meta {
+            color: #cbd5e1 !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-site-segmented {
+            background: rgba(9, 16, 30, 0.92) !important;
+            border: 1px solid rgba(148, 163, 184, 0.24) !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-site-tab {
+            color: #cbd5e1 !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-site-tab:hover {
+            background: rgba(56, 189, 248, 0.14) !important;
+            color: #ffffff !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-site-tab.is-active {
+            background: linear-gradient(135deg, rgba(34, 211, 238, 0.26) 0%, rgba(59, 130, 246, 0.28) 100%) !important;
+            color: #ffffff !important;
+            border: 1px solid rgba(56, 189, 248, 0.48) !important;
+            box-shadow: 0 4px 12px rgba(2, 6, 23, 0.5) !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-site-tab-count {
+            color: #94a3b8 !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-site-tab.is-active .sa-site-tab-count {
+            color: #7dd3fc !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-dash-sync-btn {
             background: rgba(15, 25, 45, 0.92) !important;
-            border-color: rgba(148, 163, 184, 0.22) !important;
-            color: #f1f5f9 !important;
+            border-color: rgba(148, 163, 184, 0.28) !important;
+            color: #e2e8f0 !important;
         }
-        html[data-theme="dark"] .site-alert-table th {
-            background: #13213d !important;
+        html[data-theme="dark"] #siteAlertModal .sa-progress-track {
+            background: rgba(148, 163, 184, 0.2) !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-table-wrap,
+        html[data-theme="dark"] #siteAlertModal .sa-table {
+            background: #0b1324 !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-table thead th {
+            background: #101c34 !important;
             color: #f8fafc !important;
-            border-bottom-color: rgba(56, 189, 248, 0.28) !important;
+            border-bottom: 2px solid rgba(56, 189, 248, 0.34) !important;
         }
-        html[data-theme="dark"] .site-alert-table td {
+        html[data-theme="dark"] #siteAlertModal .sa-table tbody tr {
+            background: #0b1324 !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-table tbody tr:nth-child(even) {
+            background: #111c33 !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-table tbody tr:hover {
+            background: rgba(56, 189, 248, 0.14) !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-table tbody td {
             color: #f1f5f9 !important;
-            border-bottom-color: rgba(148, 163, 184, 0.14) !important;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
         }
-        html[data-theme="dark"] .site-alert-table tbody tr:hover {
-            background: rgba(56, 189, 248, 0.12) !important;
+        html[data-theme="dark"] #siteAlertModal .sa-en-cell,
+        html[data-theme="dark"] #siteAlertModal .sa-name-primary {
+            color: #f8fafc !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-name-meta,
+        html[data-theme="dark"] #siteAlertModal .sa-muted-cell {
+            color: #cbd5e1 !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-date-cell {
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] #siteAlertModal .sa-days-cell.is-expired { color: #fda4af !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-days-cell.is-critical { color: #fde68a !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-days-cell.is-ok { color: #6ee7b7 !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-status-text.status-expired { color: #fda4af !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-status-text.status-expiring-soon { color: #fde68a !important; }
+        html[data-theme="dark"] #siteAlertModal .sa-status-text.status-active { color: #6ee7b7 !important; }
+
+        /* Company Resigned History Modal (#companyResignedModal) in Dark Mode */
+        html[data-theme="dark"] .resigned-toolbar {
+            background: #0e182d !important;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.18) !important;
+        }
+        html[data-theme="dark"] .resigned-filter-btn {
+            background: rgba(15, 25, 45, 0.92) !important;
+            color: #e2e8f0 !important;
+            border: 1px solid rgba(148, 163, 184, 0.28) !important;
+        }
+        html[data-theme="dark"] .resigned-filter-btn:hover {
+            background: rgba(244, 63, 94, 0.18) !important;
+            border-color: rgba(251, 113, 133, 0.5) !important;
+            color: #ffffff !important;
+        }
+        html[data-theme="dark"] .resigned-filter-btn.active {
+            background: linear-gradient(135deg, #be123c 0%, #e11d48 100%) !important;
+            color: #ffffff !important;
+            border-color: transparent !important;
+        }
+        html[data-theme="dark"] .resigned-toolbar .company-action-btn {
+            background: rgba(20, 31, 54, 0.94) !important;
+            color: #f1f5f9 !important;
+            border: 1px solid rgba(148, 163, 184, 0.3) !important;
+        }
+        html[data-theme="dark"] .resigned-toolbar .company-action-btn:hover:not(:disabled) {
+            background: rgba(56, 189, 248, 0.16) !important;
+            border-color: rgba(56, 189, 248, 0.5) !important;
+            color: #ffffff !important;
+        }
+        html[data-theme="dark"] .resigned-toolbar .company-action-btn.resigned-btn {
+            background: rgba(159, 18, 57, 0.3) !important;
+            color: #fda4af !important;
+            border-color: rgba(251, 113, 133, 0.44) !important;
+        }
+        html[data-theme="dark"] .resigned-toolbar .company-action-btn:disabled {
+            opacity: 0.48 !important;
+        }
+        html[data-theme="dark"] .resigned-body,
+        html[data-theme="dark"] .resigned-table {
+            background: #0b1324 !important;
+        }
+        html[data-theme="dark"] .resigned-table thead th {
+            background: #101c34 !important;
+            color: #f8fafc !important;
+            border-bottom: 2px solid rgba(251, 113, 133, 0.36) !important;
+        }
+        html[data-theme="dark"] .resigned-table tbody tr {
+            background: #0b1324 !important;
+        }
+        html[data-theme="dark"] .resigned-table tbody tr:nth-child(even) {
+            background: #111c33 !important;
+        }
+        html[data-theme="dark"] .resigned-table tbody tr:hover {
+            background: rgba(244, 63, 94, 0.16) !important;
+        }
+        html[data-theme="dark"] .resigned-table tbody td {
+            color: #f1f5f9 !important;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
+        }
+        html[data-theme="dark"] .resigned-tenure-pill {
+            background: rgba(20, 184, 166, 0.2) !important;
+            border-color: rgba(45, 212, 191, 0.42) !important;
+            color: #5eead4 !important;
+        }
+        html[data-theme="dark"] .resigned-notice-bar.is-info {
+            background: rgba(56, 189, 248, 0.14) !important;
+            color: #bae6fd !important;
+            border-color: rgba(56, 189, 248, 0.32) !important;
+        }
+        html[data-theme="dark"] .resigned-notice-bar.is-warn {
+            background: rgba(245, 158, 11, 0.16) !important;
+            color: #fde68a !important;
+            border-color: rgba(251, 191, 36, 0.34) !important;
         }
         html[data-theme="dark"] .resigned-modal-content td div,
         html[data-theme="dark"] .resigned-modal-content td {
@@ -11770,7 +11995,7 @@ $main_site_title = $site_titles['mainTitle'];
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
                         <span>คู่มือใช้งาน</span>
                     </a>
-                    <button type="button" id="portalThemeToggle" class="portal-theme-toggle" role="switch" aria-checked="true" aria-label="สลับโหมดสี Light / Dark" title="สลับโหมด Light / Dark">
+                    <button type="button" id="portalThemeToggle" class="portal-theme-toggle" role="switch" aria-checked="false" aria-label="สลับโหมดสี Light / Dark" title="สลับโหมด Light / Dark">
                         <span class="portal-theme-thumb" aria-hidden="true"></span>
                         <span class="portal-theme-opt is-light">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
@@ -13963,7 +14188,7 @@ $main_site_title = $site_titles['mainTitle'];
     <div id="ny2027GreetingModal" class="ny2027-overlay" role="dialog" aria-modal="true" aria-label="สวัสดีปีใหม่ ๒๕๗๐ HAPPY NEW YEAR 2027">
         <div class="ny2027-dialog">
             <div id="ny2027BannerFrame" class="ny2027-banner-frame">
-                <img id="ny2027BannerImg" class="ny2027-banner-img" src="ny2027-banner.png?v=<?php echo $ny2027ImgVer; ?>" alt="สวัสดีปีใหม่ ๒๕๗๐ HAPPY NEW YEAR 2027 Certification System 2.0">
+                <img id="ny2027BannerImg" class="ny2027-banner-img" src="ny2027-banner.png?v=<?php echo $ny2027ImgVer; ?>" alt="สวัสดีปีใหม่ ๒๕๗๐ HAPPY NEW YEAR 2027 Certification v3.0 Ultra">
                 <button type="button" id="ny2027EnterDashboardBtn" class="ny2027-enter-hotspot" aria-label="เข้าสู่ระบบ (Dashboard)" title="เข้าสู่ระบบ (Dashboard)"></button>
             </div>
         </div>

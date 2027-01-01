@@ -53,6 +53,7 @@ interface UserRecord {
   fullName?: string;
   profilePicture?: string;
   createdAt?: number;
+  theme?: 'light' | 'dark' | '';
 }
 
 interface ApiDataResponse {
@@ -810,6 +811,9 @@ function enterApp(
 
   el<HTMLElement>('loginContainer').style.display = 'none';
   el<HTMLElement>('appContainer').style.display = 'block';
+  if (syncPortalThemeForUserRef) {
+    syncPortalThemeForUserRef(username, userData.theme || '');
+  }
 
   const targetPage = isRestore ? getStoredActivePage() : '';
   if (targetPage && isPageAllowedForRole(targetPage, currentUserRole)) {
@@ -822,9 +826,15 @@ function enterApp(
   void fetchAllData().then(() => startEventStream());
 }
 
+let syncPortalThemeForUserRef: ((uname: string, serverTheme: string) => void) | null = null;
+let clearActiveUserPortalThemeRef: (() => void) | null = null;
+
 function handleForceLogout(): void {
   stopEventStream();
   clearStoredSession();
+  if (clearActiveUserPortalThemeRef) {
+    clearActiveUserPortalThemeRef();
+  }
   authToken = null;
   currentUser = null;
   currentUserRole = null;
@@ -5459,50 +5469,88 @@ export function initRecertifyApp(): void {
   });
 
   (function initPortalThemeAndMotion(): void {
-    const THEME_STORAGE_KEY = 'cs2_portal_theme';
+    const ACTIVE_USER_KEY = 'cs2_portal_theme_active_user';
+    const USER_THEME_PREFIX = 'cs2_portal_theme_u_';
     const toggleBtn = optEl<HTMLButtonElement>('portalThemeToggle');
     const appContainer = optEl<HTMLElement>('appContainer');
     const spotlight = optEl<HTMLElement>('portalCursorSpotlight');
 
-    const readTheme = (): 'dark' | 'light' => {
+    const userThemeKey = (uname: string): string => USER_THEME_PREFIX + String(uname || '').trim().toLowerCase();
+
+    const readStoredUserTheme = (uname: string): 'dark' | 'light' | '' => {
+      if (!uname) return '';
       try {
-        const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-        if (saved === 'light' || saved === 'dark') return saved;
+        const saved = window.localStorage.getItem(userThemeKey(uname));
+        if (saved === 'dark' || saved === 'light') return saved;
       } catch {
         // ignore storage errors
       }
-      return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      return '';
     };
 
-    const applyPortalTheme = (theme: 'dark' | 'light', persist: boolean): void => {
-      const next: 'dark' | 'light' = theme === 'light' ? 'light' : 'dark';
+    const applyPortalTheme = (theme: 'dark' | 'light', persistForUser: string, syncServer: boolean): void => {
+      const next: 'dark' | 'light' = theme === 'dark' ? 'dark' : 'light';
       document.documentElement.setAttribute('data-theme', next);
       if (toggleBtn) {
         toggleBtn.setAttribute('aria-checked', next === 'dark' ? 'true' : 'false');
         toggleBtn.setAttribute('data-mode', next);
       }
-      if (persist) {
+      const uname = persistForUser || currentUser || '';
+      if (uname) {
         try {
-          window.localStorage.setItem(THEME_STORAGE_KEY, next);
+          window.localStorage.setItem(ACTIVE_USER_KEY, String(uname).trim().toLowerCase());
+          window.localStorage.setItem(userThemeKey(uname), next);
         } catch {
           // ignore storage errors
+        }
+        if (syncServer && authToken) {
+          void apiRequest('/api/auth/theme', {
+            method: 'POST',
+            body: JSON.stringify({ theme: next }),
+          }).catch(() => {});
         }
       }
       updateNavTabIndicator(true);
     };
 
-    applyPortalTheme(readTheme(), false);
+    syncPortalThemeForUserRef = (uname: string, serverTheme: string): void => {
+      const cleanUser = String(uname || '').trim().toLowerCase();
+      const resolved: 'dark' | 'light' =
+        serverTheme === 'dark' || serverTheme === 'light'
+          ? serverTheme
+          : readStoredUserTheme(cleanUser) || 'light';
+      applyPortalTheme(resolved, cleanUser, false);
+    };
+
+    clearActiveUserPortalThemeRef = (): void => {
+      try {
+        window.localStorage.removeItem(ACTIVE_USER_KEY);
+      } catch {
+        // ignore
+      }
+      applyPortalTheme('light', '', false);
+    };
+
+    let initUser = '';
+    try {
+      initUser = window.localStorage.getItem(ACTIVE_USER_KEY) || '';
+    } catch {
+      // ignore
+    }
+    const initialTheme: 'dark' | 'light' = initUser ? readStoredUserTheme(initUser) || 'light' : 'light';
+    applyPortalTheme(initialTheme, '', false);
 
     if (toggleBtn) {
       toggleBtn.addEventListener('click', () => {
-        const current = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
-        applyPortalTheme(current === 'dark' ? 'light' : 'dark', true);
+        const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+        applyPortalTheme(current === 'dark' ? 'light' : 'dark', currentUser || initUser, true);
       });
     }
 
     window.addEventListener('storage', (evt: StorageEvent) => {
-      if (evt.key === THEME_STORAGE_KEY && (evt.newValue === 'light' || evt.newValue === 'dark')) {
-        applyPortalTheme(evt.newValue, false);
+      const activeU = (currentUser || initUser || '').trim().toLowerCase();
+      if (activeU && evt.key === userThemeKey(activeU) && (evt.newValue === 'light' || evt.newValue === 'dark')) {
+        applyPortalTheme(evt.newValue, '', false);
       }
     });
 

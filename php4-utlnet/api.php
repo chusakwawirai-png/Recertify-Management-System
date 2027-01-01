@@ -456,12 +456,14 @@ function api_require_role($session, $allowed_roles) {
 
 function api_sanitize_user($username, $u) {
     $role = (isset($u['role']) && api_is_valid_role($u['role'])) ? $u['role'] : 'viewer';
+    $theme = (isset($u['theme']) && ($u['theme'] === 'dark' || $u['theme'] === 'light')) ? $u['theme'] : '';
     return array(
         'username' => (string)$username,
         'role' => $role,
         'fullName' => isset($u['fullName']) ? (string)$u['fullName'] : '',
         'profilePicture' => api_sanitize_url(isset($u['profilePicture']) ? $u['profilePicture'] : ''),
-        'createdAt' => isset($u['createdAt']) ? $u['createdAt'] : api_get_now_ms()
+        'createdAt' => isset($u['createdAt']) ? $u['createdAt'] : api_get_now_ms(),
+        'theme' => $theme
     );
 }
 
@@ -903,6 +905,22 @@ if ($action === 'me') {
         'ny2027' => api_ny2027_payload(),
         'ny2027ReloginDone' => $session['ny2027ReloginDone']
     ), 200, 'OK');
+}
+
+if ($action === 'save_theme' && $method === 'POST') {
+    $session = api_require_auth($db);
+    $username = $session['username'];
+    $body = api_read_json_body();
+    $theme = isset($body['theme']) && is_string($body['theme']) ? trim($body['theme']) : '';
+    if ($theme !== 'dark' && $theme !== 'light') {
+        api_send_error(400, 'Bad Request', 'Invalid theme value');
+    }
+    if (!isset($db['users'][$username]) || !is_array($db['users'][$username])) {
+        api_send_error(404, 'Not Found', 'User not found');
+    }
+    $db['users'][$username]['theme'] = $theme;
+    api_save_db($db);
+    api_send_json(array('ok' => true, 'theme' => $theme), 200, 'OK');
 }
 
 if ($action === 'data') {
