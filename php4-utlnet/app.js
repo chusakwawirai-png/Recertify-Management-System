@@ -4926,8 +4926,9 @@
   }
   var SITE_TITLES_STORAGE_KEY = "cs2_site_titles_v1";
   var DEFAULT_SITE_TITLES = {
-    mainTitle: "Certification System 2.0",
-    examTitle: "UTL e-Learning \u00B7 \u0E23\u0E30\u0E1A\u0E1A\u0E15\u0E23\u0E27\u0E08\u0E2A\u0E2D\u0E1A\u0E2A\u0E16\u0E32\u0E19\u0E30\u0E01\u0E32\u0E23\u0E2A\u0E2D\u0E1A\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19",
+    mainTitle: "Certification v3.0 Ultra",
+    mainSubtitle: "UTL Recertification \u00B7 \u0E23\u0E30\u0E1A\u0E1A\u0E1A\u0E23\u0E34\u0E2B\u0E32\u0E23\u0E08\u0E31\u0E14\u0E01\u0E32\u0E23\u0E43\u0E1A\u0E23\u0E31\u0E1A\u0E23\u0E2D\u0E07\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19",
+    examTitle: "UTL e-Learning \u00B7 \u0E23\u0E30\u0E1A\u0E1A\u0E15\u0E23\u0E27\u0E08\u0E2A\u0E2D\u0E1A\u0E2A\u0E16\u0E32\u0E19\u0E30\u0E41\u0E25\u0E30\u0E01\u0E32\u0E23\u0E2A\u0E2D\u0E1A\u0E1E\u0E19\u0E31\u0E01\u0E07\u0E32\u0E19",
     cleanerTitle: "UTL e-Learning \u00B7 \u0E25\u0E1A\u0E1B\u0E23\u0E30\u0E27\u0E31\u0E15\u0E34\u0E01\u0E32\u0E23\u0E2A\u0E2D\u0E1A"
   };
   function readCurrentSiteTitlesFromDom() {
@@ -4935,13 +4936,50 @@
     if (!modal) return { ...DEFAULT_SITE_TITLES };
     return {
       mainTitle: (modal.getAttribute("data-main-title") || "").trim() || DEFAULT_SITE_TITLES.mainTitle,
+      mainSubtitle: (modal.getAttribute("data-main-subtitle") || "").trim() || DEFAULT_SITE_TITLES.mainSubtitle,
       examTitle: (modal.getAttribute("data-exam-title") || "").trim() || DEFAULT_SITE_TITLES.examTitle,
       cleanerTitle: (modal.getAttribute("data-cleaner-title") || "").trim() || DEFAULT_SITE_TITLES.cleanerTitle
     };
   }
+  function renderStyledPortalHeaderTitle(el, rawTitle) {
+    if (!el) return;
+    const clean = String(rawTitle || "").trim();
+    const m = clean.match(/^(.+?)\s+(v?\d+(?:\.\d+)*)(?:\s+(ULTRA|PRO|PLUS|MAX|BETA))?$/i);
+    el.textContent = "";
+    const nameSpan = document.createElement("span");
+    nameSpan.className = "portal-brand-main-name";
+    if (m) {
+      nameSpan.textContent = m[1].trim();
+      el.appendChild(nameSpan);
+      const verSpan = document.createElement("span");
+      verSpan.className = "portal-brand-main-ver";
+      verSpan.textContent = m[2].trim();
+      el.appendChild(verSpan);
+      if (m[3]) {
+        const badgeSpan = document.createElement("span");
+        badgeSpan.className = "portal-brand-ultra-badge";
+        badgeSpan.textContent = m[3].trim().toUpperCase();
+        el.appendChild(badgeSpan);
+      }
+    } else {
+      nameSpan.textContent = clean || DEFAULT_SITE_TITLES.mainTitle;
+      el.appendChild(nameSpan);
+    }
+  }
+  function updateSiteTitleLivePreview() {
+    const mainIn = optEl("siteTitleMainInput");
+    const subIn = optEl("siteTitleMainSubInput");
+    const topPrev = optEl("siteTitlePreviewTop");
+    const subPrev = optEl("siteTitlePreviewSub");
+    const mainVal = (mainIn && mainIn.value.trim()) ? mainIn.value.trim() : DEFAULT_SITE_TITLES.mainTitle;
+    const subVal = (subIn && subIn.value.trim()) ? subIn.value.trim() : DEFAULT_SITE_TITLES.mainSubtitle;
+    if (topPrev) renderStyledPortalHeaderTitle(topPrev, mainVal);
+    if (subPrev) subPrev.textContent = subVal;
+  }
   function applySiteTitlesToDom(titles, broadcast) {
     const t = {
       mainTitle: (titles && typeof titles.mainTitle === "string" && titles.mainTitle.trim()) ? titles.mainTitle.trim() : DEFAULT_SITE_TITLES.mainTitle,
+      mainSubtitle: (titles && typeof titles.mainSubtitle === "string" && titles.mainSubtitle.trim()) ? titles.mainSubtitle.trim() : DEFAULT_SITE_TITLES.mainSubtitle,
       examTitle: (titles && typeof titles.examTitle === "string" && titles.examTitle.trim()) ? titles.examTitle.trim() : DEFAULT_SITE_TITLES.examTitle,
       cleanerTitle: (titles && typeof titles.cleanerTitle === "string" && titles.cleanerTitle.trim()) ? titles.cleanerTitle.trim() : DEFAULT_SITE_TITLES.cleanerTitle
     };
@@ -4949,10 +4987,13 @@
     const loginTitleEl = optEl("loginTitle");
     if (loginTitleEl) loginTitleEl.textContent = t.mainTitle;
     const headerTitleEl = optEl("headerAppTitle");
-    if (headerTitleEl) headerTitleEl.textContent = t.mainTitle;
+    if (headerTitleEl) renderStyledPortalHeaderTitle(headerTitleEl, t.mainTitle);
+    const headerSubEl = optEl("headerAppSubtitle");
+    if (headerSubEl) headerSubEl.textContent = t.mainSubtitle;
     const modal = optEl("siteTitlesModal");
     if (modal) {
       modal.setAttribute("data-main-title", t.mainTitle);
+      modal.setAttribute("data-main-subtitle", t.mainSubtitle);
       modal.setAttribute("data-exam-title", t.examTitle);
       modal.setAttribute("data-cleaner-title", t.cleanerTitle);
     }
@@ -4967,11 +5008,14 @@
     if (!checkPermissionAndShow("site_titles")) return;
     let current = readCurrentSiteTitlesFromDom();
     const mainIn = optEl("siteTitleMainInput");
+    const mainSubIn = optEl("siteTitleMainSubInput");
     const examIn = optEl("siteTitleExamInput");
     const cleanerIn = optEl("siteTitleCleanerInput");
     if (mainIn) mainIn.value = current.mainTitle;
+    if (mainSubIn) mainSubIn.value = current.mainSubtitle;
     if (examIn) examIn.value = current.examTitle;
     if (cleanerIn) cleanerIn.value = current.cleanerTitle;
+    updateSiteTitleLivePreview();
     const modal = optEl("siteTitlesModal");
     if (modal) modal.classList.add("active");
     try {
@@ -4979,8 +5023,10 @@
       if (res && res.titles) {
         applySiteTitlesToDom(res.titles, false);
         if (mainIn) mainIn.value = res.titles.mainTitle || DEFAULT_SITE_TITLES.mainTitle;
+        if (mainSubIn) mainSubIn.value = res.titles.mainSubtitle || DEFAULT_SITE_TITLES.mainSubtitle;
         if (examIn) examIn.value = res.titles.examTitle || DEFAULT_SITE_TITLES.examTitle;
         if (cleanerIn) cleanerIn.value = res.titles.cleanerTitle || DEFAULT_SITE_TITLES.cleanerTitle;
+        updateSiteTitleLivePreview();
       }
     } catch (e) {
     }
@@ -5008,13 +5054,15 @@
   async function saveSiteTitles() {
     if (!checkPermissionAndShow("site_titles")) return;
     const mainIn = optEl("siteTitleMainInput");
+    const mainSubIn = optEl("siteTitleMainSubInput");
     const examIn = optEl("siteTitleExamInput");
     const cleanerIn = optEl("siteTitleCleanerInput");
     const mainTitle = mainIn ? mainIn.value.trim() : "";
+    const mainSubtitle = mainSubIn ? mainSubIn.value.trim() : DEFAULT_SITE_TITLES.mainSubtitle;
     const examTitle = examIn ? examIn.value.trim() : "";
     const cleanerTitle = cleanerIn ? cleanerIn.value.trim() : "";
-    if (!mainTitle || !examTitle || !cleanerTitle) {
-      showNotification("\u0E01\u0E23\u0E38\u0E13\u0E32\u0E01\u0E23\u0E2D\u0E01\u0E0A\u0E37\u0E48\u0E2D\u0E40\u0E27\u0E47\u0E1A\u0E40\u0E1E\u0E08\u0E43\u0E2B\u0E49\u0E04\u0E23\u0E1A\u0E17\u0E31\u0E49\u0E07 3 \u0E0A\u0E48\u0E2D\u0E07", "warning");
+    if (!mainTitle || !mainSubtitle || !examTitle || !cleanerTitle) {
+      showNotification("\u0E01\u0E23\u0E38\u0E13\u0E32\u0E01\u0E23\u0E2D\u0E01\u0E0A\u0E37\u0E48\u0E2D\u0E40\u0E27\u0E47\u0E1A\u0E40\u0E1E\u0E08\u0E41\u0E25\u0E30\u0E04\u0E33\u0E2D\u0E18\u0E34\u0E1A\u0E32\u0E22\u0E22\u0E48\u0E2D\u0E22\u0E43\u0E2B\u0E49\u0E04\u0E23\u0E1A\u0E17\u0E38\u0E01\u0E0A\u0E48\u0E2D\u0E07", "warning");
       return;
     }
     const saveBtn = optEl("saveSiteTitlesBtn");
@@ -5022,7 +5070,7 @@
     try {
       const res = await apiRequest("/api/site-titles/save", {
         method: "POST",
-        body: JSON.stringify({ mainTitle, examTitle, cleanerTitle })
+        body: JSON.stringify({ mainTitle, mainSubtitle, examTitle, cleanerTitle })
       });
       if (res && res.titles) {
         applySiteTitlesToDom(res.titles, true);
@@ -6964,6 +7012,10 @@
     if (saveSiteTitlesBtn) saveSiteTitlesBtn.addEventListener("click", () => void saveSiteTitles());
     const resetSiteTitlesBtn = optEl("resetSiteTitlesBtn");
     if (resetSiteTitlesBtn) resetSiteTitlesBtn.addEventListener("click", () => void resetDefaultSiteTitles());
+    const siteTitleMainIn = optEl("siteTitleMainInput");
+    if (siteTitleMainIn) siteTitleMainIn.addEventListener("input", updateSiteTitleLivePreview);
+    const siteTitleMainSubIn = optEl("siteTitleMainSubInput");
+    if (siteTitleMainSubIn) siteTitleMainSubIn.addEventListener("input", updateSiteTitleLivePreview);
     const siteTitlesModalEl = optEl("siteTitlesModal");
     if (siteTitlesModalEl) {
       siteTitlesModalEl.addEventListener("click", (e) => {

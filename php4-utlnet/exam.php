@@ -2120,11 +2120,7 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
         <img id="brandLogoImg" src="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" alt="<?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?>" referrerpolicy="no-referrer" onerror="this.style.display='none';this.parentNode.textContent='U';">
       </a>
       <div class="brand-copy">
-        <div class="brand-top-row">
-          <span class="brand-main-name">Certification</span>
-          <span class="brand-main-ver">v3.0</span>
-          <span class="brand-ultra-badge">ULTRA</span>
-        </div>
+        <div id="examBrandTopRow" class="brand-top-row"><?php echo cs2_render_brand_top_row_html($main_site_title, 'brand-'); ?></div>
         <div id="examBrandTitle" class="brand-title"><?php echo htmlspecialchars($exam_site_title, ENT_QUOTES); ?></div>
       </div>
       <span class="brand-org-sep" aria-hidden="true"></span>
@@ -5496,6 +5492,30 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
           }
           if (typeof parsed.mainTitle === 'string' && parsed.mainTitle.trim()) {
             const nextMainTitle = parsed.mainTitle.trim();
+            const topRowEl = document.getElementById('examBrandTopRow');
+            if (topRowEl) {
+              const m = nextMainTitle.match(/^(.+?)\s+(v?\d+(?:\.\d+)*)(?:\s+(ULTRA|PRO|PLUS|MAX|BETA))?$/i);
+              topRowEl.textContent = '';
+              const nSpan = document.createElement('span');
+              nSpan.className = 'brand-main-name';
+              if (m) {
+                nSpan.textContent = m[1].trim();
+                topRowEl.appendChild(nSpan);
+                const vSpan = document.createElement('span');
+                vSpan.className = 'brand-main-ver';
+                vSpan.textContent = m[2].trim();
+                topRowEl.appendChild(vSpan);
+                if (m[3]) {
+                  const bSpan = document.createElement('span');
+                  bSpan.className = 'brand-ultra-badge';
+                  bSpan.textContent = m[3].trim().toUpperCase();
+                  topRowEl.appendChild(bSpan);
+                }
+              } else {
+                nSpan.textContent = nextMainTitle;
+                topRowEl.appendChild(nSpan);
+              }
+            }
             const loginBrandEl = document.getElementById('examLoginBrandName');
             if (loginBrandEl) loginBrandEl.textContent = nextMainTitle;
             const homeLink = document.getElementById('examBrandHomeLink');

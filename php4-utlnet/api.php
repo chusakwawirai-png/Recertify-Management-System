@@ -1405,6 +1405,7 @@ if ($action === 'site_titles_save' && $method === 'POST') {
     }
     $log = api_add_log($db, 'SITE_TITLE_UPDATE', $session['username'], array(
         'mainTitle' => $clean['mainTitle'],
+        'mainSubtitle' => $clean['mainSubtitle'],
         'examTitle' => $clean['examTitle'],
         'cleanerTitle' => $clean['cleanerTitle']
     ), null);

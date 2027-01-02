@@ -252,25 +252,66 @@ header::after {
   display: block;
   border-radius: 50%;
 }
-.brand-title {
+.brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.brand-top-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  line-height: 1.15;
+}
+.brand-main-name {
   font-weight: 800;
-  font-size: 16.5px;
-  letter-spacing: -0.01em;
-  color: #93e4f9;
-  text-shadow: 0 0 18px rgba(34, 211, 238, 0.22);
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  white-space: nowrap;
+}
+.brand-main-ver {
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  color: #67e8f9;
+  white-space: nowrap;
+}
+.brand-ultra-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 58%, #38bdf8 100%);
+  box-shadow: 0 0 14px rgba(139, 92, 246, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  white-space: nowrap;
+}
+.brand-title {
+  font-weight: 500;
+  font-size: 11.5px;
+  letter-spacing: 0.005em;
+  color: #9eb3cc;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.brand-org-sep {
+  width: 1px;
+  height: 28px;
+  background: rgba(148, 163, 184, 0.24);
+  flex-shrink: 0;
+}
 .brand-org {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.06em;
-  color: #9eb3cc;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: rgba(15, 28, 49, 0.65);
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  line-height: 1.35;
+  color: #8ea4c2;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -1191,7 +1232,10 @@ main {
    ========================================================================= */
 @media (max-width: 640px) {
   header { padding: 9px 14px; }
-  .brand-title { font-size: 14.5px; }
+  .brand-main-name { font-size: 15px; }
+  .brand-main-ver { font-size: 14.5px; }
+  .brand-title { font-size: 11px; }
+  .brand-org-sep,
   .brand-org { display: none; }
   main { padding: 14px 12px 28px; justify-content: flex-start; }
   .emp-section, .form-section { padding: 16px; }
@@ -1397,8 +1441,12 @@ html.ic-motion-off .cursor-spotlight {
       <a class="brand-mark" id="backLogoLink" href="../exam.php" title="กลับไปหน้าตรวจสอบผลสอบ">
         <img src="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" alt="TECH TRAINER" referrerpolicy="no-referrer" onerror="this.style.display='none';this.parentNode.textContent='U';">
       </a>
-      <div id="cleanerBrandTitle" class="brand-title"><?php echo htmlspecialchars($cleaner_site_title, ENT_QUOTES); ?></div>
-      <div class="brand-org">UTAC THAI LIMITED | TECH TRAINER PORTAL</div>
+      <div class="brand-copy">
+        <div id="cleanerBrandTopRow" class="brand-top-row"><?php echo cs2_render_brand_top_row_html($main_site_title, 'brand-'); ?></div>
+        <div id="cleanerBrandTitle" class="brand-title"><?php echo htmlspecialchars($cleaner_site_title, ENT_QUOTES); ?></div>
+      </div>
+      <span class="brand-org-sep" aria-hidden="true"></span>
+      <div class="brand-org">UTAC THAI LIMITED |<br>TECH TRAINER PORTAL</div>
     </div>
   </div>
 </header>
@@ -1617,6 +1665,30 @@ html.ic-motion-off .cursor-spotlight {
       }
       if (typeof parsed.mainTitle === 'string' && parsed.mainTitle.trim()) {
         var nextMainTitle = parsed.mainTitle.trim();
+        var topRowEl = document.getElementById('cleanerBrandTopRow');
+        if (topRowEl) {
+          var m = nextMainTitle.match(/^(.+?)\s+(v?\d+(?:\.\d+)*)(?:\s+(ULTRA|PRO|PLUS|MAX|BETA))?$/i);
+          topRowEl.textContent = '';
+          var nSpan = document.createElement('span');
+          nSpan.className = 'brand-main-name';
+          if (m) {
+            nSpan.textContent = m[1].trim();
+            topRowEl.appendChild(nSpan);
+            var vSpan = document.createElement('span');
+            vSpan.className = 'brand-main-ver';
+            vSpan.textContent = m[2].trim();
+            topRowEl.appendChild(vSpan);
+            if (m[3]) {
+              var bSpan = document.createElement('span');
+              bSpan.className = 'brand-ultra-badge';
+              bSpan.textContent = m[3].trim().toUpperCase();
+              topRowEl.appendChild(bSpan);
+            }
+          } else {
+            nSpan.textContent = nextMainTitle;
+            topRowEl.appendChild(nSpan);
+          }
+        }
         var nodes = document.querySelectorAll('[data-cs2-main-title]');
         for (var i = 0; i < nodes.length; i++) {
           nodes[i].textContent = nextMainTitle;

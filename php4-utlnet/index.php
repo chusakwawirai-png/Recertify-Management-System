@@ -8,6 +8,7 @@ $logo_url = file_exists($logo_file_path) ? ('api.php?action=logo&v=' . @filemtim
 require_once dirname(__FILE__) . '/site_titles_helper.php';
 $site_titles = cs2_load_site_titles(dirname(__FILE__));
 $main_site_title = $site_titles['mainTitle'];
+$main_site_subtitle = $site_titles['mainSubtitle'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -10314,36 +10315,107 @@ $main_site_title = $site_titles['mainTitle'];
             flex-shrink: 0;
         }
 
-        #appContainer .header h1 {
-            color: var(--portal-text-strong);
-            font-size: 1.24rem;
-            font-weight: 700;
-            letter-spacing: -0.015em;
-            text-shadow: 0 0 22px rgba(var(--page-accent-rgb), 0.28);
+        .portal-brand-copy {
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+            min-width: 0;
+        }
+
+        #appContainer .header h1,
+        .portal-brand-top-row {
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            line-height: 1.15;
+            font-size: 17px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: #ffffff;
+            text-shadow: none;
             white-space: nowrap;
         }
-        html[data-theme="light"] #appContainer .header h1 {
+        html[data-theme="light"] #appContainer .header h1,
+        html[data-theme="light"] .portal-brand-top-row {
+            color: #0f172a;
             text-shadow: none;
         }
 
-        .portal-brand-tag {
-            display: inline-flex;
-            align-items: center;
-            padding: 0.24rem 0.68rem;
-            border-radius: 7px;
-            font-size: 0.68rem;
-            font-weight: 700;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-            color: rgba(203, 213, 225, 0.86);
-            background: rgba(15, 23, 42, 0.72);
-            border: 1px solid rgba(var(--page-accent-rgb), 0.24);
+        .portal-brand-main-name {
+            font-weight: 800;
+            font-size: 17px;
+            letter-spacing: -0.02em;
+            color: #ffffff;
             white-space: nowrap;
         }
-        html[data-theme="light"] .portal-brand-tag {
+        html[data-theme="light"] .portal-brand-main-name {
+            color: #0f172a;
+        }
+
+        .portal-brand-main-ver {
+            font-weight: 800;
+            font-size: 16px;
+            letter-spacing: -0.02em;
+            color: #67e8f9;
+            white-space: nowrap;
+        }
+        html[data-theme="light"] .portal-brand-main-ver {
+            color: #0284c7;
+        }
+
+        .portal-brand-ultra-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 9.5px;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #ffffff;
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 58%, #38bdf8 100%);
+            box-shadow: 0 0 14px rgba(139, 92, 246, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+            white-space: nowrap;
+        }
+        html[data-theme="light"] .portal-brand-ultra-badge {
+            box-shadow: 0 2px 10px rgba(99, 102, 241, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+        }
+
+        .portal-brand-subtitle {
+            font-weight: 500;
+            font-size: 11.5px;
+            letter-spacing: 0.005em;
+            color: #9eb3cc;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        html[data-theme="light"] .portal-brand-subtitle {
             color: #475569;
-            background: rgba(var(--page-accent-rgb), 0.08);
-            border-color: rgba(var(--page-accent-rgb), 0.24);
+        }
+
+        .portal-brand-org-sep {
+            width: 1px;
+            height: 28px;
+            background: rgba(148, 163, 184, 0.24);
+            flex-shrink: 0;
+        }
+        html[data-theme="light"] .portal-brand-org-sep {
+            background: rgba(148, 163, 184, 0.38);
+        }
+
+        .portal-brand-org {
+            font-size: 10.5px;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            line-height: 1.35;
+            color: #8ea4c2;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        html[data-theme="light"] .portal-brand-org {
+            color: #64748b;
         }
 
         .portal-header-controls {
@@ -11760,9 +11832,131 @@ $main_site_title = $site_titles['mainTitle'];
             color: #f1f5f9 !important;
         }
 
+        /* Site Titles Modal (Polished Light & Dark + Live Brand Preview) */
+        #siteTitlesModal .modal-title::before {
+            display: none !important;
+            content: none !important;
+        }
+        #siteTitlesModal .modal-content {
+            max-width: 600px !important;
+        }
+        #siteTitlesModal input[type="text"] {
+            text-transform: none !important;
+            font-family: inherit;
+        }
+        .st-info-note {
+            margin-bottom: 1rem;
+            padding: 0.72rem 0.92rem;
+            border-radius: 10px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            font-size: 0.82rem;
+            color: #475569;
+            line-height: 1.55;
+        }
+        html[data-theme="dark"] .st-info-note {
+            background: rgba(15, 28, 52, 0.82);
+            border-color: rgba(56, 189, 248, 0.28);
+            color: #cbd5e1;
+        }
+        html[data-theme="dark"] .st-info-note strong {
+            color: #f8fafc;
+        }
+        .st-preview-wrap {
+            margin-bottom: 1.05rem;
+            padding: 0.78rem 1rem;
+            border-radius: 12px;
+            background: linear-gradient(180deg, rgba(10, 17, 32, 0.97) 0%, rgba(8, 14, 27, 0.95) 100%);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            box-shadow: 0 8px 24px -14px rgba(2, 6, 23, 0.75), inset 0 1px 0 rgba(56, 189, 248, 0.16);
+            overflow: hidden;
+        }
+        .st-preview-label {
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #67e8f9;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        .st-preview-bar {
+            display: flex;
+            align-items: center;
+            gap: 0.72rem;
+            min-width: 0;
+        }
+        .st-preview-logo {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 1.5px solid rgba(56, 189, 248, 0.55);
+            flex-shrink: 0;
+            background: rgba(15, 23, 42, 0.9);
+        }
+        .st-preview-wrap .portal-brand-main-name { color: #ffffff !important; font-size: 16px; }
+        .st-preview-wrap .portal-brand-main-ver { color: #67e8f9 !important; font-size: 15px; }
+        .st-preview-wrap .portal-brand-subtitle { color: #9eb3cc !important; font-size: 11px; }
+        .st-preview-wrap .portal-brand-org-sep { background: rgba(148, 163, 184, 0.26) !important; height: 24px; }
+        .st-preview-wrap .portal-brand-org { color: #8ea4c2 !important; font-size: 9.8px; }
+        .st-sync-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.18rem 0.6rem;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #0369a1;
+            background: #e0f2fe;
+            border: 1px solid #bae6fd;
+            white-space: nowrap;
+        }
+        html[data-theme="dark"] .st-sync-pill {
+            color: #67e8f9;
+            background: rgba(14, 165, 233, 0.16);
+            border-color: rgba(56, 189, 248, 0.34);
+        }
+        .st-field-hint {
+            margin-top: 0.32rem;
+            font-size: 0.74rem;
+            color: #64748b;
+            line-height: 1.4;
+        }
+        html[data-theme="dark"] .st-field-hint {
+            color: #94a3b8;
+        }
+        .st-footer-bar {
+            margin-top: 1.3rem;
+            padding-top: 1.05rem;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            gap: 0.75rem;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        html[data-theme="dark"] .st-footer-bar {
+            border-top-color: rgba(148, 163, 184, 0.2);
+        }
+        html[data-theme="dark"] #siteTitlesModal .btn-secondary {
+            background: rgba(30, 41, 59, 0.92) !important;
+            color: #e2e8f0 !important;
+            border: 1px solid rgba(148, 163, 184, 0.32) !important;
+        }
+        html[data-theme="dark"] #siteTitlesModal .btn-secondary:hover {
+            background: rgba(51, 65, 85, 0.96) !important;
+            color: #ffffff !important;
+            border-color: rgba(56, 189, 248, 0.45) !important;
+        }
+
         /* Responsive header polish */
-        @media (max-width: 1024px) {
-            .portal-brand-tag {
+        @media (max-width: 1080px) {
+            .portal-brand-org-sep,
+            .portal-brand-org {
                 display: none;
             }
         }
@@ -11974,8 +12168,12 @@ $main_site_title = $site_titles['mainTitle'];
                          alt="Logo" 
                          style="width: 38px; height: 38px; border-radius: 50%; object-fit: contain; background: transparent; border: none; box-shadow: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.28));">
                 </span>
-                <h1 id="headerAppTitle"><?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></h1>
-                <span class="portal-brand-tag">UTAC THAI LIMITED | TECH TRAINER PORTAL</span>
+                <div class="portal-brand-copy">
+                    <h1 id="headerAppTitle" class="portal-brand-top-row"><?php echo cs2_render_brand_top_row_html($main_site_title, 'portal-brand-'); ?></h1>
+                    <div id="headerAppSubtitle" class="portal-brand-subtitle"><?php echo htmlspecialchars($main_site_subtitle, ENT_QUOTES); ?></div>
+                </div>
+                <span class="portal-brand-org-sep" aria-hidden="true"></span>
+                <div class="portal-brand-org">UTAC THAI LIMITED |<br>TECH TRAINER PORTAL</div>
             </div>
             <div class="header-right">
                 <div class="portal-header-controls">
@@ -13980,33 +14178,53 @@ $main_site_title = $site_titles['mainTitle'];
     <div id="siteTitlesModal"
          class="modal"
          data-main-title="<?php echo htmlspecialchars($site_titles['mainTitle'], ENT_QUOTES); ?>"
+         data-main-subtitle="<?php echo htmlspecialchars($site_titles['mainSubtitle'], ENT_QUOTES); ?>"
          data-exam-title="<?php echo htmlspecialchars($site_titles['examTitle'], ENT_QUOTES); ?>"
          data-cleaner-title="<?php echo htmlspecialchars($site_titles['cleanerTitle'], ENT_QUOTES); ?>">
-        <div class="modal-content" style="max-width: 560px;">
+        <div class="modal-content" style="max-width: 600px;">
             <div class="modal-header">
-                <h3 class="modal-title">✏️ เปลี่ยนชื่อเว็บเพจ (ทั้ง 3 หน้า + หน้า Login)</h3>
+                <h3 class="modal-title">✏️ เปลี่ยนชื่อเว็บเพจและคำอธิบายย่อย (ทั้ง 3 หน้า + หน้า Login)</h3>
                 <button class="close-btn" type="button" id="closeSiteTitlesModalBtn" aria-label="Close">&times;</button>
             </div>
             <div class="modal-body">
-                <div style="margin-bottom: 1rem; padding: 0.72rem 0.9rem; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 0.84rem; color: #475569; line-height: 1.5;">
-                    ชื่อที่บันทึกจะอัปเดตเชื่อมถึงกันทั้ง <strong>หน้า Login</strong>, <strong>หน้าหลักระบบ</strong>, <strong>หน้าตรวจสอบสถานะการสอบ</strong> และ <strong>หน้าลบประวัติการสอบ</strong> ทันที
+                <div class="st-info-note">
+                    ชื่อแบรนด์หลักจะแสดงบนหัวเว็บเชื่อมถึงกันทั้ง <strong>หน้า Login</strong>, <strong>หน้าหลักระบบ</strong>, <strong>หน้าตรวจสอบสถานะการสอบ</strong> และ <strong>หน้าลบประวัติการสอบ</strong> ทันที ส่วนคำอธิบายย่อยแต่ละหน้าจะแสดงเป็นบรรทัดรองใต้ชื่อแบรนด์
                 </div>
+
+                <div class="st-preview-wrap" aria-label="ตัวอย่างหัวเว็บ">
+                    <div class="st-preview-label">✨ ตัวอย่างหัวเว็บ (Live Preview)</div>
+                    <div class="st-preview-bar">
+                        <img class="st-preview-logo" src="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" alt="Logo" referrerpolicy="no-referrer">
+                        <div class="portal-brand-copy">
+                            <div id="siteTitlePreviewTop" class="portal-brand-top-row"><?php echo cs2_render_brand_top_row_html($site_titles['mainTitle'], 'portal-brand-'); ?></div>
+                            <div id="siteTitlePreviewSub" class="portal-brand-subtitle"><?php echo htmlspecialchars($site_titles['mainSubtitle'], ENT_QUOTES); ?></div>
+                        </div>
+                        <span class="portal-brand-org-sep" aria-hidden="true"></span>
+                        <div class="portal-brand-org">UTAC THAI LIMITED |<br>TECH TRAINER PORTAL</div>
+                    </div>
+                </div>
+
                 <div class="form-group">
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.35rem; flex-wrap: wrap;">
-                        <label for="siteTitleMainInput" style="margin: 0;">1. ชื่อหน้าหลัก &amp; หน้า Login</label>
-                        <button type="button" id="syncAllTitlesBtn" class="btn btn-secondary btn-sm" style="padding: 0.22rem 0.6rem; font-size: 0.75rem;">🔗 ใช้ชื่อนี้ทั้ง 3 หน้า</button>
+                        <label for="siteTitleMainInput" style="margin: 0;">1. ชื่อแบรนด์หลัก (หัวเว็บทั้ง 3 หน้า + หน้า Login)</label>
+                        <span class="st-sync-pill">✓ อัปเดตทั้ง 3 หน้า + Login อัตโนมัติ</span>
                     </div>
-                    <input type="text" id="siteTitleMainInput" maxlength="200" placeholder="เช่น Certification System 2.0" value="<?php echo htmlspecialchars($site_titles['mainTitle'], ENT_QUOTES); ?>">
+                    <input type="text" id="siteTitleMainInput" maxlength="200" placeholder="เช่น Certification v3.0 Ultra" value="<?php echo htmlspecialchars($site_titles['mainTitle'], ENT_QUOTES); ?>">
+                    <div class="st-field-hint">เคล็ดลับ: ใส่เลขเวอร์ชัน เช่น <strong>v3.0</strong> และคำต่อท้าย <strong>Ultra</strong> ระบบจะจัดสีฟ้าไซอันและป้ายเรืองแสงให้อัตโนมัติ</div>
                 </div>
                 <div class="form-group">
-                    <label for="siteTitleExamInput">2. ชื่อหน้าตรวจสอบสถานะการสอบ (UTL e-Learning)</label>
-                    <input type="text" id="siteTitleExamInput" maxlength="200" placeholder="เช่น UTL e-Learning · ระบบตรวจสอบสถานะการสอบพนักงาน" value="<?php echo htmlspecialchars($site_titles['examTitle'], ENT_QUOTES); ?>">
+                    <label for="siteTitleMainSubInput">2. คำอธิบายย่อยหน้าหลัก (Main Portal)</label>
+                    <input type="text" id="siteTitleMainSubInput" maxlength="200" placeholder="เช่น UTL Recertification · ระบบบริหารจัดการใบรับรองพนักงาน" value="<?php echo htmlspecialchars($site_titles['mainSubtitle'], ENT_QUOTES); ?>">
                 </div>
                 <div class="form-group">
-                    <label for="siteTitleCleanerInput">3. ชื่อหน้าลบประวัติการสอบ (Attempt Cleaner)</label>
+                    <label for="siteTitleExamInput">3. คำอธิบายย่อยหน้าตรวจสอบสถานะการสอบ (UTL e-Learning)</label>
+                    <input type="text" id="siteTitleExamInput" maxlength="200" placeholder="เช่น UTL e-Learning · ระบบตรวจสอบสถานะและการสอบพนักงาน" value="<?php echo htmlspecialchars($site_titles['examTitle'], ENT_QUOTES); ?>">
+                </div>
+                <div class="form-group">
+                    <label for="siteTitleCleanerInput">4. คำอธิบายย่อยหน้าลบประวัติการสอบ (Attempt Cleaner)</label>
                     <input type="text" id="siteTitleCleanerInput" maxlength="200" placeholder="เช่น UTL e-Learning · ลบประวัติการสอบ" value="<?php echo htmlspecialchars($site_titles['cleanerTitle'], ENT_QUOTES); ?>">
                 </div>
-                <div style="margin-top: 1.4rem; padding-top: 1.15rem; border-top: 1px solid #e2e8f0; display: flex; gap: 0.75rem; justify-content: space-between; flex-wrap: wrap;">
+                <div class="st-footer-bar">
                     <button type="button" id="resetSiteTitlesBtn" class="btn btn-secondary btn-sm">↩ รีเซ็ตค่าเริ่มต้น</button>
                     <div style="display: flex; gap: 0.65rem;">
                         <button type="button" id="cancelSiteTitlesBtn" class="btn btn-secondary">ยกเลิก</button>
