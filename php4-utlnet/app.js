@@ -1026,6 +1026,40 @@
     } catch (e) {
     }
   }
+  function getRequestedPageFromUrl() {
+    try {
+      const validKeys = MENU_PAGE_META.map((m) => m.key);
+      const params = new URLSearchParams(window.location.search || "");
+      const fromQuery = (params.get("page") || "").trim().toLowerCase();
+      if (fromQuery && validKeys.indexOf(fromQuery) >= 0) return fromQuery;
+      const fromHash = (window.location.hash || "").replace(/^#/, "").trim().toLowerCase();
+      if (fromHash && validKeys.indexOf(fromHash) >= 0) return fromHash;
+    } catch (e) {
+    }
+    return "";
+  }
+  function clearRequestedPageFromUrl() {
+    try {
+      if (!window.history || typeof window.history.replaceState !== "function") return;
+      const url = new URL(window.location.href);
+      let changed = false;
+      if (url.searchParams.has("page")) {
+        url.searchParams.delete("page");
+        changed = true;
+      }
+      const hashKey = (url.hash || "").replace(/^#/, "").trim().toLowerCase();
+      if (hashKey && MENU_PAGE_META.some((m) => m.key === hashKey)) {
+        url.hash = "";
+        changed = true;
+      }
+      if (changed) {
+        const cleanSearch = url.searchParams.toString();
+        const nextUrl = url.pathname + (cleanSearch ? "?" + cleanSearch : "") + url.hash;
+        window.history.replaceState(null, "", nextUrl);
+      }
+    } catch (e) {
+    }
+  }
   function getStoredActivePage() {
     try {
       return window.localStorage.getItem(ACTIVE_PAGE_KEY) || "";
@@ -1039,6 +1073,14 @@
     } catch (e) {
     }
   }
+  window.addEventListener("hashchange", function () {
+    if (!authToken || !currentUserRole) return;
+    const requested = getRequestedPageFromUrl();
+    if (requested && isPageAllowedForRole(requested, currentUserRole)) {
+      switchPage(requested, true);
+      clearRequestedPageFromUrl();
+    }
+  });
   async function tryRestoreSession() {
     const savedToken = getStoredToken();
     if (!savedToken) return false;
@@ -1147,12 +1189,16 @@
     if (typeof window.__cs2SyncUserTheme === "function") {
       window.__cs2SyncUserTheme(username, userData && userData.theme ? userData.theme : "");
     }
-    const targetPage = isRestore ? getStoredActivePage() : "";
+    const requestedPage = getRequestedPageFromUrl();
+    const targetPage = requestedPage || (isRestore ? getStoredActivePage() : "");
     if (targetPage && isPageAllowedForRole(targetPage, currentUserRole)) {
       switchPage(targetPage, true);
     } else {
       const firstAllowed = getFirstAllowedPageForRole(currentUserRole);
       if (firstAllowed) switchPage(firstAllowed, true);
+    }
+    if (requestedPage) {
+      clearRequestedPageFromUrl();
     }
     updateUIBasedOnRole();
     NY2027Guard.onAuthenticatedTransition(username, userData, token, Boolean(isRestore), serverReloginDone);

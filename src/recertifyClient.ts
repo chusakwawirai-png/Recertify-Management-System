@@ -713,6 +713,44 @@ function clearStoredSession(): void {
   }
 }
 
+function getRequestedPageFromUrl(): string {
+  try {
+    const validKeys = MENU_PAGE_META.map((m) => m.key);
+    const params = new URLSearchParams(window.location.search || '');
+    const fromQuery = (params.get('page') || '').trim().toLowerCase();
+    if (fromQuery && validKeys.includes(fromQuery)) return fromQuery;
+    const fromHash = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+    if (fromHash && validKeys.includes(fromHash)) return fromHash;
+  } catch {
+    // ignore
+  }
+  return '';
+}
+
+function clearRequestedPageFromUrl(): void {
+  try {
+    if (!window.history || typeof window.history.replaceState !== 'function') return;
+    const url = new URL(window.location.href);
+    let changed = false;
+    if (url.searchParams.has('page')) {
+      url.searchParams.delete('page');
+      changed = true;
+    }
+    const hashKey = (url.hash || '').replace(/^#/, '').trim().toLowerCase();
+    if (hashKey && MENU_PAGE_META.some((m) => m.key === hashKey)) {
+      url.hash = '';
+      changed = true;
+    }
+    if (changed) {
+      const cleanSearch = url.searchParams.toString();
+      const nextUrl = url.pathname + (cleanSearch ? '?' + cleanSearch : '') + url.hash;
+      window.history.replaceState(null, '', nextUrl);
+    }
+  } catch {
+    // ignore
+  }
+}
+
 function getStoredActivePage(): string {
   try {
     return window.localStorage.getItem(ACTIVE_PAGE_KEY) || '';
@@ -728,6 +766,15 @@ function saveActivePage(pageName: string): void {
     // ignore
   }
 }
+
+window.addEventListener('hashchange', () => {
+  if (!authToken || !currentUserRole) return;
+  const requested = getRequestedPageFromUrl();
+  if (requested && isPageAllowedForRole(requested, currentUserRole)) {
+    switchPage(requested, true);
+    clearRequestedPageFromUrl();
+  }
+});
 
 async function tryRestoreSession(): Promise<boolean> {
   const savedToken = getStoredToken();
@@ -815,12 +862,16 @@ function enterApp(
     syncPortalThemeForUserRef(username, userData.theme || '');
   }
 
-  const targetPage = isRestore ? getStoredActivePage() : '';
+  const requestedPage = getRequestedPageFromUrl();
+  const targetPage = requestedPage || (isRestore ? getStoredActivePage() : '');
   if (targetPage && isPageAllowedForRole(targetPage, currentUserRole)) {
     switchPage(targetPage, true);
   } else {
     const firstAllowed = getFirstAllowedPageForRole(currentUserRole);
     if (firstAllowed) switchPage(firstAllowed, true);
+  }
+  if (requestedPage) {
+    clearRequestedPageFromUrl();
   }
   updateUIBasedOnRole();
   void fetchAllData().then(() => startEventStream());

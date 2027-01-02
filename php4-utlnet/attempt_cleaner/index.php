@@ -1438,7 +1438,7 @@ html.ic-motion-off .cursor-spotlight {
 <header>
   <div class="header-inner">
     <div class="brand">
-      <a class="brand-mark" id="backLogoLink" href="../exam.php" title="กลับไปหน้าตรวจสอบผลสอบ">
+      <a class="brand-mark" id="backLogoLink" href="../index.php?page=expire#expire" title="ไปที่หน้า Expiring Certifications">
         <img src="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" alt="TECH TRAINER" referrerpolicy="no-referrer" onerror="this.style.display='none';this.parentNode.textContent='U';">
       </a>
       <div class="brand-copy">

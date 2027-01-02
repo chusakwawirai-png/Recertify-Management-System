@@ -2116,7 +2116,7 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
 
   <div class="header-inner">
     <div class="brand">
-      <a id="examBrandHomeLink" class="brand-mark" href="index.php" title="กลับไปหน้า <?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?>">
+      <a id="examBrandHomeLink" class="brand-mark" href="index.php?page=expire#expire" title="ไปที่หน้า Expiring Certifications">
         <img id="brandLogoImg" src="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" alt="<?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?>" referrerpolicy="no-referrer" onerror="this.style.display='none';this.parentNode.textContent='U';">
       </a>
       <div class="brand-copy">
@@ -5519,7 +5519,7 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
             const loginBrandEl = document.getElementById('examLoginBrandName');
             if (loginBrandEl) loginBrandEl.textContent = nextMainTitle;
             const homeLink = document.getElementById('examBrandHomeLink');
-            if (homeLink) homeLink.title = 'กลับไปหน้า ' + nextMainTitle;
+            if (homeLink) homeLink.title = 'ไปที่หน้า Expiring Certifications (' + nextMainTitle + ')';
             const logoImg = document.getElementById('brandLogoImg');
             if (logoImg) logoImg.alt = nextMainTitle;
           }

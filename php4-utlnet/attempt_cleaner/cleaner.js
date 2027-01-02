@@ -537,7 +537,7 @@
     const backExamBtn = el('backExamBtn');
     const backLogoLink = el('backLogoLink');
     if (backExamBtn) backExamBtn.setAttribute('href', backHref);
-    if (backLogoLink) backLogoLink.setAttribute('href', backHref);
+    if (backLogoLink) backLogoLink.setAttribute('href', '../index.php?page=expire#expire');
 
     const loginBtn = el('openMoodleLoginBtn');
     if (loginBtn) {
