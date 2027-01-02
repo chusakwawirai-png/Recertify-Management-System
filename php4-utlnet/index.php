@@ -11649,10 +11649,13 @@ $main_site_subtitle = $site_titles['mainSubtitle'];
         html[data-theme="dark"] #siteAlertModal .sa-header-emblem.tone-danger { background: rgba(244, 63, 94, 0.2) !important; color: #fb7185 !important; border-color: rgba(251, 113, 133, 0.42) !important; }
         html[data-theme="dark"] #siteAlertModal .sa-header-emblem.tone-success { background: rgba(16, 185, 129, 0.18) !important; color: #34d399 !important; border-color: rgba(52, 211, 153, 0.42) !important; }
         html[data-theme="dark"] #siteAlertModal .sa-header-emblem.tone-info { background: rgba(56, 189, 248, 0.18) !important; color: #38bdf8 !important; border-color: rgba(56, 189, 248, 0.42) !important; }
+        html[data-theme="dark"] #siteAlertSummary,
+        html[data-theme="dark"] #siteAlertModal #siteAlertSummary,
         html[data-theme="dark"] #siteAlertModal .sa-metrics-grid,
         html[data-theme="dark"] #siteAlertModal .sa-toolbar {
             background: #0c1528 !important;
             border-color: rgba(148, 163, 184, 0.18) !important;
+            color: #e2e8f0 !important;
         }
         html[data-theme="dark"] #siteAlertModal .sa-metric-btn {
             background: #101c34 !important;
