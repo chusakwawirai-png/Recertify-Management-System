@@ -246,10 +246,16 @@ function api_sanitize_url($url) {
         return '';
     }
     if (strpos($trimmed, 'data:image/svg+xml;base64,') === 0) {
-        return $trimmed;
+        if (strlen($trimmed) <= 650000) {
+            return $trimmed;
+        }
+        return '';
     }
     if (preg_match('/^data:image\/(png|jpeg|jpg|gif|webp);base64,/i', $trimmed)) {
-        return $trimmed;
+        if (strlen($trimmed) <= 650000) {
+            return $trimmed;
+        }
+        return '';
     }
     if (preg_match('/^https?:\/\/[A-Za-z0-9._~:\-\/\?#\[\]@!\$&\'\(\)\*\+,;=%]+$/', $trimmed)) {
         return $trimmed;

@@ -1528,10 +1528,60 @@
                                 <input type="text" id="fullName" required placeholder="Enter first name and last name">
                             </div>
                             <div class="form-group" style="grid-column: span 2;">
-                                <label for="profilePicture">📷 Profile Picture (URL)</label>
-                                <input type="url" id="profilePicture" placeholder="Enter profile picture URL (optional)">
-                                <div id="profilePreview" style="margin-top: 0.75rem; display: none; text-align: center;">
-                                    <img id="previewProfileImage" referrerpolicy="no-referrer" src="" alt="Profile Preview" style="width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 3px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+                                <label for="profilePicture">📷 Profile Picture (URL หรือ อัปโหลดรูปภาพ)</label>
+                                <input type="text" id="profilePicture" placeholder="วาง URL รูปภาพ หรืออัปโหลดไฟล์ด้านล่าง (ไม่บังคับ)">
+                                <div id="profileDropzone" class="upic-dropzone">
+                                    <input type="file" id="profilePictureFile" accept="image/png,image/jpeg,image/gif,image/webp" style="display: none;">
+                                    <button type="button" id="profileUploadBtn" class="upic-upload-btn">
+                                        <span>📁</span> อัปโหลดรูปภาพ
+                                    </button>
+                                    <span id="profileDropHint" class="upic-drop-hint">ลากไฟล์มาวางได้ · รองรับ PNG, JPG, GIF, WebP</span>
+                                </div>
+                                <div id="profilePreview" class="upic-editor-panel">
+                                    <div class="upic-editor-grid">
+                                        <div class="upic-stage-wrap">
+                                            <div class="upic-stage-ring">
+                                                <canvas id="profileCropCanvas" width="256" height="256" class="upic-canvas"></canvas>
+                                                <img id="previewProfileImage" referrerpolicy="no-referrer" src="" alt="Profile Preview" class="upic-fallback-img">
+                                            </div>
+                                            <div id="profileStageTip" class="upic-stage-tip">ลากภาพเพื่อจัดตำแหน่ง · เลื่อนเมาส์เพื่อซูม</div>
+                                        </div>
+                                        <div class="upic-controls">
+                                            <div id="profileResizeControls" style="display: flex; flex-direction: column; gap: 0.72rem;">
+                                                <div class="upic-ctrl-block">
+                                                    <div class="upic-ctrl-head">
+                                                        <span>🔍 ปรับขนาด / ซูมภาพ</span>
+                                                        <span id="profileZoomValue" class="upic-badge">100%</span>
+                                                    </div>
+                                                    <div class="upic-zoom-row">
+                                                        <button type="button" id="profileZoomOutBtn" class="upic-step-btn" title="ลดขนาด">−</button>
+                                                        <input type="range" id="profileZoomRange" class="upic-zoom-slider" min="50" max="300" step="1" value="100">
+                                                        <button type="button" id="profileZoomInBtn" class="upic-step-btn" title="ขยายขนาด">+</button>
+                                                    </div>
+                                                </div>
+                                                <div class="upic-ctrl-block">
+                                                    <div class="upic-ctrl-head">
+                                                        <span>📐 ขนาดภาพที่บันทึก</span>
+                                                        <span id="profileOutputMeta" class="upic-badge">256×256 px</span>
+                                                    </div>
+                                                    <select id="profileOutputSize" class="upic-size-select">
+                                                        <option value="160">160 × 160 px (ขนาดเล็ก / โหลดเร็ว)</option>
+                                                        <option value="256" selected>256 × 256 px (มาตรฐาน · แนะนำ)</option>
+                                                        <option value="384">384 × 384 px (คมชัดสูง)</option>
+                                                        <option value="512">512 × 512 px (ความละเอียดสูงสุด)</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div id="profileCorsNote" class="upic-cors-note">
+                                                รูปจาก URL ภายนอกไม่สามารถครอป/ปรับขนาดได้โดยตรง — หากต้องการปรับขนาดให้กดอัปโหลดไฟล์จากเครื่อง
+                                            </div>
+                                            <div class="upic-actions-row">
+                                                <button type="button" id="profileRotateBtn" class="upic-mini-btn">↻ หมุน 90°</button>
+                                                <button type="button" id="profileResetBtn" class="upic-mini-btn">↺ รีเซ็ต</button>
+                                                <button type="button" id="profileRemoveBtn" class="upic-mini-btn is-danger">🗑️ ลบรูป</button>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>

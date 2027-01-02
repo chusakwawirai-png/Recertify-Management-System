@@ -12330,6 +12330,290 @@ $main_site_subtitle = $site_titles['mainSubtitle'];
             border-color: #818cf8 !important;
         }
 
+        /* User Modal Profile Picture Upload & Interactive Resize Widget (Light & Dark) */
+        .upic-dropzone {
+            margin-top: 0.6rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            padding: 0.62rem 0.85rem;
+            border-radius: 12px;
+            border: 1.5px dashed rgba(99, 102, 241, 0.38);
+            background: linear-gradient(135deg, rgba(248, 250, 252, 0.96) 0%, rgba(238, 242, 255, 0.72) 100%);
+            transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+        }
+        .upic-dropzone.is-dragover {
+            border-color: #4f46e5;
+            background: rgba(99, 102, 241, 0.12);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18);
+        }
+        .upic-upload-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.42rem;
+            padding: 0.46rem 0.9rem;
+            border-radius: 9px;
+            border: 1px solid rgba(79, 70, 229, 0.25);
+            background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+            color: #ffffff;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.24);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+        }
+        .upic-upload-btn:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.06);
+            box-shadow: 0 6px 16px rgba(79, 70, 229, 0.32);
+        }
+        .upic-drop-hint {
+            font-size: 0.76rem;
+            color: #64748b;
+            line-height: 1.35;
+        }
+        .upic-editor-panel {
+            margin-top: 0.85rem;
+            padding: 1rem;
+            border-radius: 14px;
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            background: rgba(248, 250, 252, 0.95);
+            display: none;
+        }
+        .upic-editor-grid {
+            display: flex;
+            align-items: center;
+            gap: 1.1rem;
+            flex-wrap: wrap;
+        }
+        .upic-stage-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.42rem;
+            flex-shrink: 0;
+            margin: 0 auto;
+        }
+        .upic-stage-ring {
+            position: relative;
+            width: 140px;
+            height: 140px;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 3px solid rgba(99, 102, 241, 0.48);
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+            background-color: #f1f5f9;
+            background-image:
+                linear-gradient(45deg, rgba(148, 163, 184, 0.18) 25%, transparent 25%),
+                linear-gradient(-45deg, rgba(148, 163, 184, 0.18) 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, rgba(148, 163, 184, 0.18) 75%),
+                linear-gradient(-45deg, transparent 75%, rgba(148, 163, 184, 0.18) 75%);
+            background-size: 16px 16px;
+            background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+        }
+        .upic-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            cursor: grab;
+            touch-action: none;
+            user-select: none;
+        }
+        .upic-canvas.is-dragging {
+            cursor: grabbing;
+        }
+        .upic-fallback-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+        }
+        .upic-stage-tip {
+            font-size: 0.72rem;
+            color: #64748b;
+            text-align: center;
+        }
+        .upic-controls {
+            flex: 1 1 220px;
+            min-width: 210px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.72rem;
+        }
+        .upic-ctrl-block {
+            display: flex;
+            flex-direction: column;
+            gap: 0.34rem;
+        }
+        .upic-ctrl-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #334155;
+        }
+        .upic-badge {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 0.14rem 0.5rem;
+            border-radius: 999px;
+            background: rgba(79, 70, 229, 0.1);
+            color: #4338ca;
+            font-variant-numeric: tabular-nums;
+        }
+        .upic-zoom-row {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+        .upic-step-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            border: 1px solid rgba(148, 163, 184, 0.42);
+            background: #ffffff;
+            color: #1e293b;
+            font-size: 1rem;
+            font-weight: 700;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+        .upic-step-btn:hover {
+            background: #eef2ff;
+            border-color: #6366f1;
+            color: #4338ca;
+        }
+        .upic-zoom-slider {
+            flex: 1;
+            accent-color: #4f46e5;
+            cursor: pointer;
+            margin: 0 !important;
+            padding: 0 !important;
+            height: 6px;
+        }
+        .upic-size-select {
+            width: 100%;
+            padding: 0.46rem 0.68rem !important;
+            border-radius: 9px !important;
+            font-size: 0.8rem !important;
+            border: 1px solid rgba(148, 163, 184, 0.4) !important;
+            background: #ffffff !important;
+            color: #1e293b !important;
+        }
+        .upic-actions-row {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            flex-wrap: wrap;
+        }
+        .upic-mini-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.38rem 0.68rem;
+            border-radius: 8px;
+            border: 1px solid rgba(148, 163, 184, 0.38);
+            background: #ffffff;
+            color: #334155;
+            font-size: 0.76rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+        .upic-mini-btn:hover {
+            background: #f1f5f9;
+            border-color: #6366f1;
+            color: #4338ca;
+        }
+        .upic-mini-btn.is-danger {
+            color: #dc2626;
+            border-color: rgba(239, 68, 68, 0.32);
+            margin-left: auto;
+        }
+        .upic-mini-btn.is-danger:hover {
+            background: rgba(239, 68, 68, 0.1);
+            border-color: #ef4444;
+            color: #b91c1c;
+        }
+        .upic-cors-note {
+            display: none;
+            font-size: 0.74rem;
+            line-height: 1.4;
+            padding: 0.48rem 0.68rem;
+            border-radius: 9px;
+            background: rgba(245, 158, 11, 0.12);
+            border: 1px solid rgba(245, 158, 11, 0.32);
+            color: #92400e;
+        }
+        html[data-theme="dark"] .upic-dropzone {
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.9) 0%, rgba(30, 41, 59, 0.8) 100%) !important;
+            border-color: rgba(99, 102, 241, 0.44) !important;
+        }
+        html[data-theme="dark"] .upic-dropzone.is-dragover {
+            border-color: #818cf8 !important;
+            background: rgba(79, 70, 229, 0.24) !important;
+        }
+        html[data-theme="dark"] .upic-drop-hint,
+        html[data-theme="dark"] .upic-stage-tip {
+            color: #94a3b8 !important;
+        }
+        html[data-theme="dark"] .upic-editor-panel {
+            background: #0b1324 !important;
+            border-color: rgba(148, 163, 184, 0.24) !important;
+        }
+        html[data-theme="dark"] .upic-stage-ring {
+            border-color: rgba(129, 140, 248, 0.56) !important;
+            background-color: #13203a !important;
+            box-shadow: 0 10px 26px rgba(2, 6, 23, 0.55) !important;
+        }
+        html[data-theme="dark"] .upic-ctrl-head {
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .upic-badge {
+            background: rgba(99, 102, 241, 0.24) !important;
+            color: #c7d2fe !important;
+        }
+        html[data-theme="dark"] .upic-step-btn,
+        html[data-theme="dark"] .upic-mini-btn {
+            background: #13203a !important;
+            color: #e2e8f0 !important;
+            border-color: rgba(148, 163, 184, 0.28) !important;
+        }
+        html[data-theme="dark"] .upic-step-btn:hover,
+        html[data-theme="dark"] .upic-mini-btn:hover {
+            background: rgba(99, 102, 241, 0.24) !important;
+            border-color: #818cf8 !important;
+            color: #ffffff !important;
+        }
+        html[data-theme="dark"] .upic-mini-btn.is-danger {
+            color: #fca5a5 !important;
+            border-color: rgba(248, 113, 113, 0.34) !important;
+        }
+        html[data-theme="dark"] .upic-mini-btn.is-danger:hover {
+            background: rgba(239, 68, 68, 0.2) !important;
+            border-color: #f87171 !important;
+            color: #fecaca !important;
+        }
+        html[data-theme="dark"] .upic-size-select {
+            background: #13203a !important;
+            color: #f1f5f9 !important;
+            border-color: rgba(148, 163, 184, 0.28) !important;
+        }
+        html[data-theme="dark"] .upic-cors-note {
+            background: rgba(245, 158, 11, 0.14) !important;
+            border-color: rgba(251, 191, 36, 0.34) !important;
+            color: #fde68a !important;
+        }
+
         /* 5. Company Employee Detail, Certify List & Subordinates Modals */
         html[data-theme="dark"] .ce-modal-split,
         html[data-theme="dark"] .ce-modal-photo-pane,
@@ -14463,10 +14747,60 @@ $main_site_subtitle = $site_titles['mainSubtitle'];
                                 <input type="text" id="fullName" required placeholder="Enter first name and last name">
                             </div>
                             <div class="form-group" style="grid-column: span 2;">
-                                <label for="profilePicture">📷 Profile Picture (URL)</label>
-                                <input type="url" id="profilePicture" placeholder="Enter profile picture URL (optional)">
-                                <div id="profilePreview" style="margin-top: 0.75rem; display: none; text-align: center;">
-                                    <img id="previewProfileImage" referrerpolicy="no-referrer" src="" alt="Profile Preview" style="width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 3px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+                                <label for="profilePicture">📷 Profile Picture (URL หรือ อัปโหลดรูปภาพ)</label>
+                                <input type="text" id="profilePicture" placeholder="วาง URL รูปภาพ หรืออัปโหลดไฟล์ด้านล่าง (ไม่บังคับ)">
+                                <div id="profileDropzone" class="upic-dropzone">
+                                    <input type="file" id="profilePictureFile" accept="image/png,image/jpeg,image/gif,image/webp" style="display: none;">
+                                    <button type="button" id="profileUploadBtn" class="upic-upload-btn">
+                                        <span>📁</span> อัปโหลดรูปภาพ
+                                    </button>
+                                    <span id="profileDropHint" class="upic-drop-hint">ลากไฟล์มาวางได้ · รองรับ PNG, JPG, GIF, WebP</span>
+                                </div>
+                                <div id="profilePreview" class="upic-editor-panel">
+                                    <div class="upic-editor-grid">
+                                        <div class="upic-stage-wrap">
+                                            <div class="upic-stage-ring">
+                                                <canvas id="profileCropCanvas" width="256" height="256" class="upic-canvas"></canvas>
+                                                <img id="previewProfileImage" referrerpolicy="no-referrer" src="" alt="Profile Preview" class="upic-fallback-img">
+                                            </div>
+                                            <div id="profileStageTip" class="upic-stage-tip">ลากภาพเพื่อจัดตำแหน่ง · เลื่อนเมาส์เพื่อซูม</div>
+                                        </div>
+                                        <div class="upic-controls">
+                                            <div id="profileResizeControls" style="display: flex; flex-direction: column; gap: 0.72rem;">
+                                                <div class="upic-ctrl-block">
+                                                    <div class="upic-ctrl-head">
+                                                        <span>🔍 ปรับขนาด / ซูมภาพ</span>
+                                                        <span id="profileZoomValue" class="upic-badge">100%</span>
+                                                    </div>
+                                                    <div class="upic-zoom-row">
+                                                        <button type="button" id="profileZoomOutBtn" class="upic-step-btn" title="ลดขนาด">−</button>
+                                                        <input type="range" id="profileZoomRange" class="upic-zoom-slider" min="50" max="300" step="1" value="100">
+                                                        <button type="button" id="profileZoomInBtn" class="upic-step-btn" title="ขยายขนาด">+</button>
+                                                    </div>
+                                                </div>
+                                                <div class="upic-ctrl-block">
+                                                    <div class="upic-ctrl-head">
+                                                        <span>📐 ขนาดภาพที่บันทึก</span>
+                                                        <span id="profileOutputMeta" class="upic-badge">256×256 px</span>
+                                                    </div>
+                                                    <select id="profileOutputSize" class="upic-size-select">
+                                                        <option value="160">160 × 160 px (ขนาดเล็ก / โหลดเร็ว)</option>
+                                                        <option value="256" selected>256 × 256 px (มาตรฐาน · แนะนำ)</option>
+                                                        <option value="384">384 × 384 px (คมชัดสูง)</option>
+                                                        <option value="512">512 × 512 px (ความละเอียดสูงสุด)</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div id="profileCorsNote" class="upic-cors-note">
+                                                รูปจาก URL ภายนอกไม่สามารถครอป/ปรับขนาดได้โดยตรง — หากต้องการปรับขนาดให้กดอัปโหลดไฟล์จากเครื่อง
+                                            </div>
+                                            <div class="upic-actions-row">
+                                                <button type="button" id="profileRotateBtn" class="upic-mini-btn">↻ หมุน 90°</button>
+                                                <button type="button" id="profileResetBtn" class="upic-mini-btn">↺ รีเซ็ต</button>
+                                                <button type="button" id="profileRemoveBtn" class="upic-mini-btn is-danger">🗑️ ลบรูป</button>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>

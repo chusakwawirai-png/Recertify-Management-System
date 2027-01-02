@@ -3909,6 +3909,307 @@
       roleSel.value = "";
     }
   }
+  const DEFAULT_PROFILE_URL_PLACEHOLDER = "วาง URL รูปภาพ หรืออัปโหลดไฟล์ด้านล่าง (ไม่บังคับ)";
+  const userPicEditor = {
+    mode: "none",
+    sourceType: "none",
+    img: null,
+    isPng: false,
+    zoom: 1,
+    offsetX: 0,
+    offsetY: 0,
+    rotation: 0,
+    outputSize: 256,
+    dirty: false,
+    originalUrl: "",
+    loadSeq: 0,
+    metaTimer: null,
+    dragging: false,
+    dragStartX: 0,
+    dragStartY: 0,
+    dragOriginX: 0,
+    dragOriginY: 0
+  };
+  function drawUserProfileToContext(ctx, size, fillWhiteBg) {
+    const img = userPicEditor.img;
+    ctx.clearRect(0, 0, size, size);
+    if (fillWhiteBg) {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, size, size);
+    }
+    if (!img || !img.naturalWidth || !img.naturalHeight) return;
+    const minSide = Math.min(img.naturalWidth, img.naturalHeight);
+    const scale = (size / minSide) * userPicEditor.zoom;
+    const drawW = img.naturalWidth * scale;
+    const drawH = img.naturalHeight * scale;
+    const dx = userPicEditor.offsetX * (size / 256);
+    const dy = userPicEditor.offsetY * (size / 256);
+    ctx.save();
+    ctx.translate(size / 2 + dx, size / 2 + dy);
+    ctx.rotate((userPicEditor.rotation * Math.PI) / 180);
+    ctx.imageSmoothingEnabled = true;
+    if ("imageSmoothingQuality" in ctx) ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
+  }
+  function exportUserProfileDataUrl() {
+    if (!userPicEditor.img) return "";
+    const outSize = userPicEditor.outputSize || 256;
+    const off = document.createElement("canvas");
+    off.width = outSize;
+    off.height = outSize;
+    const ctx = off.getContext("2d");
+    if (!ctx) return "";
+    if (userPicEditor.isPng && outSize <= 384) {
+      drawUserProfileToContext(ctx, outSize, false);
+      const pngUrl = off.toDataURL("image/png");
+      if (pngUrl.length <= 260000) return pngUrl;
+    }
+    drawUserProfileToContext(ctx, outSize, true);
+    let jpgUrl = off.toDataURL("image/jpeg", 0.88);
+    if (jpgUrl.length > 420000) {
+      jpgUrl = off.toDataURL("image/jpeg", 0.76);
+    }
+    return jpgUrl;
+  }
+  function updateUserProfileMetaLabel(immediate) {
+    const metaEl = optEl("profileOutputMeta");
+    if (!metaEl) return;
+    const size = userPicEditor.outputSize || 256;
+    const updateNow = () => {
+      if (userPicEditor.mode !== "canvas" || !userPicEditor.img) {
+        metaEl.textContent = `${size}\xD7${size} px`;
+        return;
+      }
+      try {
+        const dataUrl = exportUserProfileDataUrl();
+        const approxKb = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
+        metaEl.textContent = `${size}\xD7${size} px \xB7 ~${approxKb} KB`;
+      } catch (_e) {
+        metaEl.textContent = `${size}\xD7${size} px`;
+      }
+    };
+    if (userPicEditor.metaTimer) {
+      window.clearTimeout(userPicEditor.metaTimer);
+      userPicEditor.metaTimer = null;
+    }
+    if (immediate) {
+      updateNow();
+    } else {
+      metaEl.textContent = `${size}\xD7${size} px`;
+      userPicEditor.metaTimer = window.setTimeout(updateNow, 120);
+    }
+  }
+  function renderUserProfileCanvas(immediateMeta) {
+    const canvas = optEl("profileCropCanvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    drawUserProfileToContext(ctx, canvas.width, !userPicEditor.isPng);
+    const zoomRange = optEl("profileZoomRange");
+    const zoomLabel = optEl("profileZoomValue");
+    const pct = Math.round(userPicEditor.zoom * 100);
+    if (zoomRange) zoomRange.value = String(pct);
+    if (zoomLabel) zoomLabel.textContent = `${pct}%`;
+    updateUserProfileMetaLabel(Boolean(immediateMeta));
+  }
+  function syncUserProfileEditorVisibility() {
+    const preview = optEl("profilePreview");
+    const canvas = optEl("profileCropCanvas");
+    const fallbackImg = optEl("previewProfileImage");
+    const resizeControls = optEl("profileResizeControls");
+    const corsNote = optEl("profileCorsNote");
+    const rotateBtn = optEl("profileRotateBtn");
+    const resetBtn = optEl("profileResetBtn");
+    const stageTip = optEl("profileStageTip");
+    if (!preview) return;
+    if (userPicEditor.mode === "none") {
+      preview.style.display = "none";
+      return;
+    }
+    preview.style.display = "block";
+    const isCanvas = userPicEditor.mode === "canvas";
+    if (canvas) canvas.style.display = isCanvas ? "block" : "none";
+    if (fallbackImg) fallbackImg.style.display = isCanvas ? "none" : "block";
+    if (resizeControls) resizeControls.style.display = isCanvas ? "flex" : "none";
+    if (corsNote) corsNote.style.display = isCanvas ? "none" : "block";
+    if (rotateBtn) rotateBtn.style.display = isCanvas ? "inline-flex" : "none";
+    if (resetBtn) resetBtn.style.display = isCanvas ? "inline-flex" : "none";
+    if (stageTip) {
+      stageTip.textContent = isCanvas
+        ? "ลากภาพเพื่อจัดตำแหน่ง · เลื่อนเมาส์เพื่อซูม"
+        : "ตัวอย่างภาพจาก URL";
+    }
+  }
+  function resetUserProfileEditor(clearUrlInput) {
+    userPicEditor.loadSeq++;
+    if (userPicEditor.metaTimer) {
+      window.clearTimeout(userPicEditor.metaTimer);
+      userPicEditor.metaTimer = null;
+    }
+    userPicEditor.mode = "none";
+    userPicEditor.sourceType = "none";
+    userPicEditor.img = null;
+    userPicEditor.isPng = false;
+    userPicEditor.zoom = 1;
+    userPicEditor.offsetX = 0;
+    userPicEditor.offsetY = 0;
+    userPicEditor.rotation = 0;
+    userPicEditor.outputSize = 256;
+    userPicEditor.dirty = false;
+    userPicEditor.originalUrl = "";
+    userPicEditor.dragging = false;
+    const fileInput = optEl("profilePictureFile");
+    if (fileInput) fileInput.value = "";
+    const sizeSelect = optEl("profileOutputSize");
+    if (sizeSelect) sizeSelect.value = "256";
+    const zoomRange = optEl("profileZoomRange");
+    if (zoomRange) zoomRange.value = "100";
+    const zoomVal = optEl("profileZoomValue");
+    if (zoomVal) zoomVal.textContent = "100%";
+    const urlInput = optEl("profilePicture");
+    if (urlInput) {
+      if (clearUrlInput) urlInput.value = "";
+      urlInput.placeholder = DEFAULT_PROFILE_URL_PLACEHOLDER;
+    }
+    const dropHint = optEl("profileDropHint");
+    if (dropHint) dropHint.textContent = "ลากไฟล์มาวางได้ · รองรับ PNG, JPG, GIF, WebP";
+    const fallbackImg = optEl("previewProfileImage");
+    if (fallbackImg) fallbackImg.src = "";
+    syncUserProfileEditorVisibility();
+  }
+  function loadUserProfileIntoEditor(src, sourceType, isPngHint) {
+    const safeSrc = sanitizeImageUrl(src, "");
+    if (!safeSrc) {
+      resetUserProfileEditor(false);
+      return;
+    }
+    const seq = ++userPicEditor.loadSeq;
+    userPicEditor.sourceType = sourceType;
+    userPicEditor.originalUrl = safeSrc;
+    userPicEditor.zoom = 1;
+    userPicEditor.offsetX = 0;
+    userPicEditor.offsetY = 0;
+    userPicEditor.rotation = 0;
+    userPicEditor.dirty = sourceType === "upload";
+    userPicEditor.isPng = Boolean(
+      isPngHint ||
+      /^data:image\/(png|webp|gif);/i.test(safeSrc) ||
+      /\.png(\?|$)/i.test(safeSrc)
+    );
+    const sizeSelect = optEl("profileOutputSize");
+    userPicEditor.outputSize = sizeSelect ? (parseInt(sizeSelect.value, 10) || 256) : 256;
+
+    const enterFallback = () => {
+      if (seq !== userPicEditor.loadSeq) return;
+      const fallbackImg = optEl("previewProfileImage");
+      if (!fallbackImg) return;
+      userPicEditor.img = null;
+      userPicEditor.mode = "fallback";
+      syncUserProfileEditorVisibility();
+      fallbackImg.onload = () => {
+        if (seq !== userPicEditor.loadSeq) return;
+        syncUserProfileEditorVisibility();
+      };
+      fallbackImg.onerror = () => {
+        if (seq !== userPicEditor.loadSeq) return;
+        userPicEditor.mode = "none";
+        syncUserProfileEditorVisibility();
+      };
+      fallbackImg.src = safeSrc;
+    };
+
+    const probeImg = new Image();
+    const isDataUrl = /^data:image\//i.test(safeSrc);
+    if (!isDataUrl) {
+      probeImg.crossOrigin = "anonymous";
+      probeImg.referrerPolicy = "no-referrer";
+    }
+    probeImg.onload = () => {
+      if (seq !== userPicEditor.loadSeq) return;
+      if (!isDataUrl) {
+        try {
+          const testCanvas = document.createElement("canvas");
+          testCanvas.width = 2;
+          testCanvas.height = 2;
+          const tctx = testCanvas.getContext("2d");
+          if (tctx) {
+            tctx.drawImage(probeImg, 0, 0, 2, 2);
+            testCanvas.toDataURL("image/png");
+          }
+        } catch (_corsErr) {
+          enterFallback();
+          return;
+        }
+      }
+      userPicEditor.img = probeImg;
+      userPicEditor.mode = "canvas";
+      syncUserProfileEditorVisibility();
+      renderUserProfileCanvas(true);
+    };
+    probeImg.onerror = () => {
+      if (seq !== userPicEditor.loadSeq) return;
+      if (!isDataUrl) {
+        enterFallback();
+      } else {
+        userPicEditor.mode = "none";
+        syncUserProfileEditorVisibility();
+      }
+    };
+    probeImg.src = safeSrc;
+  }
+  function handleUserProfileFile(file) {
+    if (!file) return;
+    if (!file.type || !file.type.startsWith("image/")) {
+      showNotification("กรุณาเลือกไฟล์รูปภาพเท่านั้น (PNG, JPG, GIF, WebP)", "error");
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      showNotification("ไฟล์รูปภาพใหญ่เกินไป (จำกัดไม่เกิน 15 MB)", "error");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!dataUrl) return;
+      const urlInput = optEl("profilePicture");
+      if (urlInput) {
+        urlInput.value = "";
+        urlInput.placeholder = `ใช้รูปที่อัปโหลดแล้ว (${file.name}) — หรือวาง URL ใหม่เพื่อแทนที่`;
+      }
+      const dropHint = optEl("profileDropHint");
+      if (dropHint) {
+        const kb = Math.max(1, Math.round(file.size / 1024));
+        dropHint.textContent = `ไฟล์: ${file.name} (${kb} KB)`;
+      }
+      const isPngLike = file.type === "image/png" || file.type === "image/webp" || file.type === "image/gif";
+      loadUserProfileIntoEditor(dataUrl, "upload", isPngLike);
+    };
+    reader.onerror = () => {
+      showNotification("ไม่สามารถอ่านไฟล์รูปภาพได้", "error");
+    };
+    reader.readAsDataURL(file);
+  }
+  function getFinalUserProfilePictureValue() {
+    const urlVal = (optEl("profilePicture") ? optEl("profilePicture").value : "").trim();
+    if (userPicEditor.mode === "canvas" && userPicEditor.img) {
+      if (userPicEditor.sourceType === "url" && !userPicEditor.dirty) {
+        return urlVal;
+      }
+      if (userPicEditor.sourceType === "saved-data" && !userPicEditor.dirty) {
+        return userPicEditor.originalUrl;
+      }
+      try {
+        return exportUserProfileDataUrl();
+      } catch (_e) {
+        return urlVal || userPicEditor.originalUrl || "";
+      }
+    }
+    if (userPicEditor.mode === "fallback") {
+      return urlVal;
+    }
+    return urlVal;
+  }
   async function saveUser(userData) {
     if (editingUser) {
       if (!checkPermissionAndShow("manage_users")) return;
@@ -3949,6 +4250,12 @@
         });
       }
       await fetchSections(["users", "logs"]);
+      if (currentUser && String(userData.username || "").trim().toLowerCase() === String(currentUser).trim().toLowerCase()) {
+        const headerImg = optEl("currentUserProfile");
+        if (headerImg) {
+          headerImg.src = sanitizeImageUrl(userData.profilePicture, DEFAULT_AVATAR_SM);
+        }
+      }
       showNotification(`${action}\u0E1C\u0E39\u0E49\u0E43\u0E0A\u0E49 ${userData.username} \u0E40\u0E23\u0E35\u0E22\u0E1A\u0E23\u0E49\u0E2D\u0E22\u0E41\u0E25\u0E49\u0E27`, "success");
       closeUserModal();
     } catch (err) {
@@ -3997,19 +4304,22 @@
     passwordInput.placeholder = "Leave blank to keep current password";
     confirmInput.placeholder = "Confirm new password";
     el("fullName").value = userData.fullName || "";
-    el("profilePicture").value = userData.profilePicture || "";
     syncUserRoleSelectOptions();
     el("newRole").value = userData.role;
-    const preview = el("profilePreview");
-    const previewImage = el("previewProfileImage");
-    if (userData.profilePicture) {
-      previewImage.src = sanitizeImageUrl(userData.profilePicture, "");
-      preview.style.display = "block";
-      previewImage.onerror = () => {
-        preview.style.display = "none";
-      };
-    } else {
-      preview.style.display = "none";
+    resetUserProfileEditor(true);
+    const existingPic = String(userData.profilePicture || "").trim();
+    const picInput = el("profilePicture");
+    if (existingPic) {
+      if (/^data:image\//i.test(existingPic)) {
+        picInput.value = "";
+        picInput.placeholder = "ใช้รูปที่อัปโหลดอยู่แล้ว — หรือวาง URL ใหม่เพื่อแทนที่";
+        const dropHint = optEl("profileDropHint");
+        if (dropHint) dropHint.textContent = "กำลังใช้รูปภาพที่อัปโหลดไว้ · ปรับขนาดหรืออัปโหลดใหม่ได้";
+        loadUserProfileIntoEditor(existingPic, "saved-data", /^data:image\/(png|webp|gif);/i.test(existingPic));
+      } else {
+        picInput.value = existingPic;
+        loadUserProfileIntoEditor(existingPic, "url", /\.png(\?|$)/i.test(existingPic));
+      }
     }
     const userLookupEl = optEl("userEnLookupStatus");
     if (userLookupEl) {
@@ -4033,7 +4343,7 @@
     confirmInput.required = true;
     passwordInput.placeholder = "Enter password";
     confirmInput.placeholder = "Confirm password";
-    el("profilePreview").style.display = "none";
+    resetUserProfileEditor(true);
     el("passwordMatch").style.display = "none";
     const userLookupEl = optEl("userEnLookupStatus");
     if (userLookupEl) {
@@ -4046,7 +4356,7 @@
   }
   function closeUserModal() {
     el("userModal").classList.remove("active");
-    el("profilePreview").style.display = "none";
+    resetUserProfileEditor(true);
     el("passwordMatch").style.display = "none";
     const userLookupEl = optEl("userEnLookupStatus");
     if (userLookupEl) {
@@ -7018,7 +7328,7 @@
           username: el("newUsername").value.trim(),
           password,
           fullName: el("fullName").value.trim(),
-          profilePicture: el("profilePicture").value.trim(),
+          profilePicture: getFinalUserProfilePictureValue(),
           role: el("newRole").value
         });
       } finally {
@@ -7292,19 +7602,150 @@
     });
     el("profilePicture").addEventListener("input", function() {
       const url = this.value.trim();
-      const preview = el("profilePreview");
-      const previewImage = el("previewProfileImage");
       const safeUrl = sanitizeImageUrl(url, "");
       if (safeUrl) {
-        previewImage.src = safeUrl;
-        preview.style.display = "block";
-        previewImage.onerror = () => {
-          preview.style.display = "none";
-        };
+        const dropHint = optEl("profileDropHint");
+        if (dropHint) dropHint.textContent = "ลากไฟล์มาวางได้ · รองรับ PNG, JPG, GIF, WebP";
+        loadUserProfileIntoEditor(safeUrl, /^data:image\//i.test(safeUrl) ? "upload" : "url");
       } else {
-        preview.style.display = "none";
+        resetUserProfileEditor(false);
       }
     });
+    const profileUploadBtn = optEl("profileUploadBtn");
+    const profileFileInput = optEl("profilePictureFile");
+    const profileDropzone = optEl("profileDropzone");
+    if (profileUploadBtn && profileFileInput) {
+      profileUploadBtn.addEventListener("click", () => {
+        profileFileInput.click();
+      });
+      profileFileInput.addEventListener("change", () => {
+        const file = profileFileInput.files && profileFileInput.files[0];
+        if (file) handleUserProfileFile(file);
+      });
+    }
+    if (profileDropzone) {
+      ["dragenter", "dragover"].forEach((evt) => {
+        profileDropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          profileDropzone.classList.add("is-dragover");
+        });
+      });
+      ["dragleave", "drop"].forEach((evt) => {
+        profileDropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          profileDropzone.classList.remove("is-dragover");
+        });
+      });
+      profileDropzone.addEventListener("drop", (e) => {
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (files && files[0]) handleUserProfileFile(files[0]);
+      });
+    }
+    const setProfileZoom = (nextZoom) => {
+      if (userPicEditor.mode !== "canvas" || !userPicEditor.img) return;
+      userPicEditor.zoom = Math.max(0.5, Math.min(3, nextZoom));
+      userPicEditor.dirty = true;
+      renderUserProfileCanvas(false);
+    };
+    const profileZoomRange = optEl("profileZoomRange");
+    if (profileZoomRange) {
+      profileZoomRange.addEventListener("input", () => {
+        const v = parseInt(profileZoomRange.value, 10);
+        if (!Number.isNaN(v)) setProfileZoom(v / 100);
+      });
+    }
+    const profileZoomOutBtn = optEl("profileZoomOutBtn");
+    if (profileZoomOutBtn) {
+      profileZoomOutBtn.addEventListener("click", () => setProfileZoom(userPicEditor.zoom - 0.1));
+    }
+    const profileZoomInBtn = optEl("profileZoomInBtn");
+    if (profileZoomInBtn) {
+      profileZoomInBtn.addEventListener("click", () => setProfileZoom(userPicEditor.zoom + 0.1));
+    }
+    const profileOutputSize = optEl("profileOutputSize");
+    if (profileOutputSize) {
+      profileOutputSize.addEventListener("change", () => {
+        const sz = parseInt(profileOutputSize.value, 10);
+        userPicEditor.outputSize = sz || 256;
+        userPicEditor.dirty = true;
+        updateUserProfileMetaLabel(true);
+      });
+    }
+    const profileRotateBtn = optEl("profileRotateBtn");
+    if (profileRotateBtn) {
+      profileRotateBtn.addEventListener("click", () => {
+        if (userPicEditor.mode !== "canvas" || !userPicEditor.img) return;
+        userPicEditor.rotation = (userPicEditor.rotation + 90) % 360;
+        userPicEditor.dirty = true;
+        renderUserProfileCanvas(true);
+      });
+    }
+    const profileResetBtn = optEl("profileResetBtn");
+    if (profileResetBtn) {
+      profileResetBtn.addEventListener("click", () => {
+        if (userPicEditor.mode !== "canvas" || !userPicEditor.img) return;
+        userPicEditor.zoom = 1;
+        userPicEditor.offsetX = 0;
+        userPicEditor.offsetY = 0;
+        userPicEditor.rotation = 0;
+        userPicEditor.dirty = true;
+        renderUserProfileCanvas(true);
+      });
+    }
+    const profileRemoveBtn = optEl("profileRemoveBtn");
+    if (profileRemoveBtn) {
+      profileRemoveBtn.addEventListener("click", () => {
+        resetUserProfileEditor(true);
+      });
+    }
+    const profileCropCanvas = optEl("profileCropCanvas");
+    if (profileCropCanvas) {
+      profileCropCanvas.addEventListener("pointerdown", (e) => {
+        if (userPicEditor.mode !== "canvas" || !userPicEditor.img) return;
+        userPicEditor.dragging = true;
+        userPicEditor.dragStartX = e.clientX;
+        userPicEditor.dragStartY = e.clientY;
+        userPicEditor.dragOriginX = userPicEditor.offsetX;
+        userPicEditor.dragOriginY = userPicEditor.offsetY;
+        profileCropCanvas.classList.add("is-dragging");
+        if (profileCropCanvas.setPointerCapture) {
+          try { profileCropCanvas.setPointerCapture(e.pointerId); } catch (_e) {}
+        }
+      });
+      profileCropCanvas.addEventListener("pointermove", (e) => {
+        if (!userPicEditor.dragging || userPicEditor.mode !== "canvas") return;
+        const rect = profileCropCanvas.getBoundingClientRect();
+        const factor = rect.width > 0 ? 256 / rect.width : 1;
+        userPicEditor.offsetX = userPicEditor.dragOriginX + (e.clientX - userPicEditor.dragStartX) * factor;
+        userPicEditor.offsetY = userPicEditor.dragOriginY + (e.clientY - userPicEditor.dragStartY) * factor;
+        userPicEditor.dirty = true;
+        renderUserProfileCanvas(false);
+      });
+      const stopProfileDrag = () => {
+        if (!userPicEditor.dragging) return;
+        userPicEditor.dragging = false;
+        profileCropCanvas.classList.remove("is-dragging");
+        updateUserProfileMetaLabel(true);
+      };
+      profileCropCanvas.addEventListener("pointerup", stopProfileDrag);
+      profileCropCanvas.addEventListener("pointercancel", stopProfileDrag);
+      profileCropCanvas.addEventListener("dblclick", () => {
+        if (userPicEditor.mode !== "canvas" || !userPicEditor.img) return;
+        userPicEditor.zoom = 1;
+        userPicEditor.offsetX = 0;
+        userPicEditor.offsetY = 0;
+        userPicEditor.dirty = true;
+        renderUserProfileCanvas(true);
+      });
+      profileCropCanvas.addEventListener("wheel", (e) => {
+        if (userPicEditor.mode !== "canvas" || !userPicEditor.img) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.08 : -0.08;
+        setProfileZoom(userPicEditor.zoom + delta);
+      }, { passive: false });
+    }
     const newUsernameInput = optEl("newUsername");
     if (newUsernameInput) {
       newUsernameInput.addEventListener("input", function() {
