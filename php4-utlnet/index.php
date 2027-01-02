@@ -16,7 +16,7 @@ $main_site_subtitle = $site_titles['mainSubtitle'];
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title><?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></title>
-    <meta name="description" content="Local-server employee certification and expiration tracking system (Certification System 2.0)." />
+    <meta name="description" content="Local-server employee certification and expiration tracking system (<?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?>)." />
     <link id="appFavicon" rel="icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" />
     <link id="appShortcutIcon" rel="shortcut icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" />
     <link rel="apple-touch-icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" />
@@ -12929,7 +12929,7 @@ $main_site_subtitle = $site_titles['mainSubtitle'];
                              onerror="this.src='data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iMjAiIGN5PSIyMCIgcj0iMjAiIGZpbGw9IiNGRkZGRkYiLz4KPHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4PSI4IiB5PSI4Ij4KPHBhdGggZD0iTTEyIDEyQzE0LjIwOTEgMTIgMTYgMTAuMjA5MSAxNiA4QzE2IDUuNzkwODYgMTQuMjA5MSA0IDEyIDRDOS43OTA4NiA0IDggNS43OTA4NiA4IDhDOCAxMC4yMDkxIDkuNzkwODYgMTIgMTIgMTJaIiBmaWxsPSIjOUI5QkEwIi8+CjxwYXRoIGQ9Ik0xMiAxNEM5LjMzIDEzLjk5IDcuMDEgMTUuNzQgNiAxOC4yNFYyMEgxOFYxOC4yNEMxNi45OSAxNS43NCAxNC42NyAxMy45OSAxMiAxNFoiIGZpbGw9IiM5QjlCQTAiLz4KPC9zdmc+Cjwvc3ZnPgo='">
                         <span id="currentUser" class="user-info"></span>
                     </div>
-                    <a id="userManualBtn" class="btn btn-manual" href="user_manual.php" target="_blank" rel="noopener" title="เปิดคู่มือการใช้งาน Certification System 2.0 สำหรับระดับ User">
+                    <a id="userManualBtn" class="btn btn-manual" href="user_manual.php" target="_blank" rel="noopener" title="เปิดคู่มือการใช้งาน <?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?> (ระดับ User &amp; Viewer)">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
                         <span>คู่มือใช้งาน</span>
                     </a>
@@ -13793,7 +13793,7 @@ $main_site_subtitle = $site_titles['mainSubtitle'];
                                     </div>
                                 </div>
                                 <div class="company-field">
-                                    <label for="companyCertifyTrigger">Certify (Certification System 2.0)</label>
+                                    <label for="companyCertifyTrigger">Certify (<span data-cs2-main-title="1"><?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></span>)</label>
                                     <div class="ce-multi" id="companyCertifyMulti">
                                         <div id="companyCertifyTrigger" class="ce-multi-trigger" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
                                             <span class="ce-multi-summary" id="companyCertifySummary"><span class="ce-multi-placeholder">All Certify Types</span></span>
@@ -13822,7 +13822,7 @@ $main_site_subtitle = $site_titles['mainSubtitle'];
                                 <label class="ce-recert-toggle" for="companyOnlyRecertify" id="companyOnlyRecertLabel">
                                     <input type="checkbox" id="companyOnlyRecertify" class="ce-recert-toggle-input">
                                     <span class="ce-recert-switch"><span class="ce-recert-knob"></span></span>
-                                    <span class="ce-recert-toggle-text">แสดงเฉพาะพนักงานที่มีรายชื่อในระบบ Certification System 2.0</span>
+                                    <span class="ce-recert-toggle-text">แสดงเฉพาะพนักงานที่มีรายชื่อในระบบ <span data-cs2-main-title="1"><?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></span></span>
                                     <span class="ce-recert-count-badge" id="companyRecertCountBadge">0 คน</span>
                                 </label>
                                 <span class="ce-recert-toggle-hint">ดึงข้อมูล Certify / Expire Date / Days Left อัตโนมัติและกรองจากฐานข้อมูลทั้งหมด</span>
@@ -14517,7 +14517,7 @@ $main_site_subtitle = $site_titles['mainSubtitle'];
                             <tr><th>Working</th><td id="ceModalTenure">-</td></tr>
                             <tr><th>Age (อายุ)</th><td id="ceModalAge">-</td></tr>
                             <tr><th>Dept</th><td id="ceModalDept">-</td></tr>
-                            <tr class="ce-cert-section-row"><th colspan="2">🛡️ ข้อมูลจากระบบ Certification System 2.0</th></tr>
+                            <tr class="ce-cert-section-row"><th colspan="2">🛡️ ข้อมูลจากระบบ <span data-cs2-main-title="1"><?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></span></th></tr>
                             <tr><th>Certify</th><td id="ceModalCertify">-</td></tr>
                             <tr><th>Expire Date</th><td id="ceModalExpireDate">-</td></tr>
                             <tr><th>Days Left</th><td id="ceModalDaysLeft">-</td></tr>

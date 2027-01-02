@@ -2469,9 +2469,11 @@ if ($action === 'exam_submit_completed' && $method === 'POST') {
     if (!api_is_valid_exam_block_id($cycle)) {
         api_send_error(400, 'Bad Request', 'รหัสบล็อค/รอบการสอบไม่ถูกต้อง');
     }
+    $site_titles_meta = cs2_load_site_titles(dirname(__FILE__));
+    $api_site_title = $site_titles_meta['mainTitle'];
     $norm_en = api_norm_exam_en($en);
     if ($norm_en === '') {
-        api_send_error(400, 'Bad Request', 'ไม่พบรหัสพนักงาน (EN) สำหรับส่งผลสอบไปที่ Certification System 2.0');
+        api_send_error(400, 'Bad Request', 'ไม่พบรหัสพนักงาน (EN) สำหรับส่งผลสอบไปที่ ' . $api_site_title);
     }
     $raw_courses = isset($body['courses']) && is_array($body['courses']) ? $body['courses'] : array();
     $snap_courses = api_sanitize_exam_snapshot_courses($raw_courses);
@@ -2494,7 +2496,7 @@ if ($action === 'exam_submit_completed' && $method === 'POST') {
         }
     }
     if ($passed !== $total || $failed !== 0 || $not_taken !== 0) {
-        api_send_error(400, 'Bad Request', 'ต้องสอบผ่านครบ 100% ทุกรายวิชาก่อนอัปเดตไปที่ Certification System 2.0');
+        api_send_error(400, 'Bad Request', 'ต้องสอบผ่านครบ 100% ทุกรายวิชาก่อนอัปเดตไปที่ ' . $api_site_title);
     }
 
     $plans = api_load_exam_plans();
@@ -2504,7 +2506,7 @@ if ($action === 'exam_submit_completed' && $method === 'POST') {
 
     $emp_certs = api_get_employee_cert_records($db, $norm_en);
     if (count($emp_certs) === 0) {
-        api_send_error(404, 'Not Found', 'ไม่พบข้อมูลพนักงานรหัส ' . $norm_en . ' ในระบบ Certification System 2.0');
+        api_send_error(404, 'Not Found', 'ไม่พบข้อมูลพนักงานรหัส ' . $norm_en . ' ในระบบ ' . $api_site_title);
     }
     $matched_emp_count = 0;
     for ($ei = 0; $ei < count($emp_certs); $ei++) {
@@ -2513,7 +2515,7 @@ if ($action === 'exam_submit_completed' && $method === 'POST') {
         }
     }
     if ($matched_emp_count === 0) {
-        api_send_error(404, 'Not Found', 'ไม่พบรายการ Certify ' . $cert_code . ' ของพนักงานรหัส ' . $norm_en . ' ในระบบ Certification System 2.0');
+        api_send_error(404, 'Not Found', 'ไม่พบรายการ Certify ' . $cert_code . ' ของพนักงานรหัส ' . $norm_en . ' ในระบบ ' . $api_site_title);
     }
 
     $emp_key = api_norm_exam_emp_key($norm_en, $uid);
@@ -2654,15 +2656,17 @@ if ($action === 'exam_sync_current' && $method === 'POST') {
     if (!api_is_valid_exam_block_id($cycle)) {
         api_send_error(400, 'Bad Request', 'รหัสบล็อค/รอบการสอบไม่ถูกต้อง');
     }
+    $site_titles_meta = cs2_load_site_titles(dirname(__FILE__));
+    $api_site_title = $site_titles_meta['mainTitle'];
     $norm_en = api_norm_exam_en($en);
     if ($norm_en === '') {
-        api_send_error(400, 'Bad Request', 'ไม่พบรหัสพนักงาน (EN) สำหรับอัปเดตข้อมูลไปที่ Certification System 2.0');
+        api_send_error(400, 'Bad Request', 'ไม่พบรหัสพนักงาน (EN) สำหรับอัปเดตข้อมูลไปที่ ' . $api_site_title);
     }
     $raw_courses = isset($body['courses']) && is_array($body['courses']) ? $body['courses'] : array();
     $snap_courses = api_sanitize_exam_snapshot_courses($raw_courses);
     $total = count($snap_courses);
     if ($total === 0) {
-        api_send_error(400, 'Bad Request', 'ยังไม่มีรายวิชาในบล็อคนี้สำหรับอัปเดตไปที่ Certification System 2.0');
+        api_send_error(400, 'Bad Request', 'ยังไม่มีรายวิชาในบล็อคนี้สำหรับอัปเดตไปที่ ' . $api_site_title);
     }
     $passed = 0;
     $failed = 0;
@@ -2685,7 +2689,7 @@ if ($action === 'exam_sync_current' && $method === 'POST') {
 
     $emp_certs = api_get_employee_cert_records($db, $norm_en);
     if (count($emp_certs) === 0) {
-        api_send_error(404, 'Not Found', 'ไม่พบข้อมูลพนักงานรหัส ' . $norm_en . ' ในระบบ Certification System 2.0');
+        api_send_error(404, 'Not Found', 'ไม่พบข้อมูลพนักงานรหัส ' . $norm_en . ' ในระบบ ' . $api_site_title);
     }
     $matched_emp_count = 0;
     for ($ei = 0; $ei < count($emp_certs); $ei++) {
@@ -2694,7 +2698,7 @@ if ($action === 'exam_sync_current' && $method === 'POST') {
         }
     }
     if ($matched_emp_count === 0) {
-        api_send_error(404, 'Not Found', 'ไม่พบรายการ Certify ' . $cert_code . ' ของพนักงานรหัส ' . $norm_en . ' ในระบบ Certification System 2.0');
+        api_send_error(404, 'Not Found', 'ไม่พบรายการ Certify ' . $cert_code . ' ของพนักงานรหัส ' . $norm_en . ' ในระบบ ' . $api_site_title);
     }
 
     $emp_key = api_norm_exam_emp_key($norm_en, $uid);
@@ -2796,8 +2800,8 @@ if ($action === 'exam_sync_current' && $method === 'POST') {
         'notTaken' => $not_taken
     );
     $sync_note = $is_complete
-        ? ('อัปเดตข้อมูลผลการสอบปัจจุบัน (ผ่านครบ ' . $passed . '/' . $total . ' วิชา) ไปที่ Certification System 2.0')
-        : ('อัปเดตข้อมูลผลการสอบปัจจุบัน (' . $passed . '/' . $total . ' วิชา · ไม่ผ่าน ' . $failed . ' · ยังไม่สอบ ' . $not_taken . ') ไปที่ Certification System 2.0');
+        ? ('อัปเดตข้อมูลผลการสอบปัจจุบัน (ผ่านครบ ' . $passed . '/' . $total . ' วิชา) ไปที่ ' . $api_site_title)
+        : ('อัปเดตข้อมูลผลการสอบปัจจุบัน (' . $passed . '/' . $total . ' วิชา · ไม่ผ่าน ' . $failed . ' · ยังไม่สอบ ' . $not_taken . ') ไปที่ ' . $api_site_title);
 
     $same_day_idx = -1;
     for ($hi = 0; $hi < $h_count; $hi++) {

@@ -3,6 +3,9 @@ header('Content-Type: text/html; charset=UTF-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-cache, no-store, must-revalidate');
 header('Pragma: no-cache');
+require_once dirname(dirname(__FILE__)) . '/site_titles_helper.php';
+$site_titles = cs2_load_site_titles(dirname(dirname(__FILE__)));
+$main_site_title = $site_titles['mainTitle'];
 $default_logo_url = 'https://i.pinimg.com/1200x/aa/0f/2b/aa0f2bd873a441d87e92e4c408031307.jpg';
 $logo_file_path = dirname(__FILE__) . '/../data/logo.php';
 $logo_url = file_exists($logo_file_path) ? ('../api.php?action=logo&v=' . @filemtime($logo_file_path)) : $default_logo_url;
@@ -12,7 +15,7 @@ $logo_url = file_exists($logo_file_path) ? ('../api.php?action=logo&v=' . @filem
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Expiring Certifications Check - Certification System 2.0</title>
+    <title>Expiring Certifications Check - <?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></title>
     <meta name="description" content="Read-only employee certification expiration check page (no login required)." />
     <link id="appFavicon" rel="icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" />
     <link id="appShortcutIcon" rel="shortcut icon" href="<?php echo htmlspecialchars($logo_url, ENT_QUOTES); ?>" />
@@ -714,7 +717,7 @@ $logo_url = file_exists($logo_file_path) ? ('../api.php?action=logo&v=' . @filem
                  alt="Logo"
                  style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; box-shadow: 0 4px 6px rgba(0,0,0,0.2);">
             <div>
-                <h1>Certification System 2.0</h1>
+                <h1><?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></h1>
                 <div class="header-subtitle">Employee Expiration Check (ดูข้อมูลอย่างเดียว)</div>
             </div>
         </div>

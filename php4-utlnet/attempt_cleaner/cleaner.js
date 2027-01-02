@@ -340,7 +340,7 @@
       if (viewerNotice) viewerNotice.style.display = state.canEdit ? 'none' : 'flex';
     } else {
       if (authBtn) {
-        authBtn.textContent = 'เข้าสู่ระบบ CS2';
+        authBtn.textContent = 'เข้าสู่ระบบหลัก';
         authBtn.className = 'btn sm primary';
       }
       if (roleBadge) {
@@ -478,7 +478,8 @@
       }
       if (hintEl && !cachedCe) {
         hintEl.className = 'field-hint is-warn';
-        hintEl.textContent = 'ยังไม่ได้เข้าสู่ระบบ CS2 — กรอกตัวอักษรชื่อ/สกุลในขั้นตอนที่ 3 หรือกดเข้าสู่ระบบด้านบน';
+        const siteName = (document.querySelector('[data-cs2-main-title]') && document.querySelector('[data-cs2-main-title]').textContent.trim()) || 'Certification v3.0 Ultra';
+        hintEl.textContent = 'ยังไม่ได้เข้าสู่ระบบ ' + siteName + ' — กรอกตัวอักษรชื่อ/สกุลในขั้นตอนที่ 3 หรือกดเข้าสู่ระบบด้านบน';
       }
       renderEmployeeStripOnly();
       syncQuizReportLink();
@@ -677,7 +678,7 @@
         emptyEl.textContent = state.ctx.en
           ? (getAuthToken()
             ? 'ไม่พบรายละเอียดเพิ่มเติมในฐานข้อมูล Current Employee สำหรับ EN ' + state.ctx.en
-            : 'เข้าสู่ระบบ Certification System 2.0 ด้านบนเพื่อแสดงรายละเอียดพนักงาน (แผนก ตำแหน่ง หัวหน้างาน อายุงาน)')
+            : 'เข้าสู่ระบบ ' + ((document.querySelector('[data-cs2-main-title]') && document.querySelector('[data-cs2-main-title]').textContent.trim()) || 'Certification v3.0 Ultra') + ' ด้านบนเพื่อแสดงรายละเอียดพนักงาน (แผนก ตำแหน่ง หัวหน้างาน อายุงาน)')
           : 'กรอกรหัสพนักงาน (EN) ด้านล่างเพื่อดึงรูปถ่าย แผนก ตำแหน่ง หัวหน้างาน อายุงาน และสถานะใบรับรองอัตโนมัติ';
       }
     }
@@ -1017,7 +1018,8 @@
           state.currentUser = null;
           state.canEdit = false;
           applyAuthUi();
-          showStatus('ออกจากระบบ Certification System 2.0 แล้ว', 'info');
+          const siteName = (document.querySelector('[data-cs2-main-title]') && document.querySelector('[data-cs2-main-title]').textContent.trim()) || 'Certification v3.0 Ultra';
+          showStatus('ออกจากระบบ ' + siteName + ' แล้ว', 'info');
         } else {
           openAuthModal();
         }
@@ -1040,7 +1042,8 @@
           el('authPassInput').value = '';
           closeAuthModal();
           await loadCurrentUser();
-          showStatus('เข้าสู่ระบบ Certification System 2.0 เรียบร้อยแล้ว', 'ok');
+          const siteName = (document.querySelector('[data-cs2-main-title]') && document.querySelector('[data-cs2-main-title]').textContent.trim()) || 'Certification v3.0 Ultra';
+          showStatus('เข้าสู่ระบบ ' + siteName + ' เรียบร้อยแล้ว', 'ok');
         } else {
           throw new Error('ไม่ได้รับ Token จากระบบ');
         }

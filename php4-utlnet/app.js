@@ -445,6 +445,17 @@
     if (resignedBtn) {
       resignedBtn.style.display = canSeeCompanyResigned ? "" : "none";
     }
+    const manualBtn = optEl("userManualBtn");
+    if (manualBtn) {
+      const manualRole = currentUserRole === "viewer" ? "viewer" : "user";
+      manualBtn.setAttribute("href", "user_manual.php?role=" + manualRole);
+      manualBtn.setAttribute(
+        "title",
+        manualRole === "viewer"
+          ? "เปิดคู่มือการใช้งานสำหรับระดับ Viewer (ผู้ดูข้อมูล)"
+          : "เปิดคู่มือการใช้งานสำหรับระดับ User & Viewer"
+      );
+    }
     window.requestAnimationFrame(() => updateNavTabIndicator(true));
   }
   function renderMenuPermRow(m) {
@@ -900,7 +911,7 @@
       activeModalToken = token || authToken || "";
       var welcomeEl = optEl("ny2027WelcomeUser");
       if (welcomeEl) {
-        var displayName = (userData && userData.fullName) ? userData.fullName : (username || "Certification System 2.0");
+        var displayName = (userData && userData.fullName) ? userData.fullName : (username || DEFAULT_SITE_TITLES.mainTitle);
         welcomeEl.textContent = "\u0E22\u0E34\u0E19\u0E14\u0E35\u0E15\u0E49\u0E2D\u0E19\u0E23\u0E31\u0E1A " + displayName;
       }
       modal.classList.add("open");
@@ -5036,6 +5047,9 @@
     if (headerTitleEl) renderStyledPortalHeaderTitle(headerTitleEl, t.mainTitle);
     const headerSubEl = optEl("headerAppSubtitle");
     if (headerSubEl) headerSubEl.textContent = t.mainSubtitle;
+    document.querySelectorAll('[data-cs2-main-title="1"]').forEach((node) => {
+      node.textContent = t.mainTitle;
+    });
     const modal = optEl("siteTitlesModal");
     if (modal) {
       modal.setAttribute("data-main-title", t.mainTitle);
@@ -9147,7 +9161,8 @@
       } else if (certInfo.certify) {
         certEl.innerHTML = `<span class="company-certify-badge ${escapeHtml(getRecertifyClass(certInfo.certify))}">${escapeHtml(certInfo.certify)}</span>`;
       } else {
-        certEl.innerHTML = '<span class="ce-muted-cell">ยังไม่มีข้อมูลในระบบ Certification System 2.0</span>';
+        const curMainTitle = readCurrentSiteTitlesFromDom().mainTitle;
+        certEl.innerHTML = `<span class="ce-muted-cell">ยังไม่มีข้อมูลในระบบ ${escapeHtml(curMainTitle)}</span>`;
       }
     }
     if (expEl) {
@@ -9224,7 +9239,8 @@
     const tbody = optEl("ceCertListBody");
     if (tbody) {
       if (certInfo.certRecords.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" style="padding:1.25rem;color:#94a3b8;">ไม่พบรายการ Certify ในระบบ Certification System 2.0</td></tr>';
+        const curMainTitle = readCurrentSiteTitlesFromDom().mainTitle;
+        tbody.innerHTML = `<tr><td colspan="7" style="padding:1.25rem;color:#94a3b8;">ไม่พบรายการ Certify ในระบบ ${escapeHtml(curMainTitle)}</td></tr>`;
       } else {
         tbody.innerHTML = certInfo.certRecords.map((r, idx) => {
           const st = r.status || (r.daysLeft !== null && r.daysLeft !== void 0 ? getStatus(r.daysLeft) : "");

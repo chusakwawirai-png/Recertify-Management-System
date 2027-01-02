@@ -2268,8 +2268,8 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
         <button class="btn" data-status="not_taken" type="button" id="stWait">ยังไม่สอบ (0)</button>
       </div>
       <div class="toolbar-group toolbar-right">
-        <button id="syncCs2Btn" class="btn btn-cs2-sync viewer-hidden" type="button" style="display:none;" title="อัปเดตข้อมูลผลการสอบปัจจุบันของพนักงานไปที่ Certification System 2.0 (กรณีเพิ่มข้อสอบหรือยังสอบไม่เสร็จ)">↻ อัปเดตข้อมูลไป CS2</button>
-        <button id="submitCs2Btn" class="btn btn-cs2-send" type="button" style="display:none;">✓ อัปเดตการสอบเสร็จสิ้น → Certification System 2.0</button>
+        <button id="syncCs2Btn" class="btn btn-cs2-sync viewer-hidden" type="button" style="display:none;" title="อัปเดตข้อมูลผลการสอบปัจจุบันของพนักงานไปที่ <?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?> (กรณีเพิ่มข้อสอบหรือยังสอบไม่เสร็จ)">↻ อัปเดตข้อมูลไประบบหลัก</button>
+        <button id="submitCs2Btn" class="btn btn-cs2-send" type="button" style="display:none;">✓ อัปเดตการสอบเสร็จสิ้น → <span data-cs2-main-title="1"><?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></span></button>
         <div id="exportActionsGroup" class="toolbar-group viewer-hidden">
           <button id="csvBtn" class="btn" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -2451,12 +2451,12 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
     <div class="modal-head">
       <div>
         <div class="modal-title">จัดการบล็อค / รอบ Certify</div>
-        <div class="c-muted">เชื่อมโยงกับ Certify ในระบบ Certification System 2.0 · เพิ่ม ซ่อน หรือลบบล็อคที่ไม่ได้ใช้งาน</div>
+        <div class="c-muted">เชื่อมโยงกับ Certify ในระบบ <span data-cs2-main-title="1"><?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></span> · เพิ่ม ซ่อน หรือลบบล็อคที่ไม่ได้ใช้งาน</div>
       </div>
       <button id="blocksClose" class="btn" type="button">ปิด</button>
     </div>
     <div class="bm-section">
-      <div class="bm-section-title">เพิ่ม Certify จากระบบ Certification System 2.0</div>
+      <div class="bm-section-title">เพิ่ม Certify จากระบบ <span data-cs2-main-title="1"><?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></span></div>
       <div id="bmCertChips" class="bm-chips"></div>
     </div>
     <div class="bm-section">
@@ -2518,6 +2518,7 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
 
   const MOODLE_BASE = 'http://th1srelearning/moodle';
   const PASSING_SCORE = 100;
+  let MAIN_SITE_TITLE = '<?php echo str_replace(array("\\", "'", "\r", "\n", "</"), array("\\\\", "\\'", "", "", "<\\/"), (string)$main_site_title); ?>';
   const SERVER_GET = {};
 
   const K_CAT = 'utl_course_categories_v1';
@@ -3442,7 +3443,7 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
     grid.style.display = 'none';
     if (state.companyEmpStatus === 'auth_required') {
       noteEl.style.display = '';
-      noteEl.textContent = 'เข้าสู่ระบบในหน้าหลัก (Certification System 2.0) เพื่อแสดงรายละเอียดจาก Current Employee';
+      noteEl.textContent = 'เข้าสู่ระบบในหน้าหลัก (' + MAIN_SITE_TITLE + ') เพื่อแสดงรายละเอียดจาก Current Employee';
     } else if (state.companyEmpStatus === 'not_found') {
       noteEl.style.display = '';
       noteEl.textContent = 'ไม่พบข้อมูลรหัสพนักงาน EN นี้ในฐานข้อมูล Current Employee';
@@ -3714,7 +3715,7 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
         certLinkEl.style.display = '';
         if (rec) {
           const stCls = rec.status === 'Expired' ? 'st-bad' : (rec.status === 'Expiring Soon' ? 'st-warn' : 'st-ok');
-          const parts = ['Certification System 2.0: ' + (rec.status || 'Active')];
+          const parts = [MAIN_SITE_TITLE + ': ' + (rec.status || 'Active')];
           if (rec.expireDate) parts.push('หมดอายุ ' + rec.expireDate);
           if (rec.daysLeft != null) parts.push(rec.daysLeft < 0 ? ('เกินกำหนด ' + Math.abs(rec.daysLeft) + ' วัน') : ('เหลือ ' + rec.daysLeft + ' วัน'));
           if (rec.site || rec.line) parts.push([rec.site, rec.line].filter(Boolean).join(' / '));
@@ -3722,10 +3723,10 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
           certLinkEl.textContent = parts.join(' · ');
         } else if (state.companyEmp) {
           certLinkEl.className = 'cycle-cert-link';
-          certLinkEl.textContent = 'Certification System 2.0: พนักงานคนนี้ยังไม่มีรายการ Certify ' + activeBlock.certifyCode;
+          certLinkEl.textContent = MAIN_SITE_TITLE + ': พนักงานคนนี้ยังไม่มีรายการ Certify ' + activeBlock.certifyCode;
         } else {
           certLinkEl.className = 'cycle-cert-link';
-          certLinkEl.textContent = 'เชื่อมโยงกับ Certify "' + activeBlock.certifyCode + '" ในระบบ Certification System 2.0';
+          certLinkEl.textContent = 'เชื่อมโยงกับ Certify "' + activeBlock.certifyCode + '" ในระบบ ' + MAIN_SITE_TITLE;
         }
       } else {
         certLinkEl.style.display = 'none';
@@ -3815,23 +3816,23 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
         if (state.cs2SyncBusy) {
           syncCs2Btn.disabled = true;
           syncCs2Btn.className = 'btn btn-cs2-sync viewer-hidden';
-          syncCs2Btn.textContent = 'กำลังอัปเดตไป CS2...';
+          syncCs2Btn.textContent = 'กำลังอัปเดตไประบบหลัก...';
           syncCs2Btn.title = '';
         } else if (sTotal === 0) {
           syncCs2Btn.disabled = true;
           syncCs2Btn.className = 'btn btn-cs2-pending viewer-hidden';
-          syncCs2Btn.textContent = '↻ อัปเดตข้อมูลไป CS2';
-          syncCs2Btn.title = 'ยังไม่มีรายวิชาในบล็อคนี้สำหรับอัปเดตไปที่ Certification System 2.0';
+          syncCs2Btn.textContent = '↻ อัปเดตข้อมูลไประบบหลัก';
+          syncCs2Btn.title = 'ยังไม่มีรายวิชาในบล็อคนี้สำหรับอัปเดตไปที่ ' + MAIN_SITE_TITLE;
         } else if (alreadySynced) {
           syncCs2Btn.disabled = false;
           syncCs2Btn.className = 'btn btn-cs2-synced viewer-hidden';
-          syncCs2Btn.textContent = '✓ อัปเดตข้อมูลไป CS2 แล้ว (' + sPass + '/' + sTotal + ')';
-          syncCs2Btn.title = 'อัปเดตข้อมูลผลการสอบปัจจุบันของพนักงานไปที่ Certification System 2.0 แล้ว (คลิกเพื่ออัปเดตซ้ำได้)';
+          syncCs2Btn.textContent = '✓ อัปเดตข้อมูลแล้ว (' + sPass + '/' + sTotal + ')';
+          syncCs2Btn.title = 'อัปเดตข้อมูลผลการสอบปัจจุบันของพนักงานไปที่ ' + MAIN_SITE_TITLE + ' แล้ว (คลิกเพื่ออัปเดตซ้ำได้)';
         } else {
           syncCs2Btn.disabled = false;
           syncCs2Btn.className = 'btn btn-cs2-sync viewer-hidden';
-          syncCs2Btn.textContent = '↻ อัปเดตข้อมูลไป CS2 (' + sPass + '/' + sTotal + ')';
-          syncCs2Btn.title = 'อัปเดตข้อมูลผลการสอบปัจจุบันของพนักงาน (' + sPass + '/' + sTotal + ') ไปที่ Certification System 2.0 (กรณีเพิ่มข้อสอบหรือยังสอบไม่เสร็จ)';
+          syncCs2Btn.textContent = '↻ อัปเดตข้อมูลไประบบหลัก (' + sPass + '/' + sTotal + ')';
+          syncCs2Btn.title = 'อัปเดตข้อมูลผลการสอบปัจจุบันของพนักงาน (' + sPass + '/' + sTotal + ') ไปที่ ' + MAIN_SITE_TITLE + ' (กรณีเพิ่มข้อสอบหรือยังสอบไม่เสร็จ)';
         }
       } else {
         syncCs2Btn.style.display = 'none';
@@ -3853,17 +3854,17 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
         if (state.cs2SubmitBusy) {
           submitCs2Btn.disabled = true;
           submitCs2Btn.className = 'btn btn-cs2-send';
-          submitCs2Btn.textContent = 'กำลังส่งผลสอบไป Certification System 2.0...';
+          submitCs2Btn.textContent = 'กำลังส่งผลสอบไป ' + MAIN_SITE_TITLE + '...';
           submitCs2Btn.title = '';
         } else if (allPassed) {
           submitCs2Btn.disabled = false;
           if (alreadySent) {
             submitCs2Btn.className = 'btn btn-cs2-sent';
-            submitCs2Btn.textContent = '✓ ส่งผลสอบไป Certification System 2.0 แล้ว';
+            submitCs2Btn.textContent = '✓ ส่งผลสอบไป ' + MAIN_SITE_TITLE + ' แล้ว';
             submitCs2Btn.title = 'ส่งผลสอบครบ 100% ไปยังหน้า "พนักงานที่สอบผ่านครบ · รออัปเดตวันหมดอายุ" แล้ว (คลิกเพื่อส่งซ้ำได้)';
           } else {
             submitCs2Btn.className = 'btn btn-cs2-send';
-            submitCs2Btn.textContent = '✓ อัปเดตการสอบเสร็จสิ้น → Certification System 2.0';
+            submitCs2Btn.textContent = '✓ อัปเดตการสอบเสร็จสิ้น → ' + MAIN_SITE_TITLE;
             submitCs2Btn.title = 'ส่งผลสอบ ' + activeBlock.label + ' (' + sPass + '/' + sTotal + ') ไปโชว์ในหน้า "พนักงานที่สอบผ่านครบ · รออัปเดตวันหมดอายุ"';
           }
         } else {
@@ -3872,7 +3873,7 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
           submitCs2Btn.textContent = sTotal === 0
             ? 'ยังไม่มีรายวิชาในบล็อคนี้'
             : ('อัปเดตการสอบเสร็จสิ้น (' + sPass + '/' + sTotal + ')');
-          submitCs2Btn.title = 'ต้องสอบผ่านครบ 100% ทุกรายวิชาใน ' + activeBlock.label + ' ก่อนจึงจะอัปเดตไปที่ Certification System 2.0 ได้';
+          submitCs2Btn.title = 'ต้องสอบผ่านครบ 100% ทุกรายวิชาใน ' + activeBlock.label + ' ก่อนจึงจะอัปเดตไปที่ ' + MAIN_SITE_TITLE + ' ได้';
         }
       } else {
         submitCs2Btn.style.display = 'none';
@@ -4135,7 +4136,7 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
     );
     const availableCerts = allSystemCertifyTypes().filter((t) => !existingCertCodes.has(String(t).toUpperCase()));
     if (availableCerts.length === 0) {
-      chipEl.innerHTML = '<span class="c-muted">เพิ่ม Certify จากระบบ Certification System 2.0 ครบทั้งหมดแล้ว</span>';
+      chipEl.innerHTML = '<span class="c-muted">เพิ่ม Certify จากระบบ ' + esc(MAIN_SITE_TITLE) + ' ครบทั้งหมดแล้ว</span>';
     } else {
       chipEl.innerHTML = availableCerts.map((t) =>
         '<button class="btn btn-sm" data-bm-add-cert="' + esc(t) + '" type="button"><span class="cert-dot d-' + blockTone(t) + '"></span>+ ' + esc(t) + '</button>'
@@ -4418,7 +4419,7 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
     }
     const id = empIdentity();
     if (!id.en) {
-      showToast('ไม่พบรหัสพนักงาน (EN) สำหรับส่งผลสอบไปที่ Certification System 2.0');
+      showToast('ไม่พบรหัสพนักงาน (EN) สำหรับส่งผลสอบไปที่ ' + MAIN_SITE_TITLE);
       return;
     }
     const set = blockCourseSet(activeBlock.id);
@@ -4426,7 +4427,7 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
     const total = snapRows.length;
     const passed = snapRows.filter((r) => r.status === 'passed').length;
     if (total === 0 || passed !== total) {
-      showToast('ต้องสอบผ่านครบ 100% ทุกรายวิชาก่อนอัปเดตไปที่ Certification System 2.0 (' + passed + '/' + total + ')');
+      showToast('ต้องสอบผ่านครบ 100% ทุกรายวิชาก่อนอัปเดตไปที่ ' + MAIN_SITE_TITLE + ' (' + passed + '/' + total + ')');
       return;
     }
     const sig = computeAutoHistorySignature(activeBlock.id, snapRows);
@@ -4457,7 +4458,7 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
       });
       if (data && data.plan) state.plan = data.plan;
       state.cs2SubmittedSigs[id.en + '|' + activeBlock.id + '|' + sig] = true;
-      showToast('อัปเดตการสอบเสร็จสิ้น (' + blockLabel(activeBlock.id) + ') ไปที่ Certification System 2.0 เรียบร้อยแล้ว');
+      showToast('อัปเดตการสอบเสร็จสิ้น (' + blockLabel(activeBlock.id) + ') ไปที่ ' + MAIN_SITE_TITLE + ' เรียบร้อยแล้ว');
     } catch (err) {
       showToast('ส่งผลสอบไม่สำเร็จ: ' + (err && err.message ? err.message : 'Error'));
     } finally {
@@ -4469,7 +4470,7 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
   async function syncCurrentToCs2() {
     if (state.cs2SyncBusy) return;
     if (!state.canEdit) {
-      showToast('เฉพาะผู้ใช้ระดับ Admin, Editor หรือ User ที่อัปเดตข้อมูลไป Certification System 2.0 ได้');
+      showToast('เฉพาะผู้ใช้ระดับ Admin, Editor หรือ User ที่อัปเดตข้อมูลไป ' + MAIN_SITE_TITLE + ' ได้');
       return;
     }
     const activeBlock = state.catFilter === 'all' ? null : blockById(state.catFilter);
@@ -4479,14 +4480,14 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
     }
     const id = empIdentity();
     if (!id.en) {
-      showToast('ไม่พบรหัสพนักงาน (EN) สำหรับอัปเดตข้อมูลไปที่ Certification System 2.0');
+      showToast('ไม่พบรหัสพนักงาน (EN) สำหรับอัปเดตข้อมูลไปที่ ' + MAIN_SITE_TITLE);
       return;
     }
     const set = blockCourseSet(activeBlock.id);
     const snapRows = state.rows.filter((r) => set.has(r.code));
     const total = snapRows.length;
     if (total === 0) {
-      showToast('ยังไม่มีรายวิชาในบล็อคนี้สำหรับอัปเดตไปที่ Certification System 2.0');
+      showToast('ยังไม่มีรายวิชาในบล็อคนี้สำหรับอัปเดตไปที่ ' + MAIN_SITE_TITLE);
       return;
     }
     const passed = snapRows.filter((r) => r.status === 'passed').length;
@@ -4524,7 +4525,7 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
       const extraNote = (data && data.pendingCleared)
         ? ' · นำออกจากรายการรออัปเดตวันหมดอายุแล้ว'
         : '';
-      showToast('อัปเดตข้อมูลปัจจุบัน (' + blockLabel(activeBlock.id) + ' · ' + passed + '/' + total + ') ไปที่ Certification System 2.0 เรียบร้อยแล้ว' + extraNote);
+      showToast('อัปเดตข้อมูลปัจจุบัน (' + blockLabel(activeBlock.id) + ' · ' + passed + '/' + total + ') ไปที่ ' + MAIN_SITE_TITLE + ' เรียบร้อยแล้ว' + extraNote);
     } catch (err) {
       showToast('อัปเดตข้อมูลไม่สำเร็จ: ' + (err && err.message ? err.message : 'Error'));
     } finally {
@@ -5516,12 +5517,15 @@ html.exam-motion-off .hero-wrap::before { display: none !important; }
                 topRowEl.appendChild(nSpan);
               }
             }
+            MAIN_SITE_TITLE = nextMainTitle;
+            document.querySelectorAll('[data-cs2-main-title="1"]').forEach((node) => { node.textContent = nextMainTitle; });
             const loginBrandEl = document.getElementById('examLoginBrandName');
             if (loginBrandEl) loginBrandEl.textContent = nextMainTitle;
             const homeLink = document.getElementById('examBrandHomeLink');
             if (homeLink) homeLink.title = 'ไปที่หน้า Expiring Certifications (' + nextMainTitle + ')';
             const logoImg = document.getElementById('brandLogoImg');
             if (logoImg) logoImg.alt = nextMainTitle;
+            render();
           }
         }
       } catch (e) {}

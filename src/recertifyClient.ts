@@ -7742,7 +7742,7 @@ function openCompanyEmpModal(
     } else if (certInfo.certify) {
       certEl.innerHTML = `<span class="company-certify-badge ${escapeHtml(getRecertifyClass(certInfo.certify))}">${escapeHtml(certInfo.certify)}</span>`;
     } else {
-      certEl.innerHTML = '<span class="ce-muted-cell">ยังไม่มีข้อมูลในระบบ Certification System 2.0</span>';
+      certEl.innerHTML = '<span class="ce-muted-cell">ยังไม่มีข้อมูลในระบบ Certification v3.0 Ultra</span>';
     }
   }
   if (expEl) {
@@ -7825,7 +7825,7 @@ function openCeCertListModal(emp: CompanyEmployeeRecord, certInfoInput?: Resolve
   if (tbody) {
     if (certInfo.certRecords.length === 0) {
       tbody.innerHTML =
-        '<tr><td colspan="7" style="padding:1.25rem;color:#94a3b8;">ไม่พบรายการ Certify ในระบบ Certification System 2.0</td></tr>';
+        '<tr><td colspan="7" style="padding:1.25rem;color:#94a3b8;">ไม่พบรายการ Certify ในระบบ Certification v3.0 Ultra</td></tr>';
     } else {
       tbody.innerHTML = certInfo.certRecords
         .map((r, idx) => {

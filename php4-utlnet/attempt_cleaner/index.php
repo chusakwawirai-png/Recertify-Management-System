@@ -1461,7 +1461,7 @@ html.ic-motion-off .cursor-spotlight {
     <div>
       <strong>โหมดดูอย่างเดียว:</strong> เข้าสู่ระบบ <span data-cs2-main-title="1"><?php echo htmlspecialchars($main_site_title, ENT_QUOTES); ?></span> เพื่อค้นหาข้อมูลพนักงานจากฐานข้อมูลอัตโนมัติ
     </div>
-    <button id="authBtn" class="btn sm primary" type="button">เข้าสู่ระบบ CS2</button>
+    <button id="authBtn" class="btn sm primary" type="button">เข้าสู่ระบบหลัก</button>
   </div>
 
   <div id="mixedContentNotice" class="notice-bar" style="display:none;">
