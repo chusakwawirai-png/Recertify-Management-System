@@ -2532,7 +2532,7 @@
     });
     if (visibleLogs.length === 0) {
       const msg = empHistoryFilter === "edit" ? "ยังไม่มีประวัติการแก้ไข (Edit) สำหรับพนักงานคนนี้" : "ยังไม่มีประวัติรายการใดๆ สำหรับพนักงานคนนี้";
-      listEl.innerHTML = `<div class="emp-hist-empty"><div class="emp-hist-empty-icon">📭</div><div style="font-weight:700;color:#334155;">${escapeHtml(msg)}</div><div style="font-size:0.78rem;margin-top:0.25rem;">เมื่อมีการบันทึกการแก้ไขข้อมูล รายการจะถูกบันทึกไว้ที่นี่อัตโนมัติ</div></div>`;
+      listEl.innerHTML = `<div class="emp-hist-empty"><div class="emp-hist-empty-icon">📭</div><div class="emp-hist-empty-title" style="font-weight:700;color:#334155;">${escapeHtml(msg)}</div><div style="font-size:0.78rem;margin-top:0.25rem;">เมื่อมีการบันทึกการแก้ไขข้อมูล รายการจะถูกบันทึกไว้ที่นี่อัตโนมัติ</div></div>`;
       return;
     }
     listEl.innerHTML = visibleLogs.map((log) => {
@@ -2880,7 +2880,7 @@
     }
     listEl.innerHTML = "";
     if (pageItems.length === 0) {
-      listEl.innerHTML = `<div class="emp-hist-empty"><div class="emp-hist-empty-icon">📭</div><div style="font-weight:700;color:#334155;">ไม่พบประวัติการแก้ไขที่ตรงกับเงื่อนไขที่เลือก</div><div style="font-size:0.78rem;margin-top:0.25rem;">ลองล้างหรือเปลี่ยนตัวกรอง Supervisor, Expire Year, Expire Month, Line หรือ Site</div></div>`;
+      listEl.innerHTML = `<div class="emp-hist-empty"><div class="emp-hist-empty-icon">📭</div><div class="emp-hist-empty-title" style="font-weight:700;color:#334155;">ไม่พบประวัติการแก้ไขที่ตรงกับเงื่อนไขที่เลือก</div><div style="font-size:0.78rem;margin-top:0.25rem;">ลองล้างหรือเปลี่ยนตัวกรอง Supervisor, Expire Year, Expire Month, Line หรือ Site</div></div>`;
     } else {
       const canEdit = hasPermission("edit_employee");
       pageItems.forEach((item) => {
@@ -3460,7 +3460,7 @@
         <td><div class="pe-site-line"><b>${escapeHtml(info.site || "-")}</b><br><span>${escapeHtml(info.line || "-")}</span></div></td>
         <td style="white-space:nowrap;"><span class="${getRecertifyClass(cycleBadge)}">${escapeHtml(cycleBadge)}</span></td>
         <td style="white-space:nowrap;"><span class="pending-expire-pass-pill">✓ ${escapeHtml(String(item.passed))}/${escapeHtml(String(item.total))} (100%)</span>${item.roundLabel ? `<div class="pe-round">${escapeHtml(item.roundLabel)}</div>` : ""}</td>
-        <td style="font-size:0.75rem;color:#475569;white-space:nowrap;">${escapeHtml(passedWhen)}</td>
+        <td class="pe-when" style="font-size:0.75rem;color:#475569;white-space:nowrap;">${escapeHtml(passedWhen)}</td>
         <td style="white-space:nowrap;font-weight:600;font-size:0.78rem;">${escapeHtml(formatDate(info.expire))}</td>
         <td style="white-space:nowrap;"><span class="status-badge status-${escapeHtml(statusClass)}">${escapeHtml(statusText)}${escapeHtml(daysSuffix)}</span></td>
         <td style="white-space:nowrap;">${actionHtml}</td>
@@ -5897,8 +5897,8 @@
         <div>Expire: <span style="color: #059669;">${escapeHtml(formatDate(formattedDate))}</span></div>
       </div>
     </div>
-    <div style="margin-top: 0.75rem; padding: 0.5rem; background: #f0fdf4; border-radius: 6px; border-left: 3px solid #22c55e;">
-      <div style="font-size: 0.8rem; color: #15803d;">
+    <div class="calc-expire-note" style="margin-top: 0.75rem; padding: 0.5rem; background: #f0fdf4; border-radius: 6px; border-left: 3px solid #22c55e;">
+      <div class="calc-expire-note-text" style="font-size: 0.8rem; color: #15803d;">
         \u2705 Calculated from ${isCustom ? "custom date" : "today"} (${escapeHtml(startDateText)}) + ${months >= 12 ? `${Math.floor(months / 12)} years` : `${months} months`}
       </div>
     </div>
@@ -8167,7 +8167,7 @@
       tbody.innerHTML = `<tr><td colspan="13">
         <div class="company-empty-state">
           <div class="empty-icon">🔍</div>
-          <div style="font-weight:700;color:#334155;margin-bottom:0.2rem;">ไม่พบข้อมูลพนักงานที่ตรงกับเงื่อนไข</div>
+          <div class="company-empty-title" style="font-weight:700;color:#334155;margin-bottom:0.2rem;">ไม่พบข้อมูลพนักงานที่ตรงกับเงื่อนไข</div>
           <div style="font-size:0.82rem;">ลองเปลี่ยนคำค้นหา Supervisor หรือแผนก แล้วค้นหาใหม่อีกครั้ง</div>
         </div>
       </td></tr>`;
@@ -8427,7 +8427,7 @@
           tbody.innerHTML = `<tr><td colspan="13">
             <div class="company-empty-state">
               <div class="empty-icon">🔌</div>
-              <div style="font-weight:700;color:#334155;margin-bottom:0.25rem;">ยังไม่สามารถดึงรายชื่อพนักงานบริษัทได้</div>
+              <div class="company-empty-title" style="font-weight:700;color:#334155;margin-bottom:0.25rem;">ยังไม่สามารถดึงรายชื่อพนักงานบริษัทได้</div>
               <div style="font-size:0.84rem;max-width:560px;margin:0 auto;">${escapeHtml(msg)}</div>
             </div>
           </td></tr>`;
@@ -8631,9 +8631,9 @@
         <td style="text-align:center;"><input type="checkbox" class="user-row-check" data-resigned-check="${escapeHtml(id)}"${checked ? " checked" : ""}></td>
         <td style="text-align:center;"><img src="${escapeHtml(picUrl)}" alt="${escapeHtml(name)}" class="resigned-photo-img" referrerpolicy="no-referrer" title="คลิกเพื่อดูรูปขนาดใหญ่" data-resigned-photo="${escapeHtml(picUrl)}" data-resigned-photo-name="${escapeHtml(photoDisplayName)}" data-resigned-photo-details="${escapeHtml(photoDetails)}"></td>
         <td style="font-weight:700;color:#4338ca;white-space:nowrap;">${escapeHtml(en)}</td>
-        <td><div style="font-weight:600;color:#0f172a;">${escapeHtml(name)}</div>${thaiName ? `<div style="font-size:0.72rem;color:#64748b;">${escapeHtml(thaiName)}</div>` : ""}</td>
-        <td><div style="font-weight:500;">${escapeHtml(item.dept || "-")}</div>${item.group ? `<div style="font-size:0.71rem;color:#64748b;">${escapeHtml(item.group)}</div>` : ""}</td>
-        <td><div>${escapeHtml(item.position || "-")}</div>${item.supervisor ? `<div style="font-size:0.71rem;color:#64748b;">${escapeHtml(item.supervisor)}</div>` : ""}</td>
+        <td><div class="resigned-name-en" style="font-weight:600;color:#0f172a;">${escapeHtml(name)}</div>${thaiName ? `<div class="resigned-sub-text" style="font-size:0.72rem;color:#64748b;">${escapeHtml(thaiName)}</div>` : ""}</td>
+        <td><div style="font-weight:500;">${escapeHtml(item.dept || "-")}</div>${item.group ? `<div class="resigned-sub-text" style="font-size:0.71rem;color:#64748b;">${escapeHtml(item.group)}</div>` : ""}</td>
+        <td><div>${escapeHtml(item.position || "-")}</div>${item.supervisor ? `<div class="resigned-sub-text" style="font-size:0.71rem;color:#64748b;">${escapeHtml(item.supervisor)}</div>` : ""}</td>
         <td style="white-space:nowrap;font-variant-numeric:tabular-nums;">${escapeHtml(item.doh || "-")}</td>
         <td style="white-space:nowrap;">${tenureHtml}</td>
         <td>${certHtml}</td>

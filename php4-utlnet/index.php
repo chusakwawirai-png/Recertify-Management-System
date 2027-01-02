@@ -11953,6 +11953,743 @@ $main_site_subtitle = $site_titles['mainSubtitle'];
             border-color: rgba(56, 189, 248, 0.45) !important;
         }
 
+        /* =========================================================================
+           COMPREHENSIVE DARK MODE COVERAGE — ALL MODALS, POPUPS, TABLES & PANELS
+           ========================================================================= */
+
+        /* 1. Global Modal Surfaces, Headers, Footers & Secondary Buttons */
+        html[data-theme="dark"] .modal-content {
+            background: #0d1629 !important;
+            color: #e2e8f0 !important;
+            border: 1px solid rgba(148, 163, 184, 0.24) !important;
+            box-shadow: 0 28px 64px -12px rgba(2, 6, 23, 0.85) !important;
+        }
+        html[data-theme="dark"] .modal-body {
+            background: #0b1324 !important;
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .modal .btn-secondary,
+        html[data-theme="dark"] .emp-hist-footer .btn-secondary,
+        html[data-theme="dark"] .ce-modal-footer .btn-secondary,
+        html[data-theme="dark"] .ce-certlist-footer .btn-secondary,
+        html[data-theme="dark"] .ce-sublist-footer .btn-secondary,
+        html[data-theme="dark"] .menu-perm-footer .btn-secondary,
+        html[data-theme="dark"] .logo-modal-footer .btn-secondary {
+            background: #1e293b !important;
+            color: #e2e8f0 !important;
+            border: 1px solid rgba(148, 163, 184, 0.34) !important;
+        }
+        html[data-theme="dark"] .modal .btn-secondary:hover,
+        html[data-theme="dark"] .emp-hist-footer .btn-secondary:hover,
+        html[data-theme="dark"] .ce-modal-footer .btn-secondary:hover,
+        html[data-theme="dark"] .ce-certlist-footer .btn-secondary:hover,
+        html[data-theme="dark"] .ce-sublist-footer .btn-secondary:hover,
+        html[data-theme="dark"] .menu-perm-footer .btn-secondary:hover,
+        html[data-theme="dark"] .logo-modal-footer .btn-secondary:hover {
+            background: #334155 !important;
+            color: #ffffff !important;
+            border-color: rgba(56, 189, 248, 0.45) !important;
+        }
+        html[data-theme="dark"] .close-btn {
+            background: rgba(30, 41, 59, 0.9) !important;
+            color: #cbd5e1 !important;
+            border: 1px solid rgba(148, 163, 184, 0.28) !important;
+        }
+        html[data-theme="dark"] .close-btn:hover {
+            background: rgba(239, 68, 68, 0.24) !important;
+            color: #fecaca !important;
+            border-color: rgba(248, 113, 113, 0.45) !important;
+        }
+
+        /* 2. Pending Exam Updates Modal (#pendingExpireModal) + Edit History Modals */
+        html[data-theme="dark"] .emp-hist-body,
+        html[data-theme="dark"] .all-hist-body,
+        html[data-theme="dark"] .pending-expire-body {
+            background: #0b1324 !important;
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .all-hist-filters {
+            background: #0f192e !important;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.18) !important;
+        }
+        html[data-theme="dark"] .all-hist-filter-group label {
+            color: #94a3b8 !important;
+        }
+        html[data-theme="dark"] .all-hist-search {
+            background: #0c1527 !important;
+            color: #f8fafc !important;
+            border: 1px solid rgba(148, 163, 184, 0.28) !important;
+        }
+        html[data-theme="dark"] .all-hist-search::placeholder {
+            color: #64748b !important;
+        }
+        html[data-theme="dark"] .all-hist-search:focus {
+            border-color: #38bdf8 !important;
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2) !important;
+        }
+        html[data-theme="dark"] .all-hist-clear-btn {
+            background: #1e293b !important;
+            color: #e2e8f0 !important;
+            border: 1px solid rgba(148, 163, 184, 0.34) !important;
+        }
+        html[data-theme="dark"] .all-hist-clear-btn:hover {
+            background: #334155 !important;
+            color: #ffffff !important;
+            border-color: rgba(56, 189, 248, 0.45) !important;
+        }
+        html[data-theme="dark"] .emp-hist-summary {
+            color: #cbd5e1 !important;
+        }
+        html[data-theme="dark"] .emp-hist-summary strong,
+        html[data-theme="dark"] .emp-hist-summary b {
+            color: #f8fafc !important;
+        }
+        html[data-theme="dark"] .pending-expire-table-wrap {
+            background: #0f192e !important;
+            border: 1px solid rgba(148, 163, 184, 0.22) !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+        }
+        html[data-theme="dark"] .pending-expire-table {
+            background: #0f192e !important;
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .pending-expire-table thead th {
+            background: linear-gradient(180deg, #1d2c54 0%, #162344 100%) !important;
+            color: #e2e8f0 !important;
+            border-bottom: 1px solid rgba(129, 140, 248, 0.35) !important;
+        }
+        html[data-theme="dark"] .pending-expire-table tbody tr {
+            background: #0f192e !important;
+        }
+        html[data-theme="dark"] .pending-expire-table tbody tr:nth-child(even) {
+            background: #121e36 !important;
+        }
+        html[data-theme="dark"] .pending-expire-table tbody td {
+            color: #e2e8f0 !important;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
+            background: transparent !important;
+        }
+        html[data-theme="dark"] .pending-expire-table tbody tr:hover td {
+            background: rgba(56, 189, 248, 0.1) !important;
+        }
+        html[data-theme="dark"] .pending-expire-table .pe-name,
+        html[data-theme="dark"] .pending-expire-table .pe-site-line b {
+            color: #f8fafc !important;
+        }
+        html[data-theme="dark"] .pending-expire-table .pe-sup,
+        html[data-theme="dark"] .pending-expire-table .pe-site-line span,
+        html[data-theme="dark"] .pending-expire-table .pe-round,
+        html[data-theme="dark"] .pending-expire-table .pe-when {
+            color: #94a3b8 !important;
+        }
+        html[data-theme="dark"] .pending-expire-pass-pill {
+            background: rgba(16, 185, 129, 0.18) !important;
+            color: #6ee7b7 !important;
+            border: 1px solid rgba(52, 211, 153, 0.44) !important;
+        }
+        html[data-theme="dark"] .pending-expire-empty {
+            background: #0f192e !important;
+            color: #94a3b8 !important;
+            border: 1px dashed rgba(148, 163, 184, 0.25) !important;
+        }
+        html[data-theme="dark"] .pending-expire-row-tag {
+            background: rgba(245, 158, 11, 0.18) !important;
+            color: #fcd34d !important;
+            border-color: rgba(251, 191, 36, 0.42) !important;
+        }
+        html[data-theme="dark"] .pending-expire-btn {
+            background: rgba(30, 41, 59, 0.9) !important;
+            color: #e2e8f0 !important;
+            border-color: rgba(148, 163, 184, 0.34) !important;
+        }
+        html[data-theme="dark"] .pending-expire-btn.has-items {
+            background: rgba(245, 158, 11, 0.2) !important;
+            color: #fde68a !important;
+            border-color: rgba(251, 191, 36, 0.5) !important;
+        }
+        html[data-theme="dark"] .pending-expire-count {
+            background: rgba(15, 23, 42, 0.72) !important;
+            color: #cbd5e1 !important;
+        }
+        html[data-theme="dark"] .emp-hist-footer {
+            background: #0f192e !important;
+            border-top: 1px solid rgba(148, 163, 184, 0.18) !important;
+            color: #94a3b8 !important;
+        }
+
+        /* High-Contrast Status Badges across ALL Dark Mode Tables & Modals */
+        html[data-theme="dark"] .status-badge.status-active {
+            background: rgba(16, 185, 129, 0.2) !important;
+            color: #6ee7b7 !important;
+            border: 1px solid rgba(52, 211, 153, 0.45) !important;
+        }
+        html[data-theme="dark"] .status-badge.status-expiring,
+        html[data-theme="dark"] .status-badge.status-warning {
+            background: rgba(245, 158, 11, 0.22) !important;
+            color: #fde68a !important;
+            border: 1px solid rgba(251, 191, 36, 0.52) !important;
+        }
+        html[data-theme="dark"] .status-badge.status-expired,
+        html[data-theme="dark"] .status-badge.status-danger {
+            background: rgba(244, 63, 94, 0.22) !important;
+            color: #fda4af !important;
+            border: 1px solid rgba(251, 113, 133, 0.5) !important;
+        }
+
+        /* Employee & All Edit History Timeline Cards */
+        html[data-theme="dark"] .emp-hist-tabs {
+            background: #0f192e !important;
+            border: 1px solid rgba(148, 163, 184, 0.2) !important;
+        }
+        html[data-theme="dark"] .emp-hist-tab {
+            color: #94a3b8 !important;
+            background: transparent !important;
+        }
+        html[data-theme="dark"] .emp-hist-tab:hover {
+            color: #f8fafc !important;
+            background: rgba(30, 41, 59, 0.72) !important;
+        }
+        html[data-theme="dark"] .emp-hist-tab.active {
+            background: #1e293b !important;
+            color: #38bdf8 !important;
+            box-shadow: 0 2px 8px rgba(2, 6, 23, 0.4) !important;
+        }
+        html[data-theme="dark"] .emp-hist-item {
+            background: #111c33 !important;
+            border: 1px solid rgba(148, 163, 184, 0.2) !important;
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .emp-hist-item:hover {
+            background: #162442 !important;
+            border-color: rgba(56, 189, 248, 0.34) !important;
+        }
+        html[data-theme="dark"] .emp-hist-by,
+        html[data-theme="dark"] .emp-hist-field {
+            color: #f8fafc !important;
+        }
+        html[data-theme="dark"] .emp-hist-time,
+        html[data-theme="dark"] .emp-hist-note,
+        html[data-theme="dark"] .emp-hist-arrow {
+            color: #94a3b8 !important;
+        }
+        html[data-theme="dark"] .emp-hist-old {
+            background: rgba(244, 63, 94, 0.18) !important;
+            color: #fda4af !important;
+            border: 1px solid rgba(251, 113, 133, 0.3) !important;
+        }
+        html[data-theme="dark"] .emp-hist-new {
+            background: rgba(16, 185, 129, 0.18) !important;
+            color: #6ee7b7 !important;
+            border: 1px solid rgba(52, 211, 153, 0.34) !important;
+        }
+        html[data-theme="dark"] .emp-hist-badge.t-add { background: rgba(16, 185, 129, 0.2) !important; color: #6ee7b7 !important; }
+        html[data-theme="dark"] .emp-hist-badge.t-edit { background: rgba(59, 130, 246, 0.2) !important; color: #93c5fd !important; }
+        html[data-theme="dark"] .emp-hist-badge.t-hide,
+        html[data-theme="dark"] .emp-hist-badge.t-unhide { background: rgba(245, 158, 11, 0.2) !important; color: #fcd34d !important; }
+        html[data-theme="dark"] .emp-hist-badge.t-delete,
+        html[data-theme="dark"] .emp-hist-badge.t-permanent_delete { background: rgba(244, 63, 94, 0.2) !important; color: #fda4af !important; }
+        html[data-theme="dark"] .emp-hist-badge.t-restore { background: rgba(139, 92, 246, 0.22) !important; color: #d8b4fe !important; }
+        html[data-theme="dark"] .emp-hist-empty {
+            background: #0f192e !important;
+            color: #94a3b8 !important;
+            border: 1px dashed rgba(148, 163, 184, 0.24) !important;
+        }
+        html[data-theme="dark"] .emp-hist-empty-title {
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .all-hist-en-chip {
+            background: rgba(99, 102, 241, 0.2) !important;
+            color: #c7d2fe !important;
+            border-color: rgba(129, 140, 248, 0.36) !important;
+        }
+        html[data-theme="dark"] .all-hist-chip {
+            background: rgba(30, 41, 59, 0.9) !important;
+            color: #cbd5e1 !important;
+            border-color: rgba(148, 163, 184, 0.26) !important;
+        }
+        html[data-theme="dark"] .all-hist-edit-link {
+            background: rgba(56, 189, 248, 0.16) !important;
+            color: #7dd3fc !important;
+            border-color: rgba(56, 189, 248, 0.35) !important;
+        }
+        html[data-theme="dark"] .all-hist-page-btn {
+            background: #16223b !important;
+            color: #cbd5e1 !important;
+            border-color: rgba(148, 163, 184, 0.28) !important;
+        }
+        html[data-theme="dark"] .all-hist-page-btn.active {
+            background: #4f46e5 !important;
+            color: #ffffff !important;
+            border-color: #818cf8 !important;
+        }
+
+        /* 3. Multi-Select Filter Dropdowns & Comboboxes */
+        html[data-theme="dark"] .multi-dropdown-menu,
+        html[data-theme="dark"] .multi-dropdown-list,
+        html[data-theme="dark"] .company-combobox-list {
+            background: #0f172a !important;
+            color: #f1f5f9 !important;
+            border: 1px solid rgba(56, 189, 248, 0.28) !important;
+            box-shadow: 0 18px 40px -10px rgba(2, 6, 23, 0.85) !important;
+        }
+        html[data-theme="dark"] .multi-dropdown-toggle {
+            background: #0c1527 !important;
+            color: #f1f5f9 !important;
+            border-color: rgba(148, 163, 184, 0.28) !important;
+        }
+        html[data-theme="dark"] .multi-dropdown-item,
+        html[data-theme="dark"] .company-combo-item {
+            background: transparent !important;
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .multi-dropdown-item:hover,
+        html[data-theme="dark"] .company-combo-item:hover {
+            background: rgba(56, 189, 248, 0.14) !important;
+            color: #ffffff !important;
+        }
+        html[data-theme="dark"] .multi-dropdown-actions {
+            background: #0b1324 !important;
+            border-top-color: rgba(148, 163, 184, 0.18) !important;
+        }
+        html[data-theme="dark"] .ce-multi-chip {
+            background: rgba(99, 102, 241, 0.22) !important;
+            color: #e0e7ff !important;
+            border-color: rgba(129, 140, 248, 0.42) !important;
+        }
+        html[data-theme="dark"] .ce-multi-chip-none {
+            background: rgba(30, 41, 59, 0.8) !important;
+            color: #94a3b8 !important;
+            border-color: rgba(148, 163, 184, 0.24) !important;
+        }
+        html[data-theme="dark"] .ce-multi-chip-x,
+        html[data-theme="dark"] .ce-multi-clear,
+        html[data-theme="dark"] .company-clear-btn,
+        html[data-theme="dark"] .users-search-clear {
+            background: rgba(30, 41, 59, 0.9) !important;
+            color: #cbd5e1 !important;
+            border-color: rgba(148, 163, 184, 0.3) !important;
+        }
+
+        /* 4. Employee Form Modal (#employeeModal), User Modal (#userModal) & Delete Logs Modal */
+        html[data-theme="dark"] .form-section {
+            background: rgba(15, 25, 45, 0.86) !important;
+            border-color: rgba(148, 163, 184, 0.2) !important;
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .form-section-title {
+            color: #f8fafc !important;
+            border-bottom-color: rgba(148, 163, 184, 0.18) !important;
+        }
+        html[data-theme="dark"] .emp-history-btn {
+            background: rgba(99, 102, 241, 0.18) !important;
+            color: #c7d2fe !important;
+            border-color: rgba(129, 140, 248, 0.38) !important;
+        }
+        html[data-theme="dark"] .emp-history-count {
+            background: rgba(15, 23, 42, 0.8) !important;
+            color: #a5b4fc !important;
+        }
+        html[data-theme="dark"] #pictureUrlDisplay {
+            background: #0c1527 !important;
+            color: #94a3b8 !important;
+            border-color: rgba(148, 163, 184, 0.24) !important;
+        }
+        html[data-theme="dark"] #calculatedExpire,
+        html[data-theme="dark"] #recertificationUpdateSection {
+            background: linear-gradient(135deg, rgba(14, 165, 233, 0.14) 0%, rgba(99, 102, 241, 0.14) 100%) !important;
+            border-color: rgba(56, 189, 248, 0.36) !important;
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .calc-expire-note {
+            background: rgba(16, 185, 129, 0.16) !important;
+            border-left-color: #34d399 !important;
+        }
+        html[data-theme="dark"] .calc-expire-note-text {
+            color: #6ee7b7 !important;
+        }
+        html[data-theme="dark"] #deleteLogsPreview {
+            background: rgba(245, 158, 11, 0.16) !important;
+            color: #fde68a !important;
+            border-left-color: #f59e0b !important;
+        }
+        html[data-theme="dark"] .delete-mode-tabs {
+            background: #0f192e !important;
+            border-color: rgba(148, 163, 184, 0.22) !important;
+        }
+        html[data-theme="dark"] .delete-mode-btn {
+            background: #13203a !important;
+            color: #cbd5e1 !important;
+            border-color: rgba(148, 163, 184, 0.26) !important;
+        }
+        html[data-theme="dark"] .delete-mode-btn.active {
+            background: #4f46e5 !important;
+            color: #ffffff !important;
+            border-color: #818cf8 !important;
+        }
+
+        /* 5. Company Employee Detail, Certify List & Subordinates Modals */
+        html[data-theme="dark"] .ce-modal-split,
+        html[data-theme="dark"] .ce-modal-photo-pane,
+        html[data-theme="dark"] .ce-certlist-body,
+        html[data-theme="dark"] .ce-sublist-body {
+            background: #0b1324 !important;
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .ce-modal-photo-pane {
+            border-right-color: rgba(148, 163, 184, 0.18) !important;
+        }
+        html[data-theme="dark"] .ce-modal-photo-btn,
+        html[data-theme="dark"] .ce-modal-photo-fallback {
+            background: #111c33 !important;
+            border-color: rgba(56, 189, 248, 0.34) !important;
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .ce-detail-table-wrap,
+        html[data-theme="dark"] .ce-certlist-table-wrap,
+        html[data-theme="dark"] .ce-sublist-table-wrap {
+            background: #0f192e !important;
+            border: 1px solid rgba(148, 163, 184, 0.22) !important;
+        }
+        html[data-theme="dark"] .ce-detail-table,
+        html[data-theme="dark"] .ce-certlist-table,
+        html[data-theme="dark"] .ce-sublist-table {
+            background: #0f192e !important;
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .ce-detail-table th {
+            background: #14213b !important;
+            color: #94a3b8 !important;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16) !important;
+        }
+        html[data-theme="dark"] .ce-detail-table td {
+            background: #0f192e !important;
+            color: #f1f5f9 !important;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
+        }
+        html[data-theme="dark"] .ce-detail-table tr:hover td {
+            background: rgba(56, 189, 248, 0.08) !important;
+        }
+        html[data-theme="dark"] .ce-cert-section-row th {
+            background: linear-gradient(90deg, rgba(14, 165, 233, 0.22), rgba(99, 102, 241, 0.22)) !important;
+            color: #7dd3fc !important;
+        }
+        html[data-theme="dark"] .ce-modal-footer,
+        html[data-theme="dark"] .ce-certlist-footer,
+        html[data-theme="dark"] .ce-sublist-footer {
+            background: #0f192e !important;
+            border-top: 1px solid rgba(148, 163, 184, 0.18) !important;
+            color: #94a3b8 !important;
+        }
+        html[data-theme="dark"] .ce-certlist-stat,
+        html[data-theme="dark"] .ce-sublist-stat {
+            background: #111c33 !important;
+            border: 1px solid rgba(148, 163, 184, 0.22) !important;
+        }
+        html[data-theme="dark"] .ce-certlist-stat-label,
+        html[data-theme="dark"] .ce-sublist-stat-label,
+        html[data-theme="dark"] .ce-sublist-footer-hint {
+            color: #94a3b8 !important;
+        }
+        html[data-theme="dark"] .ce-certlist-stat-val,
+        html[data-theme="dark"] .ce-sublist-stat-val {
+            color: #f8fafc !important;
+        }
+        html[data-theme="dark"] .ce-certlist-table thead th,
+        html[data-theme="dark"] .ce-sublist-table thead th {
+            background: #162340 !important;
+            color: #cbd5e1 !important;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.22) !important;
+        }
+        html[data-theme="dark"] .ce-certlist-table tbody td,
+        html[data-theme="dark"] .ce-sublist-table tbody td {
+            color: #e2e8f0 !important;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
+        }
+        html[data-theme="dark"] .ce-certlist-table tbody tr:hover td,
+        html[data-theme="dark"] .ce-sublist-table tbody tr:hover td {
+            background: rgba(56, 189, 248, 0.1) !important;
+        }
+        html[data-theme="dark"] .ce-sublist-breadcrumb {
+            background: #111c33 !important;
+            border-color: rgba(148, 163, 184, 0.2) !important;
+        }
+        html[data-theme="dark"] .ce-sublist-crumb {
+            background: #1e293b !important;
+            color: #cbd5e1 !important;
+            border-color: rgba(148, 163, 184, 0.28) !important;
+        }
+        html[data-theme="dark"] .ce-sublist-crumb.is-current {
+            background: rgba(56, 189, 248, 0.2) !important;
+            color: #7dd3fc !important;
+            border-color: rgba(56, 189, 248, 0.42) !important;
+        }
+        html[data-theme="dark"] .ce-sublist-search {
+            background: #0c1527 !important;
+            color: #f8fafc !important;
+            border-color: rgba(148, 163, 184, 0.28) !important;
+        }
+        html[data-theme="dark"] .ce-modal-sub-btn,
+        html[data-theme="dark"] .ce-cert-more-link {
+            background: rgba(56, 189, 248, 0.16) !important;
+            color: #7dd3fc !important;
+            border-color: rgba(56, 189, 248, 0.36) !important;
+        }
+        html[data-theme="dark"] .ce-age-pill,
+        html[data-theme="dark"] .company-age-chip {
+            background: rgba(30, 41, 59, 0.9) !important;
+            color: #cbd5e1 !important;
+            border-color: rgba(148, 163, 184, 0.28) !important;
+        }
+        html[data-theme="dark"] .company-empty-state {
+            color: #94a3b8 !important;
+        }
+        html[data-theme="dark"] .company-empty-title {
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .company-skeleton-bar,
+        html[data-theme="dark"] .company-skeleton-circle {
+            background: linear-gradient(90deg, #16223b 25%, #1f3154 50%, #16223b 75%) !important;
+        }
+
+        /* 6. Confirm Modal (#confirmModal) */
+        html[data-theme="dark"] .confirm-content {
+            background: #0f172a !important;
+            color: #f1f5f9 !important;
+            border: 1px solid rgba(148, 163, 184, 0.28) !important;
+            box-shadow: 0 28px 64px -12px rgba(2, 6, 23, 0.88) !important;
+        }
+        html[data-theme="dark"] .confirm-title {
+            color: #f8fafc !important;
+        }
+        html[data-theme="dark"] .confirm-message {
+            color: #cbd5e1 !important;
+        }
+        html[data-theme="dark"] .confirm-btn-cancel {
+            background: #1e293b !important;
+            color: #e2e8f0 !important;
+            border: 1px solid rgba(148, 163, 184, 0.34) !important;
+        }
+        html[data-theme="dark"] .confirm-btn-cancel:hover {
+            background: #334155 !important;
+            color: #ffffff !important;
+        }
+
+        /* 7. Upload Logo & Cropper Modal (#logoModal) */
+        html[data-theme="dark"] .logo-stage-box,
+        html[data-theme="dark"] .logo-editor-controls,
+        html[data-theme="dark"] .logo-bg-remove-box,
+        html[data-theme="dark"] .logo-file-picker {
+            background: #111c33 !important;
+            border-color: rgba(148, 163, 184, 0.22) !important;
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .logo-control-label,
+        html[data-theme="dark"] .logo-check-label,
+        html[data-theme="dark"] .logo-file-picker label {
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .logo-stage-hint,
+        html[data-theme="dark"] #logoFileInfo,
+        html[data-theme="dark"] .logo-modal-subtitle {
+            color: #94a3b8 !important;
+        }
+        html[data-theme="dark"] .logo-step-btn,
+        html[data-theme="dark"] .logo-center-btn,
+        html[data-theme="dark"] .logo-seg-group,
+        html[data-theme="dark"] .logo-seg-btn {
+            background: #1e293b !important;
+            color: #e2e8f0 !important;
+            border-color: rgba(148, 163, 184, 0.3) !important;
+        }
+        html[data-theme="dark"] .logo-seg-btn.is-active {
+            background: #4f46e5 !important;
+            color: #ffffff !important;
+            border-color: #818cf8 !important;
+        }
+        html[data-theme="dark"] .logo-modal-footer {
+            border-top-color: rgba(148, 163, 184, 0.18) !important;
+        }
+
+        /* 8. Menu Permissions Modal (#menuPermissionsModal) & Bulk Role Modal (#bulkRoleModal) */
+        html[data-theme="dark"] .menu-perm-modal-content {
+            background: #0d1629 !important;
+            color: #e2e8f0 !important;
+            border: 1px solid rgba(148, 163, 184, 0.24) !important;
+        }
+        html[data-theme="dark"] .menu-perm-body {
+            background: #0b1324 !important;
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .menu-perm-note {
+            background: rgba(14, 165, 233, 0.14) !important;
+            border-color: rgba(56, 189, 248, 0.32) !important;
+            color: #bae6fd !important;
+        }
+        html[data-theme="dark"] .menu-perm-table-wrap {
+            background: #0f192e !important;
+            border: 1px solid rgba(148, 163, 184, 0.22) !important;
+        }
+        html[data-theme="dark"] .menu-perm-table {
+            background: #0f192e !important;
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .menu-perm-table thead th {
+            background: #162340 !important;
+            color: #f1f5f9 !important;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.22) !important;
+        }
+        html[data-theme="dark"] .menu-perm-table tbody td {
+            color: #e2e8f0 !important;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
+        }
+        html[data-theme="dark"] .menu-perm-table tbody tr:hover td {
+            background: rgba(56, 189, 248, 0.08) !important;
+        }
+        html[data-theme="dark"] .menu-perm-section-row td {
+            background: #182745 !important;
+            color: #7dd3fc !important;
+        }
+        html[data-theme="dark"] .menu-perm-page-name {
+            color: #f8fafc !important;
+        }
+        html[data-theme="dark"] .menu-perm-page-desc {
+            color: #94a3b8 !important;
+        }
+        html[data-theme="dark"] .menu-perm-lock-hint {
+            background: rgba(30, 41, 59, 0.85) !important;
+            color: #94a3b8 !important;
+            border-color: rgba(148, 163, 184, 0.24) !important;
+        }
+        html[data-theme="dark"] .menu-perm-footer {
+            background: #0f192e !important;
+            border-top: 1px solid rgba(148, 163, 184, 0.18) !important;
+        }
+        html[data-theme="dark"] .bulk-role-target-box,
+        html[data-theme="dark"] .bulk-role-list {
+            background: #111c33 !important;
+            border-color: rgba(148, 163, 184, 0.22) !important;
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .bulk-role-target-box label,
+        html[data-theme="dark"] .bulk-role-item-name {
+            color: #f8fafc !important;
+        }
+        html[data-theme="dark"] .bulk-role-item {
+            background: transparent !important;
+            border-bottom-color: rgba(148, 163, 184, 0.14) !important;
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .bulk-role-item:hover {
+            background: rgba(56, 189, 248, 0.1) !important;
+        }
+
+        /* 9. Moodle Install Guide Modal & Photo Modal */
+        html[data-theme="dark"] .moodle-guide-modal-content {
+            background: #0d1629 !important;
+            border: 1px solid rgba(148, 163, 184, 0.24) !important;
+        }
+        html[data-theme="dark"] .moodle-guide-body {
+            background: #0b1324 !important;
+        }
+        html[data-theme="dark"] .moodle-guide-footer {
+            background: #0f192e !important;
+            border-top-color: rgba(148, 163, 184, 0.18) !important;
+            color: #94a3b8 !important;
+        }
+        html[data-theme="dark"] .moodle-guide-done-btn {
+            background: #1e293b !important;
+            color: #f1f5f9 !important;
+            border: 1px solid rgba(148, 163, 184, 0.34) !important;
+        }
+        html[data-theme="dark"] .photo-modal-content {
+            background: #0f172a !important;
+            color: #f8fafc !important;
+            border: 1px solid rgba(148, 163, 184, 0.26) !important;
+        }
+
+        /* 10. Main Page Count Summary Bars, Pagination, Charts, Dashboard Widgets & Alerts */
+        html[data-theme="dark"] #employeeCount {
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0%, rgba(99, 102, 241, 0.14) 100%) !important;
+            border-color: rgba(167, 139, 250, 0.36) !important;
+            color: #e9d5ff !important;
+        }
+        html[data-theme="dark"] #expireCount {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(234, 88, 12, 0.14) 100%) !important;
+            border-color: rgba(251, 191, 36, 0.38) !important;
+            color: #fde68a !important;
+        }
+        html[data-theme="dark"] #logsCount {
+            background: linear-gradient(135deg, rgba(14, 165, 233, 0.2) 0%, rgba(59, 130, 246, 0.14) 100%) !important;
+            border-color: rgba(56, 189, 248, 0.38) !important;
+            color: #bae6fd !important;
+        }
+        html[data-theme="dark"] #usersCount {
+            background: linear-gradient(135deg, rgba(236, 72, 153, 0.2) 0%, rgba(168, 85, 247, 0.14) 100%) !important;
+            border-color: rgba(244, 114, 182, 0.38) !important;
+            color: #fbcfe8 !important;
+        }
+        html[data-theme="dark"] .pagination button {
+            background: #13203a !important;
+            color: #cbd5e1 !important;
+            border-color: rgba(148, 163, 184, 0.26) !important;
+        }
+        html[data-theme="dark"] .pagination button:hover:not(:disabled) {
+            background: #1e3156 !important;
+            color: #ffffff !important;
+            border-color: rgba(56, 189, 248, 0.45) !important;
+        }
+        html[data-theme="dark"] .pagination button.active {
+            background: linear-gradient(135deg, #4f46e5, #0284c7) !important;
+            color: #ffffff !important;
+            border-color: #38bdf8 !important;
+        }
+        html[data-theme="dark"] .chart-container,
+        html[data-theme="dark"] .site-alerts-toolbar,
+        html[data-theme="dark"] .site-mini-stat,
+        html[data-theme="dark"] .site-summary-empty {
+            background: rgba(15, 25, 45, 0.84) !important;
+            border-color: rgba(148, 163, 184, 0.2) !important;
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .site-mini-pill,
+        html[data-theme="dark"] .so-top-pill,
+        html[data-theme="dark"] .monthly-value-badge,
+        html[data-theme="dark"] .sa-empty-reset {
+            background: rgba(30, 41, 59, 0.9) !important;
+            color: #e2e8f0 !important;
+            border-color: rgba(148, 163, 184, 0.3) !important;
+        }
+        html[data-theme="dark"] .expire-nav-btn-cleaner {
+            background: rgba(244, 63, 94, 0.18) !important;
+            color: #fda4af !important;
+            border-color: rgba(251, 113, 133, 0.42) !important;
+        }
+        html[data-theme="dark"] .expire-nav-btn-cleaner:hover {
+            background: rgba(244, 63, 94, 0.28) !important;
+            color: #ffffff !important;
+        }
+        html[data-theme="dark"] .expire-bat-guide-badge {
+            background: rgba(15, 23, 42, 0.92) !important;
+            color: #7dd3fc !important;
+            border-color: rgba(56, 189, 248, 0.42) !important;
+        }
+        html[data-theme="dark"] .alert-success {
+            background: rgba(16, 185, 129, 0.18) !important;
+            color: #6ee7b7 !important;
+            border-color: rgba(52, 211, 153, 0.4) !important;
+        }
+        html[data-theme="dark"] .alert-error {
+            background: rgba(244, 63, 94, 0.18) !important;
+            color: #fda4af !important;
+            border-color: rgba(251, 113, 133, 0.4) !important;
+        }
+        html[data-theme="dark"] .resigned-name-en {
+            color: #f8fafc !important;
+        }
+        html[data-theme="dark"] .resigned-sub-text {
+            color: #94a3b8 !important;
+        }
+
         /* Responsive header polish */
         @media (max-width: 1080px) {
             .portal-brand-org-sep,

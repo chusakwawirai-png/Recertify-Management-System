@@ -1876,18 +1876,39 @@ mark.search-hit {
     }
   }
 
-  try {
-    var savedTheme = localStorage.getItem(THEME_KEY) || localStorage.getItem('utl_exam_theme') || 'light';
-    applyTheme(savedTheme === 'dark' ? 'dark' : 'light');
-  } catch (e) {
-    applyTheme('light');
+  function readPortalTheme() {
+    try {
+      var activeUser = localStorage.getItem('cs2_portal_theme_active_user');
+      if (activeUser) {
+        var userTheme = localStorage.getItem('cs2_portal_theme_u_' + activeUser);
+        if (userTheme === 'dark' || userTheme === 'light') return userTheme;
+      }
+      var manualTheme = localStorage.getItem(THEME_KEY);
+      if (manualTheme === 'dark' || manualTheme === 'light') return manualTheme;
+      var examTheme = localStorage.getItem('utl_theme_v1') || localStorage.getItem('utl_exam_theme');
+      if (examTheme === 'dark' || examTheme === 'light') return examTheme;
+    } catch (e) {}
+    return 'light';
   }
+
+  applyTheme(readPortalTheme());
+
+  window.addEventListener('storage', function (ev) {
+    if (!ev || !ev.key) return;
+    if (ev.key === THEME_KEY || ev.key === 'cs2_portal_theme_active_user' || ev.key.indexOf('cs2_portal_theme_u_') === 0) {
+      applyTheme(readPortalTheme());
+    }
+  });
 
   if (themeBtn) {
     themeBtn.addEventListener('click', function () {
       var next = htmlEl.classList.contains('dark') ? 'light' : 'dark';
       applyTheme(next);
-      try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+      try {
+        localStorage.setItem(THEME_KEY, next);
+        var activeUser = localStorage.getItem('cs2_portal_theme_active_user');
+        if (activeUser) localStorage.setItem('cs2_portal_theme_u_' + activeUser, next);
+      } catch (e) {}
     });
   }
 
